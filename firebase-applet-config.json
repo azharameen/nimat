@@ -1,12 +1,13 @@
 {
-  "projectId": "studio-8325749739-eefac",
-  "appId": "1:663377968514:web:1ab817c719363f5140639b",
-  "apiKey": "AIzaSyB7o072r29K8a3K1VgbmMf3yAm6qSjqW1A",
-  "authDomain": "studio-8325749739-eefac.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-c59c0f3f-3562-4a8c-9df5-1360c3c65b8c",
-  "storageBucket": "studio-8325749739-eefac.firebasestorage.app",
-  "messagingSenderId": "663377968514",
-  "measurementId": "",
-  "oAuthClientId": "663377968514-tgfegglsv6r62ojpcp0lhmvhuis384gq.apps.googleusercontent.com",
+  "projectId": "nimat-ai",
+  "appId": "1:678270213339:web:3035c7b542d34764a740fe",
+  "apiKey": "AIzaSyA3dMt3IK7yqEQICnHwZRkXkbqAIpyqlKM",
+  "authDomain": "nimat-ai.firebaseapp.com",
+  "databaseURL": "https://nimat-ai.firebaseio.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "nimat-ai.appspot.com",
+  "messagingSenderId": "678270213339",
+  "measurementId": "G-EP5ZW8QXFR",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
