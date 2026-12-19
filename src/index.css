@@ -1,0 +1,560 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   Nimat - Live with Islam Semantic Design Token Architecture
+   60% Canvas · 30% Structural Surfaces · 10% High-Intent Emerald & Brass Accents
+   ============================================================================ */
+@theme inline {
+  --color-canvas: var(--ds-canvas);
+  --color-surface: var(--ds-surface);
+  --color-subtle: var(--ds-subtle);
+  --color-elevated: var(--ds-elevated);
+
+  --color-ink: var(--ds-ink);
+  --color-ink-body: var(--ds-ink-body);
+  --color-ink-muted: var(--ds-ink-muted);
+
+  --color-accent: var(--ds-accent);
+  --color-accent-ink: var(--ds-accent-ink);
+  --color-gold: var(--ds-gold);
+
+  --color-hairline: var(--ds-hairline);
+  --color-hairline-strong: var(--ds-hairline-strong);
+
+  --color-danger: var(--ds-danger);
+  --color-warning: var(--ds-warning);
+
+  --font-display: var(--ds-font-display);
+  --font-sans: var(--ds-font-sans);
+}
+
+@layer base {
+  :root,
+  [data-theme="mushaf"] {
+    --ds-font-display: 'Fraunces', Georgia, serif;
+    --ds-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --ds-font-uthmani: 'Amiri Quran', 'Scheherazade New', serif;
+    --ds-font-indopak: 'Noto Nastaliq Urdu', 'Scheherazade New', serif;
+
+    /* Classic Mushaf Cream (Default — Glare-Free Printed Madinah Mushaf Paper) */
+    --ds-canvas: #F7EFDB;
+    --ds-surface: #FCF8ED;
+    --ds-subtle: #ECE1C5;
+    --ds-elevated: #FFFDF7;
+
+    --ds-ink: #1B1914;
+    --ds-ink-body: #2F2B22;
+    --ds-ink-muted: #5D5648;
+
+    --ds-accent: #125B43;
+    --ds-accent-ink: #FAF5E8;
+    --ds-gold: #96681B;
+
+    --ds-hairline: rgba(27, 25, 20, 0.10);
+    --ds-hairline-strong: rgba(27, 25, 20, 0.18);
+
+    --ds-danger: #B42318;
+    --ds-warning: #9A5B09;
+
+    /* Tajweed Color Palette — WCAG AA Calibrated for Classic Mushaf Cream */
+    --tj-ghunnah: #A14A06;
+    --tj-ikhfa: #8E1546;
+    --tj-idgham: #146B34;
+    --tj-qalqalah: #1D4ED8;
+    --tj-madd: #A61B1B;
+    --tj-iqlab: #0E6982;
+    --tj-silent: #7C7362;
+
+    --ds-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Balanced Editorial Spatial Scale (4px baseline grid) */
+    --ds-space-1: 0.25rem;  /* 4px  */
+    --ds-space-2: 0.5rem;   /* 8px  */
+    --ds-space-3: 0.75rem;  /* 12px */
+    --ds-space-4: 1rem;     /* 16px */
+    --ds-space-5: 1.25rem;  /* 20px */
+    --ds-space-6: 1.5rem;   /* 24px */
+    --ds-space-8: 2rem;     /* 32px */
+
+    /* Nested Corner Radius Hierarchy (r_inner = r_outer - padding) */
+    --ds-radius-sheet: 1.5rem;    /* 24px — mobile sheet top edge */
+    --ds-radius-overlay: 1rem;    /* 16px — desktop dialog / drawer edge */
+    --ds-radius-card: 1rem;       /* 16px — standard SurfaceCard / pane */
+    --ds-radius-control: 0.75rem; /* 12px — buttons, inputs, tabs track */
+    --ds-radius-inset: 0.5rem;    /* 8px  — nested pills/tabs inside 12px+4px */
+
+    /* Application Shell & Chrome Geometry */
+    --ds-page-max: 1440px;
+    --ds-sidebar-w: 232px;
+    --ds-sidebar-collapsed-w: 68px;
+    --ds-gutter-x: 1rem;
+    --app-header-h: 48px;
+    --mobile-nav-h: 54px;
+    --ds-sticky-top: calc(var(--app-header-h) + var(--ds-space-4));
+
+    /* Overlay & Card Internal Spacing */
+    --ds-overlay-px: 1rem;
+    --ds-overlay-py: 1rem;
+    --ds-overlay-header-py: 0.75rem;
+    --ds-overlay-footer-py: 0.75rem;
+    --ds-card-pad-sm: 0.75rem;
+    --ds-card-pad-md: 1rem;
+    --ds-card-pad-lg: 1.25rem;
+
+    color-scheme: light;
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --ds-gutter-x: 1.5rem;
+      --ds-overlay-px: 1.25rem;
+      --ds-card-pad-sm: 0.875rem;
+      --ds-card-pad-md: 1.25rem;
+      --ds-card-pad-lg: 1.5rem;
+    }
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --app-header-h: 52px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --ds-gutter-x: 2rem;
+    }
+  }
+
+  /* Compact chrome for landscape smartphones & ultra-short viewports */
+  @media (max-height: 500px) and (max-width: 960px) {
+    :root {
+      --app-header-h: 42px;
+      --mobile-nav-h: 44px;
+    }
+  }
+
+  /* Warm Parchment Daylight Palette */
+  [data-theme="light"] {
+    --ds-canvas: #FAF7F2;
+    --ds-surface: #FFFFFF;
+    --ds-subtle: #F2ECE1;
+    --ds-elevated: #FFFFFF;
+
+    --ds-ink: #18221D;
+    --ds-ink-body: #2C3A33;
+    --ds-ink-muted: #52615A;
+
+    --ds-accent: #0F5C45;
+    --ds-accent-ink: #FAF7F2;
+    --ds-gold: #9E7328;
+
+    --ds-hairline: rgba(24, 34, 29, 0.09);
+    --ds-hairline-strong: rgba(24, 34, 29, 0.16);
+
+    --ds-danger: #B91C1C;
+    --ds-warning: #A16207;
+
+    --tj-ghunnah: #B45309;
+    --tj-ikhfa: #9D174D;
+    --tj-idgham: #15803D;
+    --tj-qalqalah: #1D4ED8;
+    --tj-madd: #B91C1C;
+    --tj-iqlab: #0E7490;
+    --tj-silent: #8A968F;
+
+    color-scheme: light;
+  }
+
+  /* Sepia Paper — Aged Manuscript Parchment (Reduced Blue-Light Warmth) */
+  [data-theme="sepia"] {
+    --ds-canvas: #F3EAD6;
+    --ds-surface: #FBF6E9;
+    --ds-subtle: #E8DCC2;
+    --ds-elevated: #FDF9EF;
+
+    --ds-ink: #271E14;
+    --ds-ink-body: #3E3122;
+    --ds-ink-muted: #6C5A46;
+
+    --ds-accent: #185742;
+    --ds-accent-ink: #FAF5E8;
+    --ds-gold: #8E611E;
+
+    --ds-hairline: rgba(42, 31, 20, 0.11);
+    --ds-hairline-strong: rgba(42, 31, 20, 0.20);
+
+    --ds-danger: #A92222;
+    --ds-warning: #8F560C;
+
+    --tj-ghunnah: #9A4809;
+    --tj-ikhfa: #8B1C49;
+    --tj-idgham: #166534;
+    --tj-qalqalah: #1E40AF;
+    --tj-madd: #991B1B;
+    --tj-iqlab: #155E75;
+    --tj-silent: #8C7D6B;
+
+    color-scheme: light;
+  }
+
+  /* Calm Sage Green — Photopic Comfort for Long Recitation & Hifz */
+  [data-theme="sage"] {
+    --ds-canvas: #EAF2EC;
+    --ds-surface: #F6FAF7;
+    --ds-subtle: #DCE9DF;
+    --ds-elevated: #FFFFFF;
+
+    --ds-ink: #14231B;
+    --ds-ink-body: #253B30;
+    --ds-ink-muted: #4A6356;
+
+    --ds-accent: #0E5A42;
+    --ds-accent-ink: #F4FAF6;
+    --ds-gold: #8C6621;
+
+    --ds-hairline: rgba(20, 35, 27, 0.10);
+    --ds-hairline-strong: rgba(20, 35, 27, 0.19);
+
+    --ds-danger: #B42318;
+    --ds-warning: #92560A;
+
+    --tj-ghunnah: #A14A06;
+    --tj-ikhfa: #9B174D;
+    --tj-idgham: #126932;
+    --tj-qalqalah: #1D4ED8;
+    --tj-madd: #A91B1B;
+    --tj-iqlab: #0C6980;
+    --tj-silent: #6E8276;
+
+    color-scheme: light;
+  }
+
+  /* Elder High-Contrast Comfort — Crisp Charcoal Ink, Zero Glare, Reinforced Hairlines */
+  [data-theme="elder"] {
+    --ds-canvas: #FBF8EE;
+    --ds-surface: #FFFFFF;
+    --ds-subtle: #EDE6D4;
+    --ds-elevated: #FFFFFF;
+
+    --ds-ink: #0D120F;
+    --ds-ink-body: #1A221E;
+    --ds-ink-muted: #38443D;
+
+    --ds-accent: #094A36;
+    --ds-accent-ink: #FFFFFF;
+    --ds-gold: #7D520F;
+
+    --ds-hairline: rgba(13, 18, 15, 0.20);
+    --ds-hairline-strong: rgba(13, 18, 15, 0.34);
+
+    --ds-danger: #991B1B;
+    --ds-warning: #854D0E;
+
+    --tj-ghunnah: #92400E;
+    --tj-ikhfa: #831843;
+    --tj-idgham: #14532D;
+    --tj-qalqalah: #1E3A8A;
+    --tj-madd: #991B1B;
+    --tj-iqlab: #155E75;
+    --tj-silent: #5B665F;
+
+    color-scheme: light;
+  }
+
+  /* Young Learners Meadow — Friendly, Non-Glaring Botanical Warmth & Crisp Tajweed */
+  [data-theme="kids"] {
+    --ds-canvas: #F2F8F3;
+    --ds-surface: #FFFFFF;
+    --ds-subtle: #E2EFE6;
+    --ds-elevated: #FFFFFF;
+
+    --ds-ink: #162B22;
+    --ds-ink-body: #254236;
+    --ds-ink-muted: #48685B;
+
+    --ds-accent: #0B7259;
+    --ds-accent-ink: #FFFFFF;
+    --ds-gold: #C27612;
+
+    --ds-hairline: rgba(22, 43, 34, 0.11);
+    --ds-hairline-strong: rgba(22, 43, 34, 0.20);
+
+    --ds-danger: #C81E1E;
+    --ds-warning: #B45309;
+
+    --tj-ghunnah: #B45309;
+    --tj-ikhfa: #BE185D;
+    --tj-idgham: #047857;
+    --tj-qalqalah: #1D4ED8;
+    --tj-madd: #DC2626;
+    --tj-iqlab: #0284C7;
+    --tj-silent: #6E857B;
+
+    color-scheme: light;
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    /* Deep Night Sanctuary Palette (optical contrast delta <= 12%) */
+    --ds-canvas: #0B1210;
+    --ds-surface: #131E1A;
+    --ds-subtle: #1A2823;
+    --ds-elevated: #172420;
+
+    --ds-ink: #F3EFE6;
+    --ds-ink-body: #DCD7CC;
+    --ds-ink-muted: #A7B4AE;
+
+    --ds-accent: #2FA67D;
+    --ds-accent-ink: #08120F;
+    --ds-gold: #D6AE5E;
+
+    --ds-hairline: rgba(243, 239, 230, 0.10);
+    --ds-hairline-strong: rgba(243, 239, 230, 0.18);
+
+    --ds-danger: #F87171;
+    --ds-warning: #FBBF24;
+
+    /* Tajweed Color Palette — Calibrated for Night Sanctuary */
+    --tj-ghunnah: #FBBF24;
+    --tj-ikhfa: #F472B6;
+    --tj-idgham: #4ADE80;
+    --tj-qalqalah: #60A5FA;
+    --tj-madd: #FB7185;
+    --tj-iqlab: #22D3EE;
+    --tj-silent: #6E7E77;
+
+    color-scheme: dark;
+  }
+
+  /* True Black OLED — Zero-Pixel-Emission Late-Night Tahajjud Mode */
+  [data-theme="oled"] {
+    --ds-canvas: #000000;
+    --ds-surface: #0A0E0D;
+    --ds-subtle: #131917;
+    --ds-elevated: #101614;
+
+    --ds-ink: #EEEAE0;
+    --ds-ink-body: #D6D1C6;
+    --ds-ink-muted: #98A59F;
+
+    --ds-accent: #34B388;
+    --ds-accent-ink: #030A08;
+    --ds-gold: #DFB868;
+
+    --ds-hairline: rgba(238, 234, 224, 0.11);
+    --ds-hairline-strong: rgba(238, 234, 224, 0.20);
+
+    --ds-danger: #F87171;
+    --ds-warning: #FBBF24;
+
+    --tj-ghunnah: #FCD34D;
+    --tj-ikhfa: #F9A8D4;
+    --tj-idgham: #4ADE80;
+    --tj-qalqalah: #7DD3FC;
+    --tj-madd: #FDA4AF;
+    --tj-iqlab: #38BDF8;
+    --tj-silent: #64706B;
+
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: var(--ds-font-sans);
+    background-color: var(--ds-canvas);
+    color: var(--ds-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Optical compensation for light text on dark & OLED surfaces */
+  .dark body {
+    letter-spacing: 0.008em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Accessible focus ring for keyboard & Smart TV D-pad navigation */
+  :focus-visible {
+    outline: 2px solid var(--ds-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Fluid Typography & Scripture Helpers */
+.font-display {
+  font-family: var(--ds-font-display);
+  text-wrap: balance;
+}
+
+.type-display {
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.type-heading {
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.font-uthmani {
+  font-family: var(--ds-font-uthmani);
+  line-height: 2.25;
+  letter-spacing: 0;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+.font-indopak {
+  font-family: var(--ds-font-indopak);
+  line-height: 2.55;
+  letter-spacing: 0;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+/* Global Elder Readability Comfort Preset — Scales Harakat Breathing Room, Body & Borders */
+.elder-comfort .font-uthmani {
+  line-height: 2.48;
+}
+
+.elder-comfort .font-indopak {
+  line-height: 2.75;
+}
+
+.elder-comfort .elder-arabic {
+  font-size: clamp(1.75rem, 1.5rem + 0.9vw, 2.25rem);
+  line-height: 2.42;
+}
+
+.elder-comfort .elder-body {
+  font-size: 1.0625rem;
+  line-height: 1.72;
+}
+
+.elder-comfort .border-hairline {
+  border-color: var(--ds-hairline-strong);
+}
+
+.elder-comfort :focus-visible {
+  outline-width: 3px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe-Area Insets for Modern iOS / Android Edge-to-Edge Devices */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.px-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@media (max-height: 500px) and (max-width: 960px) {
+  .landscape-hide-label {
+    display: none;
+  }
+}
+
+/* Utility to hide horizontal scrollbars on touch carousels while keeping scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Compositor-Only Motion Primitives */
+@keyframes ds-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ds-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ds-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: ds-sheet-up 200ms var(--ds-ease-out) both;
+}
+
+.animate-fade-in {
+  animation: ds-fade-in 160ms var(--ds-ease-out) both;
+}
+
+.animate-scale-in {
+  animation: ds-scale-in 150ms var(--ds-ease-out) both;
+}
+
+/* Respect OS Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Subtle Custom Scrollbars for Desktop / Tablet Panes */
+.ds-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ds-accent) 26%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ds-accent) 22%, transparent);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ds-accent) 42%, transparent);
+}
+

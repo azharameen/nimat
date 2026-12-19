@@ -1,0 +1,527 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User sanctuary profile, reading streak, Khatam progress, 99 Names mastery, and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Reader, theme, reciter, prayer method, and location settings."
+        },
+        "progress": {
+          "type": "object",
+          "description": "Streaks, last read position, completed Juz list, and mastered 99 Names."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "preferences", "progress", "createdAt", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved Quran Ayah or authentic Hadith bookmark.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["quran", "hadith"]
+        },
+        "referenceKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "arabicSnippet": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "englishSnippet": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "surahNumber": {
+          "type": "number"
+        },
+        "ayahNumber": {
+          "type": "number"
+        },
+        "bookId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "type", "referenceKey", "title", "arabicSnippet", "englishSnippet", "createdAt"]
+    },
+    "HifzCard": {
+      "title": "HifzCard",
+      "description": "Spaced-repetition memorization card for Quran verses or Hadiths.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["quran", "hadith"]
+        },
+        "referenceKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "arabic": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "translation": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "audioUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "easeFactor": {
+          "type": "number"
+        },
+        "intervalDays": {
+          "type": "number"
+        },
+        "repetitions": {
+          "type": "number"
+        },
+        "nextReviewAt": {
+          "type": "number"
+        },
+        "masteryPercent": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "type", "referenceKey", "title", "arabic", "translation", "easeFactor", "intervalDays", "repetitions", "nextReviewAt", "masteryPercent", "createdAt", "updatedAt"]
+    },
+    "ReflectionNote": {
+      "title": "ReflectionNote",
+      "description": "Personal Tadabbur reflection note attached to a Quran verse or Hadith.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "referenceKey", "title", "content", "createdAt", "updatedAt"]
+    },
+    "DhikrStat": {
+      "title": "DhikrStat",
+      "description": "Daily Tasbeeh counter tally and completed Adhkar checklist.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalCount": {
+          "type": "number"
+        },
+        "countsByPreset": {
+          "type": "object"
+        },
+        "completedAdhkarIds": {
+          "type": "array",
+          "description": "Up to 100 checked Adhkar and Masnoon Dua IDs for this date."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dateKey", "ownerId", "totalCount", "countsByPreset", "completedAdhkarIds", "updatedAt"]
+    },
+    "ErrorLog": {
+      "title": "ErrorLog",
+      "description": "Privacy-sanitized client crash or unhandled error report for owner-scoped reliability telemetry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["error_boundary", "window_error", "unhandled_rejection", "api_error"]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "stackSummary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "activeTab": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "appVersion": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "source", "message", "activeTab", "appVersion", "createdAt"]
+    },
+    "PushToken": {
+      "title": "PushToken",
+      "description": "Firebase Cloud Messaging web push registration and reminder preferences per browser/device.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 512
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["web", "pwa"]
+        },
+        "prayerReminderMinutes": {
+          "type": "number"
+        },
+        "hifzReminderEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "token", "platform", "prayerReminderMinutes", "hifzReminderEnabled", "createdAt", "updatedAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global Super Admin feature flags, AI model settings, and AI Recitation freemium quota controls.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 400 },
+        "aiScholarEnabled": { "type": "boolean" },
+        "aiScholarPrimaryModel": { "type": "string", "maxLength": 80 },
+        "aiScholarFallbackModel": { "type": "string", "maxLength": 80 },
+        "aiScholarThinkingLevel": { "type": "string", "maxLength": 20 },
+        "wordAudioEnabled": { "type": "boolean" },
+        "featureFlagWordByWord": { "type": "boolean" },
+        "featureFlagOfflineCache": { "type": "boolean" },
+        "aiRecitationEnabled": { "type": "boolean" },
+        "aiRecitationVoiceEnabled": { "type": "boolean" },
+        "aiRecitationFreeDailyQuota": { "type": "number" },
+        "aiRecitationModel": { "type": "string", "maxLength": 80 },
+        "announcementBannerJson": { "type": "string", "maxLength": 800 },
+        "premiumMembershipEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "maintenanceMode",
+        "maintenanceMessage",
+        "aiScholarEnabled",
+        "aiScholarPrimaryModel",
+        "aiScholarFallbackModel",
+        "aiScholarThinkingLevel",
+        "wordAudioEnabled",
+        "featureFlagWordByWord",
+        "featureFlagOfflineCache",
+        "aiRecitationEnabled",
+        "aiRecitationVoiceEnabled",
+        "aiRecitationFreeDailyQuota",
+        "premiumMembershipEnabled",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionCatalog": {
+      "title": "SubscriptionCatalog",
+      "description": "Single-source-of-truth pricing, billing cycles, trial/preview policy, checkout links, and feature entitlement catalog controlled by the Super Admin.",
+      "type": "object",
+      "properties": {
+        "premiumMembershipEnabled": { "type": "boolean" },
+        "interactivePreviewEnabled": { "type": "boolean" },
+        "trialEnabled": { "type": "boolean" },
+        "trialDays": { "type": "number" },
+        "currencyCode": { "type": "string", "maxLength": 6 },
+        "currencySymbol": { "type": "string", "maxLength": 5 },
+        "monthlyPrice": { "type": "number" },
+        "annualPrice": { "type": "number" },
+        "monthlyCheckoutUrl": { "type": "string", "maxLength": 500 },
+        "annualCheckoutUrl": { "type": "string", "maxLength": 500 },
+        "promoBanner": { "type": "string", "maxLength": 160 },
+        "sacredCommitmentText": { "type": "string", "maxLength": 320 },
+        "freePlanTitle": { "type": "string", "maxLength": 60 },
+        "freePlanTagline": { "type": "string", "maxLength": 140 },
+        "plusPlanTitle": { "type": "string", "maxLength": 60 },
+        "plusPlanTagline": { "type": "string", "maxLength": 140 },
+        "signInBenefitsTitle": { "type": "string", "maxLength": 80 },
+        "signInBenefitsSubtitle": { "type": "string", "maxLength": 180 },
+        "signInBenefits": { "type": "array" },
+        "features": { "type": "array" },
+        "addons": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "premiumMembershipEnabled",
+        "interactivePreviewEnabled",
+        "trialEnabled",
+        "trialDays",
+        "currencyCode",
+        "currencySymbol",
+        "monthlyPrice",
+        "annualPrice",
+        "monthlyCheckoutUrl",
+        "annualCheckoutUrl",
+        "promoBanner",
+        "sacredCommitmentText",
+        "freePlanTitle",
+        "freePlanTagline",
+        "plusPlanTitle",
+        "plusPlanTagline",
+        "features",
+        "updatedAt"
+      ]
+    },
+    "UserEntitlement": {
+      "title": "UserEntitlement",
+      "description": "Authoritative Plus membership entitlement record readable by the owning user and managed exclusively by the verified Super Admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["free", "plus"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked", "expired"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual", "comped"]
+        },
+        "expiresAt": {
+          "type": "number"
+        },
+        "addons": {
+          "type": "array",
+          "description": "Up to 3 modular monthly/annual add-on grants (voice_coach, deep_scholar, extra_quota)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "tier", "status", "billingCycle", "grantedBy", "createdAt", "updatedAt"]
+    },
+    "AiDailyUsage": {
+      "title": "AiDailyUsage",
+      "description": "Monotonic daily AI usage counters per UTC dateKey enforced server-side and protected against client decrements or deletion.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recitationCount": { "type": "number" },
+        "voiceCount": { "type": "number" },
+        "scholarCount": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dateKey", "ownerId", "recitationCount", "voiceCount", "scholarCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Global application configuration documents (global and subscriptions), publicly readable for feature flags and pricing catalog and writable exclusively by the verified Super Admin."
+    },
+    "/user_entitlements/{userId}": {
+      "schema": { "$ref": "#/entities/UserEntitlement" },
+      "description": "Authoritative per-user Plus membership records. Readable by the owning user or Super Admin; writable exclusively by the verified Super Admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile, streaks, Khatam progress, and preferences."
+    },
+    "/users/{userId}/aiUsage/{dateKey}": {
+      "schema": { "$ref": "#/entities/AiDailyUsage" },
+      "description": "Owner-only monotonic daily AI Recitation, Teacher Voice, and AI Scholar usage counters per UTC date."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "User's saved Quran and Hadith bookmarks."
+    },
+    "/users/{userId}/hifzCards/{cardId}": {
+      "schema": { "$ref": "#/entities/HifzCard" },
+      "description": "User's spaced-repetition Hifz memorization deck."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ReflectionNote" },
+      "description": "User's private verse and hadith reflection notes."
+    },
+    "/users/{userId}/dhikrStats/{dateKey}": {
+      "schema": { "$ref": "#/entities/DhikrStat" },
+      "description": "User's daily Tasbeeh counts and Adhkar completion records."
+    },
+    "/users/{userId}/errorLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ErrorLog" },
+      "description": "User's sanitized client error telemetry entries."
+    },
+    "/users/{userId}/pushTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/PushToken" },
+      "description": "User's FCM web push device registrations and reminder preferences."
+    }
+  }
+}

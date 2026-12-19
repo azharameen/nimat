@@ -1,0 +1,6 @@
+{
+  "name": "Noor al-Huda",
+  "description": "Offline-first Quran, Authentic Hadith, Hifz memorization, Prayer Times, Qibla, Tasbeeh, and source-cited AI Islamic Companion PWA with multi-device Firebase sync.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

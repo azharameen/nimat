@@ -1,0 +1,1210 @@
+{
+  "dhikrPresets": [
+    {
+      "id": "subhanallah",
+      "title": "SubhanAllah",
+      "arabic": "سُبْحَانَ اللَّهِ",
+      "transliteration": "SubhanAllah",
+      "meaning": "Glory be to Allah, free from all imperfection",
+      "defaultTarget": 33,
+      "virtue": "Recited 33 times after each prayer; plants a palm tree in Paradise (Tirmidhi)."
+    },
+    {
+      "id": "alhamdulillah",
+      "title": "Alhamdulillah",
+      "arabic": "الْحَمْدُ لِلَّهِ",
+      "transliteration": "Alhamdulillah",
+      "meaning": "All praise and gratitude belong to Allah",
+      "defaultTarget": 33,
+      "virtue": "Fills the Scale of good deeds on the Day of Judgment (Sahih Muslim 223)."
+    },
+    {
+      "id": "allahuakbar",
+      "title": "Allahu Akbar",
+      "arabic": "اللَّهُ أَكْبَرُ",
+      "transliteration": "Allahu Akbar",
+      "meaning": "Allah is the Greatest",
+      "defaultTarget": 34,
+      "virtue": "Completes the 100 post-prayer Tasbihat taught by the Prophet ﷺ to Fatimah (RA)."
+    },
+    {
+      "id": "astaghfirullah",
+      "title": "Astaghfirullah",
+      "arabic": "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ",
+      "transliteration": "Astaghfirullaha al-'Azim wa atubu ilayh",
+      "meaning": "I seek forgiveness from Allah the Almighty and turn to Him in repentance",
+      "defaultTarget": 100,
+      "virtue": "The Prophet ﷺ sought Allah’s forgiveness more than seventy times daily (Sahih al-Bukhari)."
+    },
+    {
+      "id": "salawat",
+      "title": "Durood / Salawat",
+      "arabic": "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+      "transliteration": "Allahumma salli wa sallim ala Nabiyyina Muhammad",
+      "meaning": "O Allah, send peace and blessings upon our Prophet Muhammad",
+      "defaultTarget": 100,
+      "virtue": "Whoever sends blessings once, Allah sends blessings upon them tenfold (Sahih Muslim)."
+    },
+    {
+      "id": "subhanallah_wabihamdihi",
+      "title": "SubhanAllahi wa Bihamdihi",
+      "arabic": "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+      "transliteration": "SubhanAllahi wa bihamdihi",
+      "meaning": "Glory be to Allah and praise be to Him",
+      "defaultTarget": 100,
+      "virtue": "Whoever recites this 100 times morning and evening will have sins forgiven even like sea foam (Bukhari)."
+    },
+    {
+      "id": "tahlil",
+      "title": "La ilaha illallah",
+      "arabic": "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ",
+      "transliteration": "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa huwa ala kulli shay-in qadir",
+      "meaning": "There is no deity worthy of worship except Allah alone without partner; to Him belongs dominion and praise, and He is capable of all things.",
+      "defaultTarget": 100,
+      "virtue": "The best remembrance; reciting 100 times daily brings immense protection and reward (Bukhari & Muslim)."
+    }
+  ],
+  "dailyAdhkar": [
+    {
+      "id": "m1",
+      "period": "morning",
+      "title": "Ayat al-Kursi",
+      "arabic": "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ",
+      "transliteration": "Allahu la ilaha illa Huwal-Hayyul-Qayyum, la ta-khudhuhu sinatun wa la nawm...",
+      "translation": "Allah—there is no deity except Him, the Ever-Living, the Sustainer of all existence. Neither drowsiness overtakes Him nor sleep...",
+      "repeatCount": 1,
+      "source": "Al-Baqarah 2:255 · Al-Hakim (Sahih)"
+    },
+    {
+      "id": "m2",
+      "period": "morning",
+      "title": "Entering the Morning upon Praise",
+      "arabic": "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ",
+      "transliteration": "Asbahna wa asbahal-mulku lillahi, wal-hamdulillahi, la ilaha illallahu wahdahu la sharika lah.",
+      "translation": "We have reached the morning and at this very time all sovereignty belongs to Allah, and all praise is for Allah.",
+      "repeatCount": 1,
+      "source": "Sahih Muslim 2723"
+    },
+    {
+      "id": "m3",
+      "period": "morning",
+      "title": "Sayyidul Istighfar (Master Supplication of Forgiveness)",
+      "arabic": "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ",
+      "transliteration": "Allahumma Anta Rabbi la ilaha illa Anta, khalaqtani wa ana abduka, wa ana ala ahdika wa wadika mastatatu...",
+      "translation": "O Allah, You are my Lord, none has the right to be worshipped except You. You created me and I am Your servant, and I abide by Your covenant as best I can.",
+      "repeatCount": 1,
+      "source": "Sahih al-Bukhari 6306"
+    },
+    {
+      "id": "m4",
+      "period": "morning",
+      "title": "Protection in the Name of Allah",
+      "arabic": "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+      "transliteration": "Bismillahil-ladhi la yadurru maas-mihi shay-un fil-ardi wa la fis-sama-i wa Huwas-Samiul-Alim.",
+      "translation": "In the Name of Allah, with whose Name nothing on earth or in heaven can cause harm, and He is the All-Hearing, All-Knowing.",
+      "repeatCount": 3,
+      "source": "Sunan Abi Dawud 5088 · Sahih"
+    },
+    {
+      "id": "e1",
+      "period": "evening",
+      "title": "Entering the Evening upon Praise",
+      "arabic": "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ",
+      "transliteration": "Amsayna wa amsal-mulku lillahi, wal-hamdulillahi, la ilaha illallahu wahdahu la sharika lah.",
+      "translation": "We have reached the evening and at this very time all sovereignty belongs to Allah, and all praise is for Allah.",
+      "repeatCount": 1,
+      "source": "Sahih Muslim 2723"
+    },
+    {
+      "id": "e2",
+      "period": "evening",
+      "title": "Three Quls (Al-Ikhlas, Al-Falaq, An-Nas)",
+      "arabic": "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ قُلْ أَعُوذُ بِرَبِّ النَّاسِ",
+      "transliteration": "Recite Surah Al-Ikhlas, Al-Falaq, and An-Nas three times each.",
+      "translation": "Reciting the three Surahs morning and evening suffices as comprehensive spiritual protection.",
+      "repeatCount": 3,
+      "source": "Sunan Abi Dawud 5082 · Hasan Sahih"
+    },
+    {
+      "id": "e3",
+      "period": "evening",
+      "title": "Contentment with Allah, Islam & the Prophet ﷺ",
+      "arabic": "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا",
+      "transliteration": "Raditu billahi Rabban, wa bil-Islami dinan, wa bi-Muhammadin ﷺ Nabiyya.",
+      "translation": "I am pleased with Allah as my Lord, with Islam as my religion, and with Muhammad ﷺ as my Prophet.",
+      "repeatCount": 3,
+      "source": "Sunan Abi Dawud 5072 · Hasan"
+    },
+    {
+      "id": "s1",
+      "period": "afterSalah",
+      "title": "Seeking Forgiveness & Peace After Salah",
+      "arabic": "أَسْتَغْفِرُ اللَّهَ (ثَلَاثًا) اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ",
+      "transliteration": "Astaghfirullah (3x). Allahumma Antas-Salamu wa minkas-salamu, tabarakta ya Dhal-Jalali wal-Ikram.",
+      "translation": "I seek Allah’s forgiveness (3x). O Allah, You are Peace and from You comes peace; blessed are You, O Possessor of Majesty and Honor.",
+      "repeatCount": 1,
+      "source": "Sahih Muslim 591"
+    },
+    {
+      "id": "s2",
+      "period": "afterSalah",
+      "title": "Aid in Remembrance, Gratitude & Excellence",
+      "arabic": "اللَّهُمَّ أَعِنِّي عَلَىٰ ذِكْرِكَ، وَشُكْرِكَ، وَحُسْنِ عِبَادَتِكَ",
+      "transliteration": "Allahumma a-inni ala dhikrika, wa shukrika, wa husni ibadatika.",
+      "translation": "O Allah, help me to remember You, to give thanks to You, and to worship You in the best of manners.",
+      "repeatCount": 1,
+      "source": "Sunan Abi Dawud 1522 · Sahih"
+    }
+  ],
+  "dailyLearningLessons": [
+    {
+      "id": "tajweed-qalqalah",
+      "category": "Tajweed",
+      "title": "Qalqalah — The Gentle Echoing Bounce",
+      "arabicTerm": "قُطْبُ جَدٍّ (ق ط ب ج د)",
+      "summary": "Five consonants gain a clear echoing release whenever they carry a sukun (rest), preventing muffled endings.",
+      "explanation": "Remember the five Qalqalah letters with the classical mnemonic \"Qutb Jad\" (ق ط ب ج د). When pausing on Surah Al-Ikhlas (أَحَدٌ → Ahad), the final د receives a crisp, resonant bounce without adding a vowel sound.",
+      "actionStep": "Recite Surah Al-Ikhlas aloud slowly and listen for the clean Qalqalah echo on the final د of every verse.",
+      "source": "Classical Tajweed (Al-Jazariyyah)"
+    },
+    {
+      "id": "root-sabr",
+      "category": "Arabic Root",
+      "title": "Root ص-ب-ر (Sabr): Active Steadfastness",
+      "arabicTerm": "صَبْر",
+      "summary": "More than passive waiting, Sabr denotes anchoring the heart with composure, perseverance, and integrity.",
+      "explanation": "Classical lexicographers trace ص-ب-ر to restraining and binding firmly. The Quran praises Sabr over 90 times across three dimensions: patience in obeying Allah, restraint from harm, and grace during trials.",
+      "actionStep": "Notice one moment of frustration today and pause for three calm breaths while saying \"Inna lillahi wa inna ilayhi rajiun.\"",
+      "source": "Al-Baqarah 2:153 · Mufradat al-Raghib"
+    },
+    {
+      "id": "seerah-hilf",
+      "category": "Seerah",
+      "title": "Hilf al-Fudul: Standing for Justice",
+      "arabicTerm": "حِلْفُ الْفُضُول",
+      "summary": "Before Prophethood, Muhammad ﷺ joined a Makkah pact defending oppressed strangers—and praised it decades later.",
+      "explanation": "When a visiting merchant from Yemen was cheated in Makkah, noble youths gathered at the house of Abdullah ibn Judan to pledge support for every wronged person regardless of tribe. Years after revelation, the Prophet ﷺ said: \"If I were invited to such a pact today in Islam, I would accept.\"",
+      "actionStep": "Speak up kindly or assist someone overlooked in your workplace, family, or neighborhood today.",
+      "source": "Sirah Ibn Hisham · Musnad Ahmad"
+    },
+    {
+      "id": "tadabbur-rahman",
+      "category": "Tadabbur",
+      "title": "Ar-Rahman vs. Ar-Rahim in Al-Fatihah",
+      "arabicTerm": "الرَّحْمَٰنِ الرَّحِيمِ",
+      "summary": "Why Allah opens the Quran with two complementary Names drawn from the root of mercy (ر-ح-م).",
+      "explanation": "Ar-Rahman (on the pattern fa‘lan) expresses vast, overflowing mercy enveloping all creation right now; Ar-Rahim (on the pattern fa‘il) expresses permanent, devoted compassion specially preserved for believers across both worlds.",
+      "actionStep": "During your next Salah, pause for a heartbeat between verse 1 and verse 3 of Al-Fatihah to feel both vastness and intimacy.",
+      "source": "Tafsir Ibn Kathir · Al-Fatihah"
+    },
+    {
+      "id": "tajweed-ghunnah",
+      "category": "Tajweed",
+      "title": "Ghunnah — Two Counts of Nasal Resonance",
+      "arabicTerm": "نّ / مّ",
+      "summary": "Whenever Noon or Meem carries a shaddah (doubling), hold a serene two-beat nasal hum.",
+      "explanation": "The Ghunnah originates from the Khayshum (nasal passage). Holding نّ and مّ (such as إِنَّ in Surah Al-Kawthar or النَّاس in Surah An-Nas) slows recitation and brings meditative cadence to your prayer.",
+      "actionStep": "Recite Surah An-Nas focusing on holding the two-count resonance on every \"An-Nas\".",
+      "source": "Tuhfat al-Atfal"
+    },
+    {
+      "id": "root-shukr",
+      "category": "Arabic Root",
+      "title": "Root ش-ك-ر (Shukr): Gratitude That Shows",
+      "arabicTerm": "شُكْر",
+      "summary": "In Quranic Arabic, gratitude is visible—expressed with the heart, tongue, and generous limbs.",
+      "explanation": "Originally used for an animal that visibly thrives on modest pasture, Shukr means letting Allah’s blessings show in humility and generosity. Allah promises in Surah Ibrahim (14:7): \"If you are grateful, I will surely increase you.\"",
+      "actionStep": "Write down three quiet blessings from today in your Reflection Notes.",
+      "source": "Surah Ibrahim 14:7"
+    }
+  ],
+  "asmaUlHusna": [
+    {
+      "number": 1,
+      "arabic": "الرَّحْمَٰنُ",
+      "transliteration": "Ar-Rahman",
+      "meaning": "The Entirely Merciful",
+      "reflection": "Mercy that encompasses all creation without exception.",
+      "reference": "Al-Fatihah 1:3"
+    },
+    {
+      "number": 2,
+      "arabic": "الرَّحِيمُ",
+      "transliteration": "Ar-Rahim",
+      "meaning": "The Especially Merciful",
+      "reflection": "Enduring, intimate compassion for the faithful.",
+      "reference": "Al-Fatihah 1:3"
+    },
+    {
+      "number": 3,
+      "arabic": "الْمَلِكُ",
+      "transliteration": "Al-Malik",
+      "meaning": "The Sovereign King",
+      "reflection": "Absolute Master of all seen and unseen realms.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 4,
+      "arabic": "الْقُدُّوسُ",
+      "transliteration": "Al-Quddus",
+      "meaning": "The Pure & Holy",
+      "reflection": "Transcendent above every flaw and limitation.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 5,
+      "arabic": "السَّلَامُ",
+      "transliteration": "As-Salam",
+      "meaning": "The Source of Peace",
+      "reflection": "Flawless perfection and giver of inner tranquility.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 6,
+      "arabic": "الْمُؤْمِنُ",
+      "transliteration": "Al-Mu'min",
+      "meaning": "The Granter of Security",
+      "reflection": "Safeguards hearts from fear and affirms truth.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 7,
+      "arabic": "الْمُهَيْمِنُ",
+      "transliteration": "Al-Muhaymin",
+      "meaning": "The Ever-Watchful Guardian",
+      "reflection": "Protects, witnesses, and oversees every atom.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 8,
+      "arabic": "الْعَزِيزُ",
+      "transliteration": "Al-Aziz",
+      "meaning": "The Almighty",
+      "reflection": "Invincible honor and unyielding strength.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 9,
+      "arabic": "الْجَبَّارُ",
+      "transliteration": "Al-Jabbar",
+      "meaning": "The Compeller & Mender",
+      "reflection": "Restores broken hearts and aligns all affairs.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 10,
+      "arabic": "الْمُتَكَبِّرُ",
+      "transliteration": "Al-Mutakabbir",
+      "meaning": "The Supreme in Greatness",
+      "reflection": "Rightfully exalted above all creation.",
+      "reference": "Al-Hashr 59:23"
+    },
+    {
+      "number": 11,
+      "arabic": "الْخَالِقُ",
+      "transliteration": "Al-Khaliq",
+      "meaning": "The Creator",
+      "reflection": "Measures and originates everything with wisdom.",
+      "reference": "Al-Hashr 59:24"
+    },
+    {
+      "number": 12,
+      "arabic": "الْبَارِئُ",
+      "transliteration": "Al-Bari",
+      "meaning": "The Originator",
+      "reflection": "Brings creation into harmonious existence out of nothing.",
+      "reference": "Al-Hashr 59:24"
+    },
+    {
+      "number": 13,
+      "arabic": "الْمُصَوِّرُ",
+      "transliteration": "Al-Musawwir",
+      "meaning": "The Fashioner",
+      "reflection": "Shapes every soul and leaf with unique beauty.",
+      "reference": "Al-Hashr 59:24"
+    },
+    {
+      "number": 14,
+      "arabic": "الْغَفَّارُ",
+      "transliteration": "Al-Ghaffar",
+      "meaning": "The Perpetually Forgiving",
+      "reflection": "Covers faults again and again whenever we return.",
+      "reference": "Ta-Ha 20:82"
+    },
+    {
+      "number": 15,
+      "arabic": "الْقَهَّارُ",
+      "transliteration": "Al-Qahhar",
+      "meaning": "The All-Prevailing",
+      "reflection": "Every force in the universe submits to His command.",
+      "reference": "Ar-Rad 13:16"
+    },
+    {
+      "number": 16,
+      "arabic": "الْوَهَّابُ",
+      "transliteration": "Al-Wahhab",
+      "meaning": "The Supreme Bestower",
+      "reflection": "Gives endlessly without seeking anything in return.",
+      "reference": "Ali Imran 3:8"
+    },
+    {
+      "number": 17,
+      "arabic": "الرَّزَّاقُ",
+      "transliteration": "Ar-Razzaq",
+      "meaning": "The Ever-Providing",
+      "reflection": "Sustains every living creature materially and spiritually.",
+      "reference": "Adh-Dhariyat 51:58"
+    },
+    {
+      "number": 18,
+      "arabic": "الْفَتَّاحُ",
+      "transliteration": "Al-Fattah",
+      "meaning": "The Opener",
+      "reflection": "Unlocks closed doors, hearts, and paths of relief.",
+      "reference": "Saba 34:26"
+    },
+    {
+      "number": 19,
+      "arabic": "الْعَلِيمُ",
+      "transliteration": "Al-Alim",
+      "meaning": "The All-Knowing",
+      "reflection": "Knows every whispered thought and hidden intention.",
+      "reference": "Al-Baqarah 2:29"
+    },
+    {
+      "number": 20,
+      "arabic": "الْقَابِضُ",
+      "transliteration": "Al-Qabid",
+      "meaning": "The Withholder",
+      "reflection": "Withholds with divine wisdom to nurture reliance.",
+      "reference": "Al-Baqarah 2:245"
+    },
+    {
+      "number": 21,
+      "arabic": "الْبَاسِطُ",
+      "transliteration": "Al-Basit",
+      "meaning": "The Expander",
+      "reflection": "Expands sustenance, joy, and spaciousness of chest.",
+      "reference": "Al-Baqarah 2:245"
+    },
+    {
+      "number": 22,
+      "arabic": "الْخَافِضُ",
+      "transliteration": "Al-Khafid",
+      "meaning": "The Abaser",
+      "reflection": "Humbles arrogance and restores moral balance.",
+      "reference": "Al-Waqiah 56:3"
+    },
+    {
+      "number": 23,
+      "arabic": "الرَّافِعُ",
+      "transliteration": "Ar-Rafi",
+      "meaning": "The Exalter",
+      "reflection": "Elevates the humble and honors people of knowledge.",
+      "reference": "Al-Mujadila 58:11"
+    },
+    {
+      "number": 24,
+      "arabic": "الْمُعِزُّ",
+      "transliteration": "Al-Mu'izz",
+      "meaning": "The Bestower of Honor",
+      "reflection": "Grants true dignity through nearness to Him.",
+      "reference": "Ali Imran 3:26"
+    },
+    {
+      "number": 25,
+      "arabic": "الْمُذِلُّ",
+      "transliteration": "Al-Mudhill",
+      "meaning": "The Humiliator",
+      "reflection": "Brings down tyranny and falsehood.",
+      "reference": "Ali Imran 3:26"
+    },
+    {
+      "number": 26,
+      "arabic": "السَّمِيعُ",
+      "transliteration": "As-Sami",
+      "meaning": "The All-Hearing",
+      "reflection": "Hears every silent sigh and whispered dua.",
+      "reference": "Al-Baqarah 2:127"
+    },
+    {
+      "number": 27,
+      "arabic": "الْبَصِيرُ",
+      "transliteration": "Al-Basir",
+      "meaning": "The All-Seeing",
+      "reflection": "Sees your unseen struggles and silent kindnesses.",
+      "reference": "Al-Isra 17:1"
+    },
+    {
+      "number": 28,
+      "arabic": "الْحَكَمُ",
+      "transliteration": "Al-Hakam",
+      "meaning": "The Ultimate Judge",
+      "reflection": "Decrees with perfect equity and finality.",
+      "reference": "Al-Anam 6:114"
+    },
+    {
+      "number": 29,
+      "arabic": "الْعَدْلُ",
+      "transliteration": "Al-Adl",
+      "meaning": "The Utterly Just",
+      "reflection": "Never wrongs anyone even by the weight of an atom.",
+      "reference": "An-Nisa 4:40"
+    },
+    {
+      "number": 30,
+      "arabic": "اللَّطِيفُ",
+      "transliteration": "Al-Latif",
+      "meaning": "The Subtle & Kind",
+      "reflection": "Arranges unseen mercies through gentle, intricate means.",
+      "reference": "Al-Anam 6:103"
+    },
+    {
+      "number": 31,
+      "arabic": "الْخَبِيرُ",
+      "transliteration": "Al-Khabir",
+      "meaning": "The All-Aware",
+      "reflection": "Intimately aware of the deepest realities of every heart.",
+      "reference": "Al-Mulk 67:14"
+    },
+    {
+      "number": 32,
+      "arabic": "الْحَلِيمُ",
+      "transliteration": "Al-Halim",
+      "meaning": "The Most Forbearing",
+      "reflection": "Does not hasten punishment, granting space to grow.",
+      "reference": "Al-Baqarah 2:235"
+    },
+    {
+      "number": 33,
+      "arabic": "الْعَظِيمُ",
+      "transliteration": "Al-Azim",
+      "meaning": "The Magnificent",
+      "reflection": "Infinite grandeur beyond imagination.",
+      "reference": "Al-Baqarah 2:255"
+    },
+    {
+      "number": 34,
+      "arabic": "الْغَفُورُ",
+      "transliteration": "Al-Ghafur",
+      "meaning": "The All-Forgiving",
+      "reflection": "Erases sins completely when met with sincerity.",
+      "reference": "Az-Zumar 39:53"
+    },
+    {
+      "number": 35,
+      "arabic": "الشَّكُورُ",
+      "transliteration": "Ash-Shakur",
+      "meaning": "The Most Appreciative",
+      "reflection": "Multiplies even the smallest sincere deed immensely.",
+      "reference": "Fatir 35:30"
+    },
+    {
+      "number": 36,
+      "arabic": "الْعَلِيُّ",
+      "transliteration": "Al-Aliyy",
+      "meaning": "The Most High",
+      "reflection": "Exalted in majesty, status, and essence.",
+      "reference": "Al-Baqarah 2:255"
+    },
+    {
+      "number": 37,
+      "arabic": "الْكَبِيرُ",
+      "transliteration": "Al-Kabir",
+      "meaning": "The Most Great",
+      "reflection": "Greater than every worry, fear, or worldly power.",
+      "reference": "Ar-Rad 13:9"
+    },
+    {
+      "number": 38,
+      "arabic": "الْحَفِيظُ",
+      "transliteration": "Al-Hafiz",
+      "meaning": "The Preserver",
+      "reflection": "Protects creation, scripture, and the faithful.",
+      "reference": "Hud 11:57"
+    },
+    {
+      "number": 39,
+      "arabic": "الْمُقِيتُ",
+      "transliteration": "Al-Muqit",
+      "meaning": "The Sustainer",
+      "reflection": "Provides precise nourishment and strength for every soul.",
+      "reference": "An-Nisa 4:85"
+    },
+    {
+      "number": 40,
+      "arabic": "الْحَسِيبُ",
+      "transliteration": "Al-Hasib",
+      "meaning": "The Sufficient Reckoner",
+      "reflection": "All-sufficient for whoever puts their trust in Him.",
+      "reference": "An-Nisa 4:6"
+    },
+    {
+      "number": 41,
+      "arabic": "الْجَلِيلُ",
+      "transliteration": "Al-Jalil",
+      "meaning": "The Majestic",
+      "reflection": "Possessor of awe-inspiring splendor and perfection.",
+      "reference": "Ar-Rahman 55:27"
+    },
+    {
+      "number": 42,
+      "arabic": "الْكَرِيمُ",
+      "transliteration": "Al-Karim",
+      "meaning": "The Most Generous",
+      "reflection": "Gives before being asked and pardons with nobility.",
+      "reference": "Al-Infitar 82:6"
+    },
+    {
+      "number": 43,
+      "arabic": "الرَّقِيبُ",
+      "transliteration": "Ar-Raqib",
+      "meaning": "The Ever-Watchful",
+      "reflection": "Inspires mindfulness (Muraqabah) in solitude and public.",
+      "reference": "An-Nisa 4:1"
+    },
+    {
+      "number": 44,
+      "arabic": "الْمُجِيبُ",
+      "transliteration": "Al-Mujib",
+      "meaning": "The Responsive",
+      "reflection": "Near and answering every sincere call.",
+      "reference": "Hud 11:61"
+    },
+    {
+      "number": 45,
+      "arabic": "الْوَاسِعُ",
+      "transliteration": "Al-Wasi",
+      "meaning": "The All-Encompassing",
+      "reflection": "Unbounded in mercy, knowledge, and provision.",
+      "reference": "Al-Baqarah 2:268"
+    },
+    {
+      "number": 46,
+      "arabic": "الْحَكِيمُ",
+      "transliteration": "Al-Hakim",
+      "meaning": "The All-Wise",
+      "reflection": "Places every event and decree in its exact right place.",
+      "reference": "Luqman 31:27"
+    },
+    {
+      "number": 47,
+      "arabic": "الْوَدُودُ",
+      "transliteration": "Al-Wadud",
+      "meaning": "The Most Loving",
+      "reflection": "Source of pure, active love for the righteous.",
+      "reference": "Hud 11:90"
+    },
+    {
+      "number": 48,
+      "arabic": "الْمَجِيدُ",
+      "transliteration": "Al-Majid",
+      "meaning": "The Most Glorious",
+      "reflection": "Abundant in honor, beauty, and generosity.",
+      "reference": "Hud 11:73"
+    },
+    {
+      "number": 49,
+      "arabic": "الْبَاعِثُ",
+      "transliteration": "Al-Ba'ith",
+      "meaning": "The Resurrector",
+      "reflection": "Revives dead earth, tired hearts, and creation.",
+      "reference": "Al-Hajj 22:7"
+    },
+    {
+      "number": 50,
+      "arabic": "الشَّهِيدُ",
+      "transliteration": "Ash-Shahid",
+      "meaning": "The All-Witnessing",
+      "reflection": "Present witness to every unseen act of goodness.",
+      "reference": "Al-Buruj 85:9"
+    },
+    {
+      "number": 51,
+      "arabic": "الْحَقُّ",
+      "transliteration": "Al-Haqq",
+      "meaning": "The Absolute Truth",
+      "reflection": "Unchanging reality upon which existence rests.",
+      "reference": "Al-Hajj 22:6"
+    },
+    {
+      "number": 52,
+      "arabic": "الْوَكِيلُ",
+      "transliteration": "Al-Wakil",
+      "meaning": "The Disposer of Affairs",
+      "reflection": "The ultimate Trustee to whom you surrender anxiety.",
+      "reference": "Ali Imran 3:173"
+    },
+    {
+      "number": 53,
+      "arabic": "الْقَوِيُّ",
+      "transliteration": "Al-Qawiyy",
+      "meaning": "The All-Strong",
+      "reflection": "Unfailing strength when human energy runs dry.",
+      "reference": "Al-Hajj 22:40"
+    },
+    {
+      "number": 54,
+      "arabic": "الْمَتِينُ",
+      "transliteration": "Al-Matin",
+      "meaning": "The Firm & Steadfast",
+      "reflection": "Unshakable power untouched by fatigue.",
+      "reference": "Adh-Dhariyat 51:58"
+    },
+    {
+      "number": 55,
+      "arabic": "الْوَلِيُّ",
+      "transliteration": "Al-Waliyy",
+      "meaning": "The Protecting Friend",
+      "reflection": "Leads believers out of darkness into light.",
+      "reference": "Al-Baqarah 2:257"
+    },
+    {
+      "number": 56,
+      "arabic": "الْحَمِيدُ",
+      "transliteration": "Al-Hamid",
+      "meaning": "The Praiseworthy",
+      "reflection": "Worthy of all praise in ease and hardship alike.",
+      "reference": "Ibrahim 14:1"
+    },
+    {
+      "number": 57,
+      "arabic": "الْمُحْصِي",
+      "transliteration": "Al-Muhsi",
+      "meaning": "The All-Enumerating",
+      "reflection": "Counts every tear, step to prayer, and breath.",
+      "reference": "Maryam 19:94"
+    },
+    {
+      "number": 58,
+      "arabic": "الْمُبْدِئُ",
+      "transliteration": "Al-Mubdi'",
+      "meaning": "The Originator",
+      "reflection": "Initiates creation without precedent.",
+      "reference": "Al-Buruj 85:13"
+    },
+    {
+      "number": 59,
+      "arabic": "الْمُعِيدُ",
+      "transliteration": "Al-Mu'id",
+      "meaning": "The Restorer",
+      "reflection": "Renews life and brings everything back to Him.",
+      "reference": "Al-Buruj 85:13"
+    },
+    {
+      "number": 60,
+      "arabic": "الْمُحْيِي",
+      "transliteration": "Al-Muhyi",
+      "meaning": "The Giver of Life",
+      "reflection": "Breathes life into bodies and guidance into hearts.",
+      "reference": "Ar-Rum 30:50"
+    },
+    {
+      "number": 61,
+      "arabic": "الْمُمِيتُ",
+      "transliteration": "Al-Mumit",
+      "meaning": "The Creator of Death",
+      "reflection": "Reminds us of life’s brevity and eternal return.",
+      "reference": "Al-Hadid 57:2"
+    },
+    {
+      "number": 62,
+      "arabic": "الْحَيُّ",
+      "transliteration": "Al-Hayy",
+      "meaning": "The Ever-Living",
+      "reflection": "Eternal, self-subsisting life that never fades.",
+      "reference": "Al-Baqarah 2:255"
+    },
+    {
+      "number": 63,
+      "arabic": "الْقَيُّومُ",
+      "transliteration": "Al-Qayyum",
+      "meaning": "The Sustainer of All",
+      "reflection": "Upholds the heavens and earth every instant.",
+      "reference": "Al-Baqarah 2:255"
+    },
+    {
+      "number": 64,
+      "arabic": "الْوَاجِدُ",
+      "transliteration": "Al-Wajid",
+      "meaning": "The Perceiver & Self-Rich",
+      "reflection": "Lacks nothing and finds all He wills.",
+      "reference": "Ad-Duhaa 93:7"
+    },
+    {
+      "number": 65,
+      "arabic": "الْمَاجِدُ",
+      "transliteration": "Al-Majid",
+      "meaning": "The Illustrious",
+      "reflection": "Noble in essence and gracious in generosity.",
+      "reference": "Al-Buruj 85:15"
+    },
+    {
+      "number": 66,
+      "arabic": "الْوَاحِدُ",
+      "transliteration": "Al-Wahid",
+      "meaning": "The One",
+      "reflection": "Indivisibly unique without rival or partner.",
+      "reference": "Al-Baqarah 2:163"
+    },
+    {
+      "number": 67,
+      "arabic": "الْأَحَدُ",
+      "transliteration": "Al-Ahad",
+      "meaning": "The Indivisible One",
+      "reflection": "Incomparable singularity in every perfection.",
+      "reference": "Al-Ikhlas 112:1"
+    },
+    {
+      "number": 68,
+      "arabic": "الصَّمَدُ",
+      "transliteration": "As-Samad",
+      "meaning": "The Eternal Refuge",
+      "reflection": "All creation turns to Him in need.",
+      "reference": "Al-Ikhlas 112:2"
+    },
+    {
+      "number": 69,
+      "arabic": "الْقَادِرُ",
+      "transliteration": "Al-Qadir",
+      "meaning": "The All-Capable",
+      "reflection": "Nothing is difficult or impossible for Him.",
+      "reference": "Al-Anam 6:65"
+    },
+    {
+      "number": 70,
+      "arabic": "الْمُقْتَدِرُ",
+      "transliteration": "Al-Muqtadir",
+      "meaning": "The Determiner of All Power",
+      "reflection": "Absolute mastery in executing every decree.",
+      "reference": "Al-Qamar 54:42"
+    },
+    {
+      "number": 71,
+      "arabic": "الْمُقَدِّمُ",
+      "transliteration": "Al-Muqaddim",
+      "meaning": "The Expediter",
+      "reflection": "Brings forward what is best at its ideal moment.",
+      "reference": "Qaf 50:28"
+    },
+    {
+      "number": 72,
+      "arabic": "الْمُؤَخِّرُ",
+      "transliteration": "Al-Mu'akhkhir",
+      "meaning": "The Delayer",
+      "reflection": "Delays what would harm us with hidden mercy.",
+      "reference": "Ibrahim 14:42"
+    },
+    {
+      "number": 73,
+      "arabic": "الْأَوَّلُ",
+      "transliteration": "Al-Awwal",
+      "meaning": "The First",
+      "reflection": "Before all beginnings, nothing precedes Him.",
+      "reference": "Al-Hadid 57:3"
+    },
+    {
+      "number": 74,
+      "arabic": "الْآخِرُ",
+      "transliteration": "Al-Akhir",
+      "meaning": "The Last",
+      "reflection": "Remains eternally after all else passes.",
+      "reference": "Al-Hadid 57:3"
+    },
+    {
+      "number": 75,
+      "arabic": "الظَّاهِرُ",
+      "transliteration": "Az-Zahir",
+      "meaning": "The Manifest",
+      "reflection": "Evident through signs across creation and revelation.",
+      "reference": "Al-Hadid 57:3"
+    },
+    {
+      "number": 76,
+      "arabic": "الْبَاطِنُ",
+      "transliteration": "Al-Batin",
+      "meaning": "The Hidden & Near",
+      "reflection": "Closer to us than our own jugular vein.",
+      "reference": "Al-Hadid 57:3"
+    },
+    {
+      "number": 77,
+      "arabic": "الْوَالِي",
+      "transliteration": "Al-Wali",
+      "meaning": "The Sole Governor",
+      "reflection": "Directs every unfolding event across the cosmos.",
+      "reference": "Ar-Rad 13:11"
+    },
+    {
+      "number": 78,
+      "arabic": "الْمُتَعَالِي",
+      "transliteration": "Al-Muta'ali",
+      "meaning": "The Self-Exalted",
+      "reflection": "Infinitely above every earthly limitation.",
+      "reference": "Ar-Rad 13:9"
+    },
+    {
+      "number": 79,
+      "arabic": "الْبَرُّ",
+      "transliteration": "Al-Barr",
+      "meaning": "The Source of Goodness",
+      "reflection": "Overflowing kindness and gentle benevolence.",
+      "reference": "At-Tur 52:28"
+    },
+    {
+      "number": 80,
+      "arabic": "التَّوَّابُ",
+      "transliteration": "At-Tawwab",
+      "meaning": "The Ever-Accepting of Repentance",
+      "reflection": "Turns to His servants again and again with forgiveness.",
+      "reference": "Al-Baqarah 2:37"
+    },
+    {
+      "number": 81,
+      "arabic": "الْمُنْتَقِمُ",
+      "transliteration": "Al-Muntaqim",
+      "meaning": "The Avenger of Wrong",
+      "reflection": "Upholds justice for the oppressed against tyranny.",
+      "reference": "As-Sajdah 32:22"
+    },
+    {
+      "number": 82,
+      "arabic": "الْعَفُوُّ",
+      "transliteration": "Al-'Afuww",
+      "meaning": "The Pardoner",
+      "reflection": "Blots out sins so completely as if they never existed.",
+      "reference": "An-Nisa 4:99"
+    },
+    {
+      "number": 83,
+      "arabic": "الرَّؤُوفُ",
+      "transliteration": "Ar-Ra'uf",
+      "meaning": "The Most Compassionate",
+      "reflection": "Tenderest pity and gentleness toward our weakness.",
+      "reference": "Al-Baqarah 2:143"
+    },
+    {
+      "number": 84,
+      "arabic": "مَالِكُ الْمُلْكِ",
+      "transliteration": "Malik-ul-Mulk",
+      "meaning": "Owner of All Sovereignty",
+      "reflection": "Grants and withdraws authority by perfect wisdom.",
+      "reference": "Ali Imran 3:26"
+    },
+    {
+      "number": 85,
+      "arabic": "ذُو الْجَلَالِ وَالْإِكْرَامِ",
+      "transliteration": "Dhul-Jalali wal-Ikram",
+      "meaning": "Lord of Majesty & Honor",
+      "reflection": "Combines awe-inspiring greatness with warm generosity.",
+      "reference": "Ar-Rahman 55:27"
+    },
+    {
+      "number": 86,
+      "arabic": "الْمُقْسِطُ",
+      "transliteration": "Al-Muqsit",
+      "meaning": "The Equitable",
+      "reflection": "Restores fairness and harmony across all creation.",
+      "reference": "Ali Imran 3:18"
+    },
+    {
+      "number": 87,
+      "arabic": "الْجَامِعُ",
+      "transliteration": "Al-Jami",
+      "meaning": "The Gatherer",
+      "reflection": "Unites hearts in goodness and gathers humanity.",
+      "reference": "Ali Imran 3:9"
+    },
+    {
+      "number": 88,
+      "arabic": "الْغَنِيُّ",
+      "transliteration": "Al-Ghaniyy",
+      "meaning": "The Self-Sufficient",
+      "reflection": "Free of all need while enriching all creation.",
+      "reference": "Al-Baqarah 2:267"
+    },
+    {
+      "number": 89,
+      "arabic": "الْمُغْنِي",
+      "transliteration": "Al-Mughni",
+      "meaning": "The Enricher",
+      "reflection": "Grants contentment of heart and sufficiency of means.",
+      "reference": "At-Tawbah 9:28"
+    },
+    {
+      "number": 90,
+      "arabic": "الْمَانِعُ",
+      "transliteration": "Al-Mani'",
+      "meaning": "The Preventer of Harm",
+      "reflection": "Shields you from unseen dangers you never knew existed.",
+      "reference": "Sahih Muslim 593"
+    },
+    {
+      "number": 91,
+      "arabic": "الضَّارُّ",
+      "transliteration": "Ad-Darr",
+      "meaning": "The Permitter of Trial",
+      "reflection": "No harm touches a soul except by His permission and wisdom.",
+      "reference": "Al-Anam 6:17"
+    },
+    {
+      "number": 92,
+      "arabic": "النَّافِعُ",
+      "transliteration": "An-Nafi'",
+      "meaning": "The Creator of Benefit",
+      "reflection": "All true benefit, healing, and growth flow from Him.",
+      "reference": "Yunus 10:107"
+    },
+    {
+      "number": 93,
+      "arabic": "النُّورُ",
+      "transliteration": "An-Nur",
+      "meaning": "The Light",
+      "reflection": "Illuminates the heavens, earth, and searching hearts.",
+      "reference": "An-Nur 24:35"
+    },
+    {
+      "number": 94,
+      "arabic": "الْهَادِي",
+      "transliteration": "Al-Hadi",
+      "meaning": "The Guide",
+      "reflection": "Guides every seeker gently toward the straight path.",
+      "reference": "Al-Furqan 25:31"
+    },
+    {
+      "number": 95,
+      "arabic": "الْبَدِيعُ",
+      "transliteration": "Al-Badi'",
+      "meaning": "The Incomparable Originator",
+      "reflection": "Creates wonders without any prior model.",
+      "reference": "Al-Baqarah 2:117"
+    },
+    {
+      "number": 96,
+      "arabic": "الْبَاقِي",
+      "transliteration": "Al-Baqi",
+      "meaning": "The Everlasting",
+      "reflection": "Endures eternally when everything worldly fades.",
+      "reference": "Ar-Rahman 55:27"
+    },
+    {
+      "number": 97,
+      "arabic": "الْوَارِثُ",
+      "transliteration": "Al-Warith",
+      "meaning": "The Ultimate Inheritor",
+      "reflection": "To Him returns every trust we hold in this life.",
+      "reference": "Al-Hijr 15:23"
+    },
+    {
+      "number": 98,
+      "arabic": "الرَّشِيدُ",
+      "transliteration": "Ar-Rashid",
+      "meaning": "The Guide to Right Conduct",
+      "reflection": "Directs affairs unerringly toward wisdom and truth.",
+      "reference": "Hud 11:87"
+    },
+    {
+      "number": 99,
+      "arabic": "الصَّبُورُ",
+      "transliteration": "As-Sabur",
+      "meaning": "The Most Patient",
+      "reflection": "Infinitely patient, inviting hearts gently back to light.",
+      "reference": "Sahih al-Bukhari 7378"
+    }
+  ],
+  "lifeGuidanceTopics": [
+    {
+      "id": "patience_sabr",
+      "title": "Patience & Steadfastness",
+      "arabicTitle": "الصَّبْرُ وَالثَّبَات",
+      "summary": "Finding quiet endurance through hardship with certainty in Allah’s wisdom and nearness.",
+      "verseKeys": [
+        "2:153",
+        "2:286",
+        "94:5",
+        "94:6"
+      ],
+      "hadithKeywords": [
+        "patience",
+        "affliction",
+        "believer",
+        "sabr",
+        "hardship"
+      ],
+      "nameNumbers": [
+        99,
+        32,
+        46
+      ]
+    },
+    {
+      "id": "inner_peace",
+      "title": "Anxiety & Tranquility",
+      "arabicTitle": "السَّكِينَةُ وَالِاطْمِئْنَان",
+      "summary": "Anchoring an anxious heart through remembrance (Dhikr), prayer, and resting in divine mercy.",
+      "verseKeys": [
+        "13:28",
+        "9:40",
+        "93:3",
+        "93:5"
+      ],
+      "hadithKeywords": [
+        "tranquility",
+        "heart",
+        "anxiety",
+        "remembrance",
+        "mercy"
+      ],
+      "nameNumbers": [
+        5,
+        6,
+        44
+      ]
+    },
+    {
+      "id": "tawakkul",
+      "title": "Reliance & Trust (Tawakkul)",
+      "arabicTitle": "التَّوَكُّلُ عَلَى اللّٰه",
+      "summary": "Taking thoughtful action while entrusting every outcome completely to Al-Wakil.",
+      "verseKeys": [
+        "65:3",
+        "3:159",
+        "8:2",
+        "9:51"
+      ],
+      "hadithKeywords": [
+        "trust",
+        "bird",
+        "provision",
+        "reliance",
+        "decree"
+      ],
+      "nameNumbers": [
+        52,
+        55,
+        63
+      ]
+    },
+    {
+      "id": "gratitude",
+      "title": "Gratitude & Contentment",
+      "arabicTitle": "الشُّكْرُ وَالْقَنَاعَة",
+      "summary": "Recognizing daily blessings so provision grows in barakah and inner richness.",
+      "verseKeys": [
+        "14:7",
+        "2:152",
+        "55:13",
+        "93:11"
+      ],
+      "hadithKeywords": [
+        "grateful",
+        "thankful",
+        "blessing",
+        "contentment",
+        "wealth"
+      ],
+      "nameNumbers": [
+        35,
+        88,
+        89
+      ]
+    },
+    {
+      "id": "forgiveness",
+      "title": "Repentance & Fresh Starts",
+      "arabicTitle": "التَّوْبَةُ وَالْمَغْفِرَة",
+      "summary": "Turning back sincerely without despair—Allah loves forgiving those who return to Him.",
+      "verseKeys": [
+        "39:53",
+        "25:70",
+        "4:110",
+        "110:3"
+      ],
+      "hadithKeywords": [
+        "repent",
+        "forgive",
+        "sin",
+        "mercy",
+        "istighfar"
+      ],
+      "nameNumbers": [
+        14,
+        34,
+        80,
+        82
+      ]
+    },
+    {
+      "id": "parents_family",
+      "title": "Parents & Kinship Ties",
+      "arabicTitle": "بِرُّ الْوَالِدَيْنِ وَالصِّلَة",
+      "summary": "Speaking gently, caring faithfully, and praying for mercy upon parents and loved ones.",
+      "verseKeys": [
+        "17:23",
+        "17:24",
+        "31:14",
+        "25:74"
+      ],
+      "hadithKeywords": [
+        "mother",
+        "parents",
+        "family",
+        "kinship",
+        "kindness"
+      ],
+      "nameNumbers": [
+        79,
+        83,
+        47
+      ]
+    },
+    {
+      "id": "charity_service",
+      "title": "Charity & Quiet Generosity",
+      "arabicTitle": "الصَّدَقَةُ وَالْإِحْسَان",
+      "summary": "Purifying wealth and uplifting neighbors through sincere giving and gentle speech.",
+      "verseKeys": [
+        "2:261",
+        "2:274",
+        "57:18",
+        "76:9"
+      ],
+      "hadithKeywords": [
+        "charity",
+        "sadaqah",
+        "neighbor",
+        "poor",
+        "smile"
+      ],
+      "nameNumbers": [
+        42,
+        46,
+        16
+      ]
+    },
+    {
+      "id": "dua_closeness",
+      "title": "Sincere Dua & Nearness",
+      "arabicTitle": "الدُّعَاءُ وَالْقُرْب",
+      "summary": "Calling directly upon Al-Qarib, who hears every whisper and responds with what is best.",
+      "verseKeys": [
+        "2:186",
+        "40:60",
+        "1:5",
+        "20:25"
+      ],
+      "hadithKeywords": [
+        "supplication",
+        "dua",
+        "asks",
+        "night",
+        "answer"
+      ],
+      "nameNumbers": [
+        44,
+        45,
+        26
+      ]
+    }
+  ]
+}

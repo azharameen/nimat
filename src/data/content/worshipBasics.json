@@ -1,0 +1,99 @@
+{
+  "jumuahChecklist": [
+    {
+      "id": "jumuah_ghusl",
+      "title": "Ghusl, Miswak & Clean Attire",
+      "subtitle": "Perform ritual bath, trim nails if needed, and wear your cleanest garments with fragrance.",
+      "source": "Sahih al-Bukhari 883"
+    },
+    {
+      "id": "jumuah_kahf",
+      "title": "Recite Surah Al-Kahf (18)",
+      "subtitle": "Illuminates the believer with light from one Friday to the next.",
+      "source": "Al-Hakim 3392 · Sahih",
+      "actionKind": "kahf"
+    },
+    {
+      "id": "jumuah_salawat",
+      "title": "Send Abundant Salawat upon the Prophet ﷺ",
+      "subtitle": "Send peace and blessings repeatedly on Friday day and eve.",
+      "source": "Sunan Abi Dawud 1047 · Sahih",
+      "actionKind": "salawat"
+    },
+    {
+      "id": "jumuah_early",
+      "title": "Walk Early & Calmly to the Masjid",
+      "subtitle": "Walking unhurriedly earns the reward of fasting and praying a full year per step.",
+      "source": "Sunan al-Tirmidhi 496 · Sahih"
+    },
+    {
+      "id": "jumuah_khutbah",
+      "title": "Listen Attentively to the Khutbah",
+      "subtitle": "Remain silent and reflective while the Imam delivers the Friday sermon.",
+      "source": "Sahih al-Bukhari 934"
+    },
+    {
+      "id": "jumuah_hour",
+      "title": "Catch the Hour of Acceptance before Maghrib",
+      "subtitle": "Seek Allah earnestly in Dua during the final hour after Asr on Friday.",
+      "source": "Sunan Abi Dawud 1048 · Sahih"
+    }
+  ],
+  "sunnahQuickSurahs": [
+    {
+      "id": "quick_kahf",
+      "title": "Surah Al-Kahf",
+      "arabicTitle": "سورة الكهف",
+      "surahNumber": 18,
+      "ayahNumber": 1,
+      "badge": "Friday Sunnah",
+      "virtue": "Light between two Fridays & protection from trials.",
+      "fridayHighlight": true
+    },
+    {
+      "id": "quick_mulk",
+      "title": "Surah Al-Mulk",
+      "arabicTitle": "سورة الملك",
+      "surahNumber": 67,
+      "ayahNumber": 1,
+      "badge": "Nightly Protection",
+      "virtue": "30 verses that intercede every night before sleep."
+    },
+    {
+      "id": "quick_waqiah",
+      "title": "Surah Al-Waqiah",
+      "arabicTitle": "سورة الواقعة",
+      "surahNumber": 56,
+      "ayahNumber": 1,
+      "badge": "Evening Barakah",
+      "virtue": "Heartfelt reflection on provision and gratitude."
+    },
+    {
+      "id": "quick_yasin",
+      "title": "Surah Ya-Sin",
+      "arabicTitle": "سورة يس",
+      "surahNumber": 36,
+      "ayahNumber": 1,
+      "badge": "Heart of Quran",
+      "virtue": "Reflects on revelation, resurrection, and mercy."
+    },
+    {
+      "id": "quick_kursi",
+      "title": "Ayat al-Kursi",
+      "arabicTitle": "آية الكرسي",
+      "surahNumber": 2,
+      "ayahNumber": 255,
+      "badge": "2:255 · Shield",
+      "virtue": "Greatest verse in the Quran for daily protection."
+    },
+    {
+      "id": "quick_quls",
+      "title": "The Three Quls",
+      "arabicTitle": "المعوذات الثلاث",
+      "surahNumber": 112,
+      "ayahNumber": 1,
+      "badge": "Morning & Night",
+      "virtue": "Surahs Al-Ikhlas, Al-Falaq, and An-Nas for serenity."
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+# Bugs & Lessons Learned
+
+This log captures real defects discovered in **Noor al-Huda**, their root causes, fixes, and concrete prevention rules so future contributors (human or AI) never repeat them.
+
+---
+
+## 1. Firestore `INTERNAL ASSERTION FAILED` (`ca9`/`b815`) & Boot Hangs
+- **Symptom**: In embedded preview iframes, strict proxies, or flaky networks, Firestore emitted `INTERNAL ASSERTION FAILED` (`ca9`/`b815`) and hung startup reads.
+- **Root Cause**: Persistent WebChannel streams and boot-time `onSnapshot` listeners on config docs failed aggressively in restricted environments and kept retrying.
+- **Fix**: Enabled `experimentalAutoDetectLongPolling: true`, added `isFirestoreDegraded()` circuit-breaker guards, and switched boot config loading to one-time fetches.
+- **Prevention Rule**: Guard all Firestore operations with `isFirestoreDegraded()`, avoid persistent boot-time `onSnapshot` listeners for static/rarely changing config, and always keep local state responsive ([ADR-0007](../decisions/0007-firestore-degraded-mode-and-offline-resilience.md)).
+
+## 2. Client/Server Entitlement Drift on `voice_coach` Add-On
+- **Symptom**: UI let `trial`/`preview` users appear eligible for `ai_recitation_voice` and `ai_recitation_personas`, but server requests failed with `403`.
+- **Root Cause**: Client checks (`subscriptionCatalogService.ts` / `entitlementService.ts`) diverged from `server/entitlementGuard.ts` and `tests/core.test.ts`, which strictly require the `voice_coach` Add-On.
+- **Fix**: Aligned client checks strictly to the server rule so trial/preview users do not see voice/persona features as unlocked without `voice_coach`.
+- **Prevention Rule**: Never change an entitlement rule on only one side. Mirror `server/entitlementGuard.ts` exactly and verify with `tests/core.test.ts` ([ADR-0004](../decisions/0004-strict-voice-coach-addon-parity.md)).
+
+## 3. Silent Reset of `autoNightMode` & `elderComfort` on Cloud Merge
+- **Symptom**: Users' `autoNightMode` and `elderComfort` accessibility settings silently reset after cloud sync merged remote state.
+- **Root Cause**: `loadAndMergeCloudState` in `src/services/syncRepository.ts` omitted explicit merge handling for those two fields.
+- **Fix**: Explicitly merged both `autoNightMode` and `elderComfort` in `loadAndMergeCloudState`.
+- **Prevention Rule**: Whenever adding a persisted user preference, update `src/types/app.ts`, sanitizer defaults, and `loadAndMergeCloudState` together (see [Playbook 03](../playbooks/03-firestore-schema-and-rules.md)).
+
+## 4. Horizontal Scrollbar Overflow in Sunnah Quick Surahs Strip
+- **Symptom**: The Sunnah Quick Surahs section overflowed horizontally on tablet/desktop viewports, creating an app-wide horizontal scrollbar.
+- **Root Cause**: Flex/grid children lacked `min-w-0`, and the strip did not wrap or collapse cleanly across breakpoints.
+- **Fix**: Added `min-w-0` on flex/grid containers and cards, `flex-wrap`, and responsive `xl:grid-cols-6` layout.
+- **Prevention Rule**: Always put `min-w-0` on flex/grid children containing text, badges, or horizontal strips, and spot-check narrow and desktop breakpoints before finishing UI changes.
+
+## 5. Custom Islamic Event Calendar Defects (Typing, Bounds, `NaN`, Checkbox UX, Reminders, O(n) Scans)
+- **Symptom**: Multiple issues clustered around custom Hijri events: `as unknown as` casts hiding missing types, unbounded arrays synced to Firestore, pure events showing task checkboxes, un-wired reminders, `NaN` day numbers from text input, and repeated full-array scans per calendar cell.
+- **Root Cause**: Event logic lived inline inside components without shared types, pure sanitizers, or indexed lookups.
+- **Fix**: Added strict models in `src/types/app.ts`, extracted pure `src/utils/islamicEventSanitizers.ts`, bounded arrays in sync & `firestore.rules`, restricted checkboxes to task-type items, wired reminders in `src/services/messagingService.ts`, and indexed events by day key for grid rendering.
+- **Prevention Rule**: Put non-trivial validation/parsing in pure zero-dependency helpers covered by `npm test`, enforce bounds in both client and `firestore.rules`, and pre-index collections before rendering grids ([ADR-0006](../decisions/0006-hijri-events-typing-sanitization-and-reminders.md), [ADR-0008](../decisions/0008-pure-domain-helpers-for-testability.md)).
+
+## 6. Server Resilience Gaps (JSON Errors, Timeouts, Auth Catch, `403` vs `400`)
+- **Symptom**: Malformed JSON bodies produced messy errors, outbound fetches lacked explicit timeouts, uncaught `verifier.verify()` errors risked unhandled failures, usage-create fallback was overly broad, and invalid `voiceName` inputs returned `403` before `400` validation.
+- **Root Cause**: Missing centralized Express error middleware and validation ordering in `server.ts` / `server/entitlementGuard.ts`.
+- **Fix**: Added JSON parse and centralized API error middleware, `ALL /api/*` JSON 404 handler, `AbortSignal.timeout(8_000)` on outbound fetches, caught `verifier.verify()` errors, tightened usage-create fallback, and validated `voiceName` (`400`) before authorization (`403`).
+- **Prevention Rule**: Follow [Playbook 04](../playbooks/04-ai-endpoint-and-entitlements.md) for every server route change.
+
+## 7. Embedded Preview & Popup Auth Header Trap
+- **Symptom**: Adding strict `X-Frame-Options` or `Cross-Origin-Opener-Policy: same-origin` headers breaks embedded browser previews and Google `signInWithPopup` flows.
+- **Root Cause**: Browser framing and cross-origin popup window opener isolation block AI Studio iframe preview and Firebase popup callbacks.
+- **Fix**: Do not set `X-Frame-Options` or `COOP: same-origin`.
+- **Prevention Rule**: Treated as a non-negotiable guardrail in `AGENTS.md` and checked in [Playbook 05](../playbooks/05-code-architecture-security-review.md).
+
+## 8. Canonical Event `reminderEnabled: false` Ignored by Scheduler
+- **Symptom**: Canonical Islamic events explicitly flagged `reminderEnabled: false` (such as non-actionable or forbidden-fast notices) could still trigger notifications unless manually added to `disabledEventReminders`.
+- **Root Cause**: `src/services/messagingService.ts` only checked `!disabledCanonicalIds.has(ev.id)` and did not evaluate `ev.reminderEnabled` or opt-in category preferences.
+- **Fix**: Routed canonical and custom event filtering through the pure helper `isEventReminderAllowed()` in `src/utils/islamicContentHelpers.ts`, which enforces `Boolean(event.reminderEnabled)` and gates `historical`/`birthday` and `sunnah_nafl` fasting events by `ReminderCategoryPrefs`.
+- **Prevention Rule**: Test notification eligibility rules through pure helpers in `tests/core.test.ts` ([ADR-0008](../decisions/0008-pure-domain-helpers-for-testability.md), [ADR-0010](../decisions/0010-multi-madhhab-guides-and-verified-events.md)).
+
+## 9. Subtle Downward Auto-Scroll on Screen Mounts & Navigation
+- **Symptom**: Navigating to pages (especially AI Scholar, Mushaf page jump, or after switching sub-tabs) sometimes scrolled the viewport slightly below the top.
+- **Root Cause**: Five compounding factors: (1) `AIScholarView` called `bottomRef.current?.scrollIntoView()` unconditionally, scrolling the outer `window`; (2) `NavigationShell` `fullHeight` used `min-h-dvh` instead of `h-dvh overflow-hidden`; (3) `MushafBookView` used `autoFocus` on the jump input; (4) browser `history.scrollRestoration` defaulted to `'auto'`; and (5) sub-tab switches in `HubView`, `WorshipView`, and `DailyLearningView` did not reset scroll.
+- **Fix**: Switched to container-only `threadScrollRef` scrolling in `AIScholarView`, locked full-height shell to `h-dvh overflow-hidden`, used `focus({ preventScroll: true })` in `MushafBookView`, set `history.scrollRestoration = 'manual'` with `useLayoutEffect` top resets in `App.tsx`, and added guarded `didMountSectionRef` scroll-to-top resets for sub-tabs ([ADR-0013](../decisions/0013-standalone-ai-scholar-and-layout-polish.md)).
+- **Prevention Rule**: Never call `element.scrollIntoView()` on page-level chat anchors or use raw `autoFocus` on inputs inside scrollable layouts; always scroll the dedicated overflow container directly or use `focus({ preventScroll: true })`.
+
+## 10. Right-Edge Tooltip Clipping on Top-Bar Icon Buttons
+- **Symptom**: Hover tooltips on right-aligned header controls (AI Scholar shortcut, Account button) clipped past the right edge of the viewport.
+- **Root Cause**: `Tooltip.tsx` rendered `whitespace-nowrap` with `translate(-50%, 0)` and unclamped anchor coordinates, ignoring the actual rendered tooltip width.
+- **Fix**: Rewrote `Tooltip.tsx` to measure the real tooltip box inside `useLayoutEffect`, clamp left/top within `12px` viewport margins, flip placement when near edges, wrap cleanly up to `min(280px, calc(100vw - 24px))`, and dismiss on Escape/scroll/resize ([ADR-0013](../decisions/0013-standalone-ai-scholar-and-layout-polish.md)).
+- **Prevention Rule**: Prefer the shared `Tooltip` primitive over native `title=` attributes for interactive controls, especially near viewport edges.

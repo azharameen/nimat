@@ -1,0 +1,832 @@
+[
+  {
+    "id": "wudu",
+    "category": "purification",
+    "title": "Step-by-Step Wudu (Ablution)",
+    "arabicTitle": "الْوُضُوءُ",
+    "subtitle": "Ritual ablution before Salah, Tawaf & touching the Mushaf",
+    "overview": "Perform each wash calmly with minimal water waste, covering the full prescribed area thoroughly. Quran 5:6 establishes the four core pillars, and the Sunnah completes the full prophetic manner.",
+    "scholarlyDisclaimer": "Steps are labeled Fard (obligatory), Sunnah, or Mustahabb. Hanafi and Majority (Shafi'i, Maliki, Hanbali) nuances are shown side-by-side.",
+    "summaryNotes": [
+      {
+        "label": "Nullifiers (What Breaks Wudu)",
+        "detail": "Passing wind, urine, or stool; deep sleep where posture is lost; losing consciousness. Hanafi also includes flowing blood/pus and mouthful vomiting; Shafi'i includes direct skin contact with non-mahram opposite gender.",
+        "tone": "info"
+      },
+      {
+        "label": "Fard Pillars Summary",
+        "detail": "Hanafi counts 4 Fard (face, arms to elbows, 1/4 head wipe, feet to ankles). Shafi'i/Hanbali add Niyyah (intent) and strict sequence (Tartib). Maliki adds Niyyah, rubbing (Dalk), and continuity (Muwalat).",
+        "tone": "ruling"
+      }
+    ],
+    "steps": [
+      {
+        "id": "wudu_1",
+        "stepNumber": 1,
+        "title": "Niyyah (Intention) & Bismillah",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Form the intention in your heart to purify yourself for Allah, then say Bismillah before turning on the water.",
+        "hanafiNote": "Niyyah in Wudu is Sunnah (not a condition of validity); Bismillah is Sunnah.",
+        "majorityNote": "Niyyah in the heart is Fard/obligatory in Shafi'i, Maliki, and Hanbali schools. Say Bismillah (recommended; emphasized in Hanbali).",
+        "arabic": "بِسْمِ اللَّهِ",
+        "transliteration": "Bismillah",
+        "translation": "In the Name of Allah.",
+        "source": "Sunan Abi Dawud 101"
+      },
+      {
+        "id": "wudu_2",
+        "stepNumber": 2,
+        "title": "Wash Both Hands (3×)",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Wash your hands up to the wrists three times, interlacing fingers and starting with the right.",
+        "source": "Sahih al-Bukhari 159"
+      },
+      {
+        "id": "wudu_3",
+        "stepNumber": 3,
+        "title": "Rinse Mouth & Nose (3×)",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Take water into the mouth (Madmadah) and gently draw water into the nostrils and blow it out with the left hand (Istinshaq) three times. Do not inhale deeply while fasting.",
+        "hanafiNote": "Sunnah Mu'akkadah in Wudu (note: in Ghusl, rinsing mouth and nose are Fard in Hanafi).",
+        "majorityNote": "Sunnah in Shafi'i/Maliki; obligatory (Fard) as part of the face in Hanbali.",
+        "source": "Sahih al-Bukhari 161"
+      },
+      {
+        "id": "wudu_4",
+        "stepNumber": 4,
+        "title": "Wash the Entire Face (3×)",
+        "ruling": "fard",
+        "instruction": "Wash from the normal hairline down to below the chin, and from ear lobe to ear lobe. Washing once thoroughly fulfills the Fard; three times is Sunnah.",
+        "source": "Al-Ma'idah 5:6"
+      },
+      {
+        "id": "wudu_5",
+        "stepNumber": 5,
+        "title": "Wash Both Arms to Elbows (3×)",
+        "ruling": "fard",
+        "instruction": "Wash the right forearm thoroughly from fingertips up to and including the elbow three times, then repeat on the left arm.",
+        "source": "Al-Ma'idah 5:6 · Sahih Muslim 246"
+      },
+      {
+        "id": "wudu_6",
+        "stepNumber": 6,
+        "title": "Wipe Head & Ears (1×)",
+        "ruling": "fard",
+        "instruction": "With wet hands, wipe once from the front hairline to the nape of the neck and back forward, then wipe the inner and outer surfaces of the ears.",
+        "hanafiNote": "Wiping at least one-quarter of the head is Fard; wiping the whole head and ears is Sunnah.",
+        "majorityNote": "Maliki and Hanbali require wiping the whole head; Shafi'i accepts any portion as Fard with the full head as Sunnah. Ears are Sunnah.",
+        "source": "Sahih al-Bukhari 185"
+      },
+      {
+        "id": "wudu_7",
+        "stepNumber": 7,
+        "title": "Wash Both Feet to Ankles (3×)",
+        "ruling": "fard",
+        "instruction": "Wash the right foot including the ankle bone and between the toes three times, then repeat with the left foot.",
+        "source": "Sahih Muslim 246"
+      },
+      {
+        "id": "wudu_8",
+        "stepNumber": 8,
+        "title": "Closing Shahadah & Dua",
+        "ruling": "sunnah_nafl",
+        "instruction": "Raise your gaze gently and recite the closing testimony.",
+        "arabic": "أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ",
+        "transliteration": "Ashhadu an la ilaha illallahu wahdahu la sharika lah, wa ashhadu anna Muhammadan abduhu wa rasuluh.",
+        "translation": "I bear witness that none deserves worship except Allah alone without partner, and Muhammad is His servant and Messenger.",
+        "source": "Sahih Muslim 234"
+      }
+    ]
+  },
+  {
+    "id": "ghusl",
+    "category": "purification",
+    "title": "Ghusl (Ritual Full Bath)",
+    "arabicTitle": "الْغُسْلُ",
+    "subtitle": "Obligatory (Fard) & Sunnah full-body purification",
+    "overview": "Ghusl is obligatory after major ritual impurity (Janabah), completion of menstruation (Hayd), post-natal bleeding (Nifas), and upon embracing Islam (recommended/obligatory per school). It is Sunnah before Jumu'ah, Eid prayers, and Ihram for Hajj/Umrah.",
+    "summaryNotes": [
+      {
+        "label": "Hanafi Fard (3 Acts)",
+        "detail": "1) Rinse the mouth thoroughly (Madmadah), 2) Rinse inside the nose (Istinshaq), 3) Wash the entire outer body including hair roots with zero dry spots.",
+        "tone": "ruling"
+      },
+      {
+        "label": "Majority Fard (Shafi'i / Maliki / Hanbali)",
+        "detail": "Shafi'i & Maliki: Niyyah + washing the entire outer body (mouth/nose are Sunnah). Hanbali: Niyyah + mouth + nose + entire outer body.",
+        "tone": "ruling"
+      },
+      {
+        "label": "Practical Note",
+        "detail": "Water must reach the skin under rings, watches, and thick hair roots. Women with braided hair need only let water reach the scalp roots in Janabah Ghusl (Sahih Muslim 330).",
+        "tone": "info"
+      }
+    ],
+    "steps": [
+      {
+        "id": "ghusl_1",
+        "stepNumber": 1,
+        "title": "Niyyah (Intention) & Bismillah",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Form the sincere intention in the heart to remove major impurity and achieve purity, then say Bismillah.",
+        "hanafiNote": "Niyyah is Sunnah (valid even without explicit thought if all 3 Fard washes are done).",
+        "majorityNote": "Niyyah in the heart is an obligatory condition (Fard) for Ghusl to be valid.",
+        "arabic": "بِسْمِ اللَّهِ",
+        "transliteration": "Bismillah",
+        "translation": "In the Name of Allah.",
+        "source": "Sahih al-Bukhari 1 · Sahih al-Bukhari 248"
+      },
+      {
+        "id": "ghusl_2",
+        "stepNumber": 2,
+        "title": "Wash Hands & Cleanse Private Parts",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Wash both hands to the wrists three times, then wash away any physical impurity from the private parts with the left hand and wash the hands again thoroughly.",
+        "source": "Sahih al-Bukhari 248 · Sahih Muslim 316"
+      },
+      {
+        "id": "ghusl_3",
+        "stepNumber": 3,
+        "title": "Perform Complete Wudu",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Perform a full Wudu as for prayer (washing feet may be done now or at the end if standing where water collects).",
+        "hanafiNote": "Ensure the mouth and nose are rinsed thoroughly right here or at any point, as both are Fard in Hanafi Ghusl.",
+        "majorityNote": "Performing Wudu before pouring water over the body is Sunnah Mu'akkadah (note Hanbali counts mouth & nose as Fard).",
+        "source": "Sahih al-Bukhari 248"
+      },
+      {
+        "id": "ghusl_4",
+        "stepNumber": 4,
+        "title": "Wash Head & Hair Roots (3×)",
+        "ruling": "fard",
+        "instruction": "Pour water over your head three times, using fingers to ensure water reaches the roots of the hair and scalp completely.",
+        "source": "Sahih al-Bukhari 256 · Sahih Muslim 330"
+      },
+      {
+        "id": "ghusl_5",
+        "stepNumber": 5,
+        "title": "Wash Right Side, Then Left Side",
+        "ruling": "fard",
+        "instruction": "Pour water over the entire right side of the body (shoulder to feet), then the entire left side, rubbing creases (navel, armpits, behind ears, knees, between toes) so no dry spot remains.",
+        "source": "Sahih al-Bukhari 248 · Sahih Muslim 316"
+      },
+      {
+        "id": "ghusl_6",
+        "stepNumber": 6,
+        "title": "Wash Feet (If Deferred) & Step Out",
+        "ruling": "sunnah_nafl",
+        "instruction": "Step slightly away from standing water and wash both feet up to the ankles if you deferred them during step 3. You are now pure and ready for Salah without repeating Wudu.",
+        "source": "Sahih al-Bukhari 249"
+      }
+    ]
+  },
+  {
+    "id": "tayammum",
+    "category": "purification",
+    "title": "Tayammum (Dry Ablution)",
+    "arabicTitle": "التَّيَمُّمُ",
+    "subtitle": "Purification using clean earth when water is unavailable or harmful",
+    "overview": "Allah granted Tayammum as a mercy when water is genuinely unavailable, insufficient for drinking, or medically harmful to use. It uses clean earth, dust, sand, or natural stone.",
+    "summaryNotes": [
+      {
+        "label": "Valid Reasons",
+        "detail": "No accessible water within reasonable distance, genuine fear for safety/illness, or water will worsen a medical condition/delay healing.",
+        "tone": "info"
+      },
+      {
+        "label": "What Breaks Tayammum",
+        "detail": "Anything that breaks Wudu, PLUS finding usable water when previously unavailable (or regaining ability to use water safely).",
+        "tone": "warning"
+      }
+    ],
+    "steps": [
+      {
+        "id": "tay_1",
+        "stepNumber": 1,
+        "title": "Niyyah (Intention) & Bismillah",
+        "ruling": "fard",
+        "instruction": "Intend purification with the heart to permit prayer (replacing Wudu or Ghusl), and say Bismillah.",
+        "hanafiNote": "Niyyah is Fard in Tayammum (unlike Wudu/Ghusl in Hanafi, because dust itself does not cleanse without intention).",
+        "majorityNote": "Niyyah is Fard across all schools.",
+        "arabic": "بِسْمِ اللَّهِ",
+        "transliteration": "Bismillah",
+        "translation": "In the Name of Allah.",
+        "source": "An-Nisa 4:43 · Al-Ma'idah 5:6"
+      },
+      {
+        "id": "tay_2",
+        "stepNumber": 2,
+        "title": "Strike Clean Earth & Wipe the Face",
+        "ruling": "fard",
+        "instruction": "Gently press both open palms onto clean earth, sand, dust, or unglazed stone. Shake/blow off excess dust and wipe the entire face once.",
+        "hanafiNote": "Two separate strikes are used: Strike 1 for the face; Strike 2 for both arms including the elbows.",
+        "majorityNote": "Hanbali & preferred authentic narration (Bukhari 338): One single strike suffices for both the face and wiping the hands to the wrists. Shafi'i uses two strikes including the elbows.",
+        "source": "Sahih al-Bukhari 338 · Al-Ma'idah 5:6"
+      },
+      {
+        "id": "tay_3",
+        "stepNumber": 3,
+        "title": "Wipe Both Hands / Forearms",
+        "ruling": "fard",
+        "instruction": "Wipe the back of the right hand/arm with the left palm, then the back of the left hand/arm with the right palm (including between the fingers and removing rings if needed).",
+        "hanafiNote": "Strike clean earth a second time and wipe up to and including both elbows.",
+        "majorityNote": "Up to the wrists with the same strike (Hanbali); two strikes up to the elbows (Shafi'i / Maliki Sunnah to elbows).",
+        "source": "Sahih al-Bukhari 338 · Sahih Muslim 368"
+      }
+    ]
+  },
+  {
+    "id": "salah",
+    "category": "prayers",
+    "title": "5 Daily Prayers Guide",
+    "arabicTitle": "صِفَةُ الصَّلَاةِ",
+    "subtitle": "Postures, recitations, Rakat counts & Forbidden times",
+    "overview": "Move through each posture unhurriedly (Tumaninah), pausing briefly so every joint settles before transitioning. Distinguish clearly between Fard (obligatory), Sunnah Mu'akkadah (emphasized), Sunnah Ghair Mu'akkadah (voluntary), and Witr.",
+    "summaryNotes": [
+      {
+        "label": "Daily Rakat Breakdown",
+        "detail": "Fajr: 2 Sunnah Mu'akkadah + 2 Fard · Dhuhr: 4 Sunnah Mu'akkadah + 4 Fard + 2 Sunnah Mu'akkadah · Asr: 4 Sunnah Ghair Mu'akkadah + 4 Fard · Maghrib: 3 Fard + 2 Sunnah Mu'akkadah · Isha: 4 Fard + 2 Sunnah Mu'akkadah + Witr (3 Wajib in Hanafi; 1/3/5+ Sunnah Mu'akkadah in Majority).",
+        "tone": "ruling"
+      },
+      {
+        "label": "Forbidden Times for Voluntary (Nafl) Prayer",
+        "detail": "1) After praying Fajr until ~15–20 min after sunrise (Shuruq), 2) At exact solar zenith (Istawa/Zawal) until the sun declines, 3) After praying Asr until the sun completely sets. (During exact sunrise, zenith, and sunset, all prayer is prohibited.)",
+        "tone": "warning"
+      }
+    ],
+    "steps": [
+      {
+        "id": "salah_1",
+        "stepNumber": 1,
+        "title": "Stand Facing Qiblah & Takbirat al-Ihram",
+        "ruling": "fard",
+        "instruction": "Face the Qiblah with pure intention. Raise both hands and enter prayer saying Allahu Akbar.",
+        "hanafiNote": "Hands raised to earlobes (men) / shoulders (women), then folded right over left below the navel (men) or on the chest (women).",
+        "majorityNote": "Hands raised to shoulders/earlobes and placed right over left on the chest/above the navel (Maliki also permits Sadl / arms at sides).",
+        "arabic": "اللَّهُ أَكْبَرُ",
+        "transliteration": "Allahu Akbar",
+        "translation": "Allah is the Greatest.",
+        "source": "Sahih al-Bukhari 735"
+      },
+      {
+        "id": "salah_2",
+        "stepNumber": 2,
+        "title": "Opening Dua (Thana) & Surah Al-Fatihah",
+        "ruling": "fard",
+        "instruction": "Recite the opening praise quietly, seek refuge (Audhu billah), say Bismillah, and recite Surah Al-Fatihah followed by another Surah in the first two Rakats.",
+        "hanafiNote": "Reciting a short Surah after Al-Fatihah is Wajib. Behind an Imam in congregational prayer, the follower listens silently without reciting Al-Fatihah.",
+        "majorityNote": "Surah Al-Fatihah is a pillar (Rukn) in every Rakat; Shafi'i requires followers behind an Imam to recite it in silent/audible prayers (with subtle school nuances).",
+        "arabic": "سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلَٰهَ غَيْرُكَ",
+        "transliteration": "Subhanaka Allahumma wa bihamdika, wa tabarakasmuka, wa taala jadduka, wa la ilaha ghayruk.",
+        "translation": "Glory and praise be to You, O Allah; blessed is Your Name, exalted is Your majesty, and there is no deity besides You.",
+        "source": "Sunan Abi Dawud 775"
+      },
+      {
+        "id": "salah_3",
+        "stepNumber": 3,
+        "title": "Ruku (Bowing) & Standing Upright (I’tidal)",
+        "ruling": "fard",
+        "instruction": "Say Allahu Akbar and bow with a straight, level back and hands gripping the knees. Recite the praise three times, then rise upright calmly.",
+        "arabic": "سُبْحَانَ رَبِّيَ الْعَظِيمِ ۝ سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ، رَبَّنَا وَلَكَ الْحَمْدُ",
+        "transliteration": "Subhana Rabbiyal-Azim (3x). SamiAllahu liman hamidah, Rabbana wa lakal-hamd.",
+        "translation": "Glory be to my Lord the Magnificent. Allah hears whoever praises Him; our Lord, to You belongs all praise.",
+        "source": "Sahih Muslim 772 · Bukhari 789"
+      },
+      {
+        "id": "salah_4",
+        "stepNumber": 4,
+        "title": "First Sujud, Sitting (Jalsah) & Second Sujud",
+        "ruling": "fard",
+        "instruction": "Prostrate firmly on seven bones (forehead/nose, two palms, two knees, toes) and praise Allah. Rise to sit calmly (Jalsah) asking forgiveness, then perform the second Sujud.",
+        "arabic": "سُبْحَانَ رَبِّيَ الْأَعْلَى ۝ رَبِّ اغْفِرْ لِي",
+        "transliteration": "Subhana Rabbiyal-Ala (3x). Rabbighfir li.",
+        "translation": "Glory be to my Lord the Most High. My Lord, forgive me.",
+        "source": "Sahih al-Bukhari 812 · Abu Dawud 874"
+      },
+      {
+        "id": "salah_5",
+        "stepNumber": 5,
+        "title": "Tashahhud, Salawat & Taslim",
+        "ruling": "fard",
+        "instruction": "In the final sitting, recite At-Tahiyyat, then Salawat upon the Prophet ﷺ (Durood Ibrahim), seek refuge from trials, and conclude turning head right then left.",
+        "hanafiNote": "First Tashahhud is Wajib; final sitting is Fard; ending with Salam both sides is Wajib.",
+        "majorityNote": "Final Tashahhud, Salawat on the Prophet ﷺ, and the first Salam are pillars in Shafi'i/Hanbali.",
+        "arabic": "التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ... السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ",
+        "transliteration": "At-tahiyyatu lillahi was-salawatu wat-tayyibat... As-salamu alaykum wa rahmatullah.",
+        "translation": "All greetings, prayers, and pure words belong to Allah... Peace and mercy of Allah be upon you.",
+        "source": "Sahih al-Bukhari 831 · Muslim 402"
+      }
+    ]
+  },
+  {
+    "id": "voluntary_prayers",
+    "category": "prayers",
+    "title": "Jumu'ah, Eid & Voluntary Prayers",
+    "arabicTitle": "النَّوَافِلُ وَسُجُودُ السَّهْوِ",
+    "subtitle": "Tahajjud · Duha · Istikharah · Eid · Sujud al-Sahw",
+    "overview": "Beyond the five obligatory prayers, the Prophet ﷺ practiced blessed Sunnah and voluntary prayers to draw near to Allah, seek guidance, and mend inadvertent mistakes in Salah.",
+    "summaryNotes": [
+      {
+        "label": "Jumu'ah Ruling",
+        "detail": "Fard 'Ayn for adult resident men able to attend (2 Rakats behind the Imam after Khutbah). Women, children, travelers, and the ill are excused and pray Dhuhr (or may attend Jumu'ah).",
+        "tone": "ruling"
+      },
+      {
+        "label": "Eid Prayer Ruling",
+        "detail": "Wajib in Hanafi; Sunnah Mu'akkadah in Shafi'i/Maliki; Fard Kifayah in Hanbali. Two Rakats with extra Takbirs followed by the Khutbah.",
+        "tone": "ruling"
+      }
+    ],
+    "steps": [
+      {
+        "id": "vol_1",
+        "stepNumber": 1,
+        "title": "Tahajjud / Qiyam al-Layl (Night Prayer)",
+        "ruling": "sunnah_nafl",
+        "instruction": "Best prayed in the final third of the night in sets of 2 Rakats, concluding with Witr if not yet prayed. Even 2 quiet Rakats bring immense closeness to Allah.",
+        "source": "Sahih al-Bukhari 1145 · Sahih Muslim 749"
+      },
+      {
+        "id": "vol_2",
+        "stepNumber": 2,
+        "title": "Salat ad-Duha (Forenoon Prayer)",
+        "ruling": "sunnah_nafl",
+        "instruction": "Pray 2, 4, or up to 8 Rakats from ~15–20 minutes after sunrise until shortly before Dhuhr/zenith. Suffices as charity for every joint of the body.",
+        "source": "Sahih Muslim 720"
+      },
+      {
+        "id": "vol_3",
+        "stepNumber": 3,
+        "title": "Salat al-Istikharah (Seeking Allah's Counsel)",
+        "ruling": "sunnah_nafl",
+        "instruction": "When choosing between permissible options, pray 2 voluntary Rakats at a non-forbidden time and recite the authentic Istikharah supplication sincerely asking Allah for what is best.",
+        "arabic": "اللَّهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ، وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ",
+        "transliteration": "Allahumma inni astakhiruka bi-ilmika wa astaqdiruka biqudratika, wa as-aluka min fadlikal-azim...",
+        "translation": "O Allah, I seek Your counsel by Your knowledge and seek strength by Your power, and I ask You of Your immense bounty.",
+        "source": "Sahih al-Bukhari 1162"
+      },
+      {
+        "id": "vol_4",
+        "stepNumber": 4,
+        "title": "Sujud al-Sahw (Prostration of Forgetfulness)",
+        "ruling": "wajib",
+        "instruction": "Performed for unintentional omissions or additions in prayer (two extra prostrations).",
+        "hanafiNote": "After the final Tashahhud, say Salam to the right ONLY, perform 2 prostrations, then repeat Tashahhud, Salawat, dua, and both Salams.",
+        "majorityNote": "Perform 2 prostrations right before the final Salam (Shafi'i / most omissions in Hanbali), or before/after based on omission vs. addition (Maliki / Hanbali).",
+        "source": "Sahih al-Bukhari 1226 · Sahih Muslim 571"
+      }
+    ]
+  },
+  {
+    "id": "janazah_ghusl",
+    "category": "funeral",
+    "title": "Ghusl al-Mayyit & Kafan (Washing & Shrouding)",
+    "arabicTitle": "غُسْلُ الْمَيِّتِ وَتَكْفِينُهُ",
+    "subtitle": "Respectful funeral washing & shrouding for Men, Women & Children",
+    "overview": "Washing and shrouding a deceased Muslim is a sacred communal obligation (Fard Kifayah). Always maintain extreme dignity, gentleness, privacy, and modesty (never uncover the awrah or discuss faults observed).",
+    "scholarlyDisclaimer": "Always coordinate with your local masjid's funeral committee, knowledgeable elders, or qualified imam for hands-on guidance and local laws.",
+    "summaryNotes": [
+      {
+        "label": "Privacy & Dignity Rule (Ijma')",
+        "detail": "Wash only in a private room with minimal people needed. Handle the body more gently than a living person, keep the awrah covered continuously with a cloth, and never disclose anything negative seen (Sunan Abi Dawud / Al-Hakim).",
+        "tone": "warning"
+      },
+      {
+        "label": "Kafan Piece Counts",
+        "detail": "Adult Male: 3 white cloths (Sunnah). Adult Female: 5 white cloths (Sunnah). Child / Infant: 1–3 simple clean cloths sized proportionally.",
+        "tone": "ruling"
+      }
+    ],
+    "steps": [],
+    "subTabs": [
+      {
+        "id": "adult_male",
+        "label": "Adult Male",
+        "subtitle": "Same-gender washing (or spouse) · 3-piece white Kafan",
+        "overview": "Performed by trustworthy adult Muslim men (spouse may also wash per majority). Water should be lukewarm, with lotus leaves (sidr) or gentle mild soap, and camphor (kafur) in the final wash.",
+        "steps": [
+          {
+            "id": "jgm_1",
+            "stepNumber": 1,
+            "title": "Preparation & Covering the Awrah",
+            "ruling": "fard",
+            "instruction": "Lay the deceased on a sloped washing table facing Qiblah (preferred). Place a thick opaque cloth (Satr) covering navel to knees BEFORE removing clothing. Gently cut and remove garments beneath the cover without exposing the awrah.",
+            "source": "Sunan Abi Dawud 3141 · Sahih Muslim 939"
+          },
+          {
+            "id": "jgm_2",
+            "stepNumber": 2,
+            "title": "Gentle Pressure & Istinja (Cleansing)",
+            "ruling": "sunnah_muakkadah",
+            "instruction": "Wearing gloves, gently elevate the torso slightly and softly press the abdomen downward to expel any residual waste. Cleanse the private parts with water using a cloth/gloves WITHOUT looking beneath the cover.",
+            "source": "Classical Fiqh (Al-Hidayah / Al-Majmu')"
+          },
+          {
+            "id": "jgm_3",
+            "stepNumber": 3,
+            "title": "Perform Wudu of the Deceased",
+            "ruling": "sunnah_muakkadah",
+            "instruction": "Cleanse the mouth and nose gently with damp gauze/cotton (do not pour water inside). Wash face, arms to elbows, wipe head/ears, and wash feet to ankles once.",
+            "hanafiNote": "No pouring water inside mouth or nose; wiping teeth/nostrils with wet cloth suffices.",
+            "majorityNote": "Same gentle wipe/rinse avoiding water entering the airways.",
+            "source": "Sahih al-Bukhari 1253"
+          },
+          {
+            "id": "jgm_4",
+            "stepNumber": 4,
+            "title": "Wash Head, Right Side, Then Left Side (Odd: 3×/5×/7×)",
+            "ruling": "fard",
+            "instruction": "Wash the head and beard gently with lukewarm sidr/soap water. Turn slightly to the left to wash the entire right side (front and back). Turn slightly to the right to wash the entire left side. Repeat 3, 5, or 7 times if needed, ending with camphor water on the final rinse.",
+            "source": "Sahih al-Bukhari 1253 · Sahih Muslim 939"
+          },
+          {
+            "id": "jgm_5",
+            "stepNumber": 5,
+            "title": "Dry Gently & Apply Non-Alcohol Perfume (Hanoot)",
+            "ruling": "sunnah_nafl",
+            "instruction": "Pat the body gently dry with clean towels. Apply camphor or gentle non-alcoholic scent to the areas of prostration (forehead, nose, palms, knees, toes). Do NOT apply perfume if the deceased died in Ihram.",
+            "source": "Sahih al-Bukhari 1265 (Ihram exception)"
+          },
+          {
+            "id": "jgm_6",
+            "stepNumber": 6,
+            "title": "Shrouding in 3 White Cloths (Kafan)",
+            "ruling": "fard",
+            "instruction": "Lay out ties, then (1) Lifafah (outer full wrap, longest), (2) Izar (waist-to-feet wrap, or full-body), and (3) Qamis (sleeveless tunic/shirt from shoulders to knees/feet). Transfer the body dry under cover; wrap Qamis, then Izar (left over right), then Lifafah (left over right). Tie gently at head, chest/waist, and feet (loosen ties inside the grave).",
+            "hanafiNote": "3 pieces are Sunnah (Lifafah, Izar, Qamis); 2 pieces (Lifafah + Izar) fulfill minimum validity if needed.",
+            "majorityNote": "3 simple full wraps (Lifafah) are Sunnah in Shafi'i/Hanbali/Maliki (no Qamis required in Shafi'i).",
+            "source": "Sahih al-Bukhari 1264 · Sahih Muslim 941"
+          }
+        ]
+      },
+      {
+        "id": "adult_female",
+        "label": "Adult Female",
+        "subtitle": "Female washers only (spouse exception noted) · 5-piece white Kafan",
+        "overview": "Only trustworthy adult Muslim women may wash an adult female (note: majority permits the husband to wash his wife; Hanafi prohibits the husband from touching/washing after death because the marriage tie ends upon passing). Preserve complete modesty throughout.",
+        "steps": [
+          {
+            "id": "jgf_1",
+            "stepNumber": 1,
+            "title": "Strict Privacy & Awrah Cover",
+            "ruling": "fard",
+            "instruction": "Ensure only female washers are present. Cover the body securely from chest to below the knees (minimum navel to knees, full torso preferred for modesty) with a thick opaque cloth before removing garments beneath it.",
+            "source": "Sahih al-Bukhari 1253 (Umm Atiyyah narration)"
+          },
+          {
+            "id": "jgf_2",
+            "stepNumber": 2,
+            "title": "Cleansing & Wudu",
+            "ruling": "sunnah_muakkadah",
+            "instruction": "Wearing gloves, gently cleanse any waste without looking beneath the cover. Gently wipe mouth and nose with wet cotton/gauze, then perform Wudu once (face, arms to elbows, head/ears, feet to ankles).",
+            "source": "Sahih al-Bukhari 1253"
+          },
+          {
+            "id": "jgf_3",
+            "stepNumber": 3,
+            "title": "Wash Hair, Right Side & Left Side (Odd: 3×/5×/7×)",
+            "ruling": "fard",
+            "instruction": "Release braids gently to wash the hair and scalp thoroughly, then wash right side (front/back) and left side (front/back) with lukewarm sidr/soap water. Finish the odd rinse (3rd, 5th, or 7th) with camphor water.",
+            "hanafiNote": "Braid the dry hair into 2 braids placed on top of the chest over the Qamis, underneath the Khimar.",
+            "majorityNote": "Braid the dry hair into 3 braids and lay them gently behind the head/back (per Umm Atiyyah narration, Sahih al-Bukhari 1263).",
+            "source": "Sahih al-Bukhari 1253 · 1263"
+          },
+          {
+            "id": "jgf_4",
+            "stepNumber": 4,
+            "title": "Dry Gently & Apply Camphor",
+            "ruling": "sunnah_nafl",
+            "instruction": "Dry the body gently with clean towels and apply light camphor/non-alcoholic scent to the areas of prostration (unless she passed away in Ihram).",
+            "source": "Sahih al-Bukhari 1265"
+          },
+          {
+            "id": "jgf_5",
+            "stepNumber": 5,
+            "title": "Shrouding in 5-Piece White Kafan",
+            "ruling": "fard",
+            "instruction": "Use 5 white pieces: (1) Lifafah (full outer wrap), (2) Izar (lower wrap), (3) Qamis (shirt/tunic), (4) Khimar (headscarf covering hair and face softly), and (5) Khirqah / Sinaband (chest/breast band securing the garments). Wrap in order: Qamis, Khimar over hair, Izar (left over right), Sinaband across chest, then outer Lifafah (left over right). Tie gently at head, middle, and feet.",
+            "source": "Sunan Abi Dawud 3157 · Classical Fiqh"
+          }
+        ]
+      },
+      {
+        "id": "child_stillborn",
+        "label": "Child & Stillborn",
+        "subtitle": "Compassion-centered rules by signs of life",
+        "overview": "Islamic law distinguishes tenderly between a child born alive (even briefly—cried, breathed, or moved), a late-term stillborn, and an early miscarriage. Always console the grieving parents with gentleness and hope in Allah's mercy.",
+        "steps": [
+          {
+            "id": "jgc_1",
+            "stepNumber": 1,
+            "title": "Child Who Showed Signs of Life (Istihlal)",
+            "ruling": "fard",
+            "instruction": "If the infant breathed, cried, sneezed, or clearly showed life after birth before passing: give a name (if unnamed), perform full gentle Ghusl, wrap in a clean white Kafan (1–3 proportional pieces), offer Salat al-Janazah (with the child's dua), and bury in a Muslim cemetery.",
+            "source": "Classical consensus (Ijma')"
+          },
+          {
+            "id": "jgc_2",
+            "stepNumber": 2,
+            "title": "Stillborn / Miscarriage (Past ~4 Months / 120 Days)",
+            "ruling": "sunnah_nafl",
+            "instruction": "When a baby passes in the womb with formed features:",
+            "hanafiNote": "Hanafi: Do NOT perform Salat al-Janazah if no sign of life occurred after birth; wash gently (or pour water cleanly), wrap in a clean white cloth, name the baby (recommended), and bury respectfully in a Muslim cemetery.",
+            "majorityNote": "Hanbali (and views in Shafi'i/Maliki): If the fetus passed 4 months (120 days) with formed body, wash gently, shroud in clean white cloth, name, bury respectfully, and offer Salat al-Janazah.",
+            "source": "Sunan al-Tirmidhi 1031 · Sunan Abi Dawud 3180"
+          },
+          {
+            "id": "jgc_3",
+            "stepNumber": 3,
+            "title": "Early Miscarriage (Before 4 Months / 120 Days)",
+            "ruling": "mubah",
+            "instruction": "Wrap tenderly in a clean white cloth and bury respectfully in a Muslim cemetery (no Janazah prayer). Avoid treating the remains carelessly.",
+            "source": "Classical Fiqh · Local imam consultation advised"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "janazah_salah",
+    "category": "funeral",
+    "title": "Salat al-Janazah (Funeral Prayer)",
+    "arabicTitle": "صَلَاةُ الْجَنَازَةِ",
+    "subtitle": "Standing prayer with 4 Takbirs (no Ruku or Sujud)",
+    "overview": "Salat al-Janazah is a communal obligation (Fard Kifayah) performed standing facing Qiblah—with 4 Takbirs and NO bowing (Ruku) or prostration (Sujud). Wudu and pure clothing/place are required.",
+    "scholarlyDisclaimer": "Hanafi recites Thana after the 1st Takbir, while the Majority (Shafi'i, Maliki, Hanbali) recites Surah Al-Fatihah. Both are valid recognized Sunnah positions.",
+    "summaryNotes": [
+      {
+        "label": "Imam's Standing Position",
+        "detail": "Adult Male: Aligned opposite the head/upper chest. Adult Female: Aligned opposite the middle/waist (Sahih al-Bukhari 1331).",
+        "tone": "ruling"
+      },
+      {
+        "label": "Ending Salam Difference",
+        "detail": "Hanafi & Shafi'i: Two Salams (right then left). Maliki & Hanbali: One Salam to the right is Sunnah (two also permissible in views).",
+        "tone": "info"
+      }
+    ],
+    "steps": [],
+    "subTabs": [
+      {
+        "id": "adult_male",
+        "label": "Adult Male",
+        "subtitle": "Imam stands near the head / upper chest",
+        "overview": "Form odd rows behind the Imam (Sunnah, minimum 3 rows if congregation allows). Recite all invocations silently.",
+        "steps": [
+          {
+            "id": "jsm_1",
+            "stepNumber": 1,
+            "title": "1st Takbir — Niyyah & Opening Praise",
+            "ruling": "fard",
+            "instruction": "Make silent intention for Janazah prayer for this deceased brother, say Allahu Akbar (raising hands to ears/shoulders), fold hands, and recite:",
+            "hanafiNote": "Recite Thana (Subhanaka Allahumma wa bihamdika...) silently—no Al-Fatihah.",
+            "majorityNote": "Recite Surah Al-Fatihah silently (seek refuge first; Bismillah included).",
+            "arabic": "سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَجَلَّ ثَنَاؤُكَ، وَلَا إِلَٰهَ غَيْرُكَ",
+            "transliteration": "Hanafi: Subhanaka Allahumma wa bihamdika... wa jalla thana'uka wa la ilaha ghayruk.  |  Majority: Surah Al-Fatihah.",
+            "translation": "Glory and praise be to You, O Allah; blessed is Your Name, exalted is Your majesty, glorified is Your praise, and there is no deity besides You.",
+            "source": "Sahih al-Bukhari 1335 · Classical Fiqh"
+          },
+          {
+            "id": "jsm_2",
+            "stepNumber": 2,
+            "title": "2nd Takbir — Salawat (Durood Ibrahim)",
+            "ruling": "fard",
+            "instruction": "Say Allahu Akbar and recite Durood Ibrahim silently upon Prophet Muhammad ﷺ and Prophet Ibrahim (AS).",
+            "arabic": "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَّجِيدٌ",
+            "transliteration": "Allahumma salli 'ala Muhammadin wa 'ala ali Muhammadin kama sallayta 'ala Ibrahima wa 'ala ali Ibrahima innaka Hamidum-Majid...",
+            "translation": "O Allah, send prayers upon Muhammad and the family of Muhammad, as You sent prayers upon Ibrahim and the family of Ibrahim; indeed You are Praiseworthy, Glorious.",
+            "source": "Sahih al-Bukhari 3370"
+          },
+          {
+            "id": "jsm_3",
+            "stepNumber": 3,
+            "title": "3rd Takbir — Dua for the Deceased Male",
+            "ruling": "fard",
+            "instruction": "Say Allahu Akbar and pray sincerely for forgiveness and mercy for the deceased and all Muslims:",
+            "arabic": "اللَّهُمَّ اغْفِرْ لِحَيِّنَا وَمَيِّتِنَا، وَشَاهِدِنَا وَغَائِبِنَا، وَصَغِيرِنَا وَكَبِيرِنَا، وَذَكَرِنَا وَأُنْثَانَا. اللَّهُمَّ مَنْ أَحْيَيْتَهُ مِنَّا فَأَحْيِهِ عَلَى الْإِسْلَامِ، وَمَنْ تَوَفَّيْتَهُ مِنَّا فَتَوَفَّهُ عَلَى الْإِيمَانِ",
+            "transliteration": "Allahummaghfir lihayyina wa mayyitina, wa shahidina wa gha'ibina, wa saghirina wa kabirina, wa dhakarina wa unthana. Allahumma man ahyaytahu minna fa-ahyihi 'alal-Islam, wa man tawaffaytahu minna fatawaffahu 'alal-Iman.",
+            "translation": "O Allah, forgive our living and our dead, those present and those absent, our young and our old, our males and our females. Whomever You keep alive among us, keep him alive upon Islam; and whomever You take in death, take him upon faith.",
+            "source": "Sunan Abi Dawud 3201 · Sunan al-Tirmidhi 1024"
+          },
+          {
+            "id": "jsm_4",
+            "stepNumber": 4,
+            "title": "4th Takbir — Brief Pause & Taslim",
+            "ruling": "fard",
+            "instruction": "Say Allahu Akbar, pause silently for a moment (optional brief dua: 'Rabbana atina...'), then conclude turning the head with Salam (right & left in Hanafi/Shafi'i; right in Maliki/Hanbali).",
+            "arabic": "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ",
+            "transliteration": "As-salamu 'alaykum wa rahmatullah.",
+            "translation": "Peace and mercy of Allah be upon you.",
+            "source": "Sahih Muslim 963 · Sunan al-Nasa'i 1986"
+          }
+        ]
+      },
+      {
+        "id": "adult_female",
+        "label": "Adult Female",
+        "subtitle": "Imam stands near the middle / waist of the bier",
+        "overview": "Identical 4-Takbir structure to the male prayer, with the Imam aligned opposite the middle of the body and feminine pronouns if reciting the alternate Sahih Muslim 963 dua ('Allahummaghfir laha warhamha...').",
+        "steps": [
+          {
+            "id": "jsf_1",
+            "stepNumber": 1,
+            "title": "1st Takbir — Niyyah & Thana / Al-Fatihah",
+            "ruling": "fard",
+            "instruction": "Imam stands opposite the middle/waist. Make intention for this deceased sister, say Allahu Akbar, and recite Thana (Hanafi) or Surah Al-Fatihah (Majority).",
+            "source": "Sahih al-Bukhari 1331"
+          },
+          {
+            "id": "jsf_2",
+            "stepNumber": 2,
+            "title": "2nd Takbir — Salawat (Durood Ibrahim)",
+            "ruling": "fard",
+            "instruction": "Say Allahu Akbar and recite Durood Ibrahim silently.",
+            "source": "Sahih al-Bukhari 3370"
+          },
+          {
+            "id": "jsf_3",
+            "stepNumber": 3,
+            "title": "3rd Takbir — Dua for the Deceased Female",
+            "ruling": "fard",
+            "instruction": "Say Allahu Akbar and recite the universal dua (works for male & female) or the dedicated feminine wording:",
+            "arabic": "اللَّهُمَّ اغْفِرْ لَهَا وَارْحَمْهَا وَعَافِهَا وَاعْفُ عَنْهَا، وَأَكْرِمْ نُزُلَهَا، وَوَسِّعْ مُدْخَلَهَا",
+            "transliteration": "Allahummaghfir laha warhamha wa 'afiha wa'fu 'anha, wa akrim nuzulaha, wa wassi' mudkhalaha.",
+            "translation": "O Allah, forgive her, have mercy upon her, grant her well-being, pardon her, honor her resting place, and widen her entrance.",
+            "source": "Sahih Muslim 963 (feminine form)"
+          },
+          {
+            "id": "jsf_4",
+            "stepNumber": 4,
+            "title": "4th Takbir & Taslim",
+            "ruling": "fard",
+            "instruction": "Say Allahu Akbar, pause briefly, and conclude with Salam (both sides in Hanafi/Shafi'i; right side in Maliki/Hanbali).",
+            "arabic": "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ",
+            "transliteration": "As-salamu 'alaykum wa rahmatullah.",
+            "translation": "Peace and mercy of Allah be upon you.",
+            "source": "Classical Fiqh"
+          }
+        ]
+      },
+      {
+        "id": "child",
+        "label": "Child (Boy / Girl)",
+        "subtitle": "Dua asks for the child to be a precursor & intercessor for parents",
+        "overview": "Young children who pass away before maturity are sinless by Allah's mercy. Instead of asking forgiveness for the child's sins, the 3rd Takbir dua asks Allah to make the child a reward, treasure, and intercessor for their parents.",
+        "steps": [
+          {
+            "id": "jsc_1",
+            "stepNumber": 1,
+            "title": "1st & 2nd Takbir — Same as Adult Prayer",
+            "ruling": "fard",
+            "instruction": "1st Takbir: Thana (Hanafi) or Surah Al-Fatihah (Majority). 2nd Takbir: Durood Ibrahim silently.",
+            "source": "Classical Fiqh"
+          },
+          {
+            "id": "jsc_2",
+            "stepNumber": 2,
+            "title": "3rd Takbir — Dua for a Deceased Child (Boy)",
+            "ruling": "fard",
+            "instruction": "For a young boy, recite (replace masculine endings with 'ha / لَهَا' for a young girl):",
+            "arabic": "اللَّهُمَّ اجْعَلْهُ لَنَا فَرَطًا وَاجْعَلْهُ لَنَا أَجْرًا وَذُخْرًا وَاجْعَلْهُ لَنَا شَافِعًا وَمُشَفَّعًا",
+            "transliteration": "Allahummaj-'alhu lana faratan, waj-'alhu lana ajran wa dhukhran, waj-'alhu lana shafi'an wa mushaffa'a. (For a girl: use 'aj-'alha'.)",
+            "translation": "O Allah, make him a forerunner for us (in Paradise), make him a reward and treasure for us, and make him an intercessor whose intercession is accepted.",
+            "source": "Sunan Abi Dawud / Sahih al-Bukhari (Chapter heading, Al-Hasan al-Basri)"
+          },
+          {
+            "id": "jsc_3",
+            "stepNumber": 3,
+            "title": "4th Takbir, Taslim & Condolence (Ta'ziyah)",
+            "ruling": "sunnah_nafl",
+            "instruction": "Say Allahu Akbar, conclude with Salam, and console the family gently: 'Inna lillahi ma akhadha, wa lahu ma a'ta, wa kullu shay'in 'indahu bi-ajalin musamma — falta-sbir waltahtasib.'",
+            "source": "Sahih al-Bukhari 1284"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fasting",
+    "category": "fasting_pilgrimage",
+    "title": "Fasting (Sawm), Qada, Fidyah & Kaffarah",
+    "arabicTitle": "أَحْكَامُ الصِّيَامِ",
+    "subtitle": "Fard Ramadan · Sunnah fasts · Forbidden days · Makeup rules",
+    "overview": "Fasting begins at true dawn (Fajr / end of Suhoor) and ends precisely at sunset (Maghrib / Iftar). It cultivates God-consciousness (Taqwa), empathy, and self-restraint.",
+    "summaryNotes": [
+      {
+        "label": "Forbidden Days to Fast (Haram)",
+        "detail": "1st Shawwal (Eid al-Fitr), 10th Dhu al-Hijjah (Eid al-Adha), and 11th–13th Dhu al-Hijjah (Days of Tashreeq).",
+        "tone": "warning"
+      },
+      {
+        "label": "Recommended Sunnah Fasts",
+        "detail": "Mondays & Thursdays, White Days (13, 14, 15 of every Hijri month), Six Days of Shawwal, Ashura (9th+10th or 10th+11th Muharram), and Day of Arafah (9th Dhu al-Hijjah for non-pilgrims).",
+        "tone": "ruling"
+      }
+    ],
+    "steps": [
+      {
+        "id": "fast_1",
+        "stepNumber": 1,
+        "title": "Niyyah (Intention) & Suhoor",
+        "ruling": "fard",
+        "instruction": "Intend in the heart to fast for Allah and partake in Suhoor (pre-dawn meal) even if only a sip of water—it carries immense barakah.",
+        "hanafiNote": "For Fard Ramadan fasts, intention is valid up to midday (halfway between Fajr & Maghrib) if nothing invalidated the fast; best before Fajr.",
+        "majorityNote": "Intention for obligatory Ramadan fasts must be made before Fajr each night (Maliki allows one intent for the full consecutive month).",
+        "source": "Sahih al-Bukhari 1923 · Sunan Abi Dawud 2454"
+      },
+      {
+        "id": "fast_2",
+        "stepNumber": 2,
+        "title": "What Breaks a Fast vs. What Does Not",
+        "ruling": "fard",
+        "instruction": "Eating, drinking, or sexual relations intentionally break the fast. Eating or drinking out of genuine forgetfulness does NOT break the fast—stop once reminded and complete it.",
+        "source": "Sahih al-Bukhari 1933"
+      },
+      {
+        "id": "fast_3",
+        "stepNumber": 3,
+        "title": "Hastening Iftar at Maghrib & Dua",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Break the fast promptly once sunset (Maghrib) arrives with odd dates or water, and supplicate earnestly:",
+        "arabic": "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ",
+        "transliteration": "Dhahabaz-zama'u wabtallatil-'uruq, wa thabatal-ajru in sha Allah.",
+        "translation": "The thirst has gone, the veins are moistened, and the reward is confirmed, if Allah wills.",
+        "source": "Sunan Abi Dawud 2357 · Hasan"
+      },
+      {
+        "id": "fast_4",
+        "stepNumber": 4,
+        "title": "Qada, Fidyah & Kaffarah Overview",
+        "ruling": "wajib",
+        "instruction": "Missed Fard Ramadan fasts due to illness, travel, or menstruation must be made up day-for-day (Qada). Those permanently unable due to chronic illness or old age pay Fidyah (feeding one person in need per missed day). Consult a local qualified scholar regarding Kaffarah for deliberate invalidation without valid excuse.",
+        "source": "Al-Baqarah 2:184-185"
+      }
+    ]
+  },
+  {
+    "id": "umrah",
+    "category": "fasting_pilgrimage",
+    "title": "Umrah Rituals Guide",
+    "arabicTitle": "مَنَاسِكُ الْعُمْرَةِ",
+    "subtitle": "Ihram · Tawaf · Maqam Ibrahim · Zamzam · Sa’i · Halq/Taqsir",
+    "overview": "Four core elements comprise Umrah: entering Ihram from the Miqat, circling the Ka’bah seven times, walking Sa’i between Safa and Marwah, and shaving or trimming the hair.",
+    "steps": [
+      {
+        "id": "umrah_1",
+        "stepNumber": 1,
+        "title": "Ihram & Talbiyah at the Miqat",
+        "ruling": "fard",
+        "instruction": "Perform Ghusl, put on Ihram garments before crossing the Miqat, make the intention for Umrah, and recite the Talbiyah abundantly until reaching Makkah.",
+        "arabic": "لَبَّيْكَ اللَّهُمَّ عُمْرَةً ۝ لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ",
+        "transliteration": "Labbayka Allahumma Umrah. Labbayka Allahumma labbayk, labbayka la sharika laka labbayk...",
+        "translation": "Here I am, O Allah, for Umrah. Here I am at Your service, O Allah, with no partner alongside You.",
+        "source": "Sahih al-Bukhari 1549"
+      },
+      {
+        "id": "umrah_2",
+        "stepNumber": 2,
+        "title": "Tawaf Around the Ka’bah (7 Circuits)",
+        "ruling": "fard",
+        "instruction": "Beginning aligned with the Black Stone (Hajar al-Aswad), complete 7 counter-clockwise circuits keeping the Ka’bah on your left. Recite the Quranic Dua between the Yemeni Corner and Black Stone.",
+        "arabic": "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+        "transliteration": "Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina adhaban-nar.",
+        "translation": "Our Lord, grant us good in this world and good in the Hereafter, and protect us from the Fire.",
+        "source": "Sunan Abi Dawud 1892 · Al-Baqarah 2:201"
+      },
+      {
+        "id": "umrah_3",
+        "stepNumber": 3,
+        "title": "Two Rakats at Maqam Ibrahim & Zamzam",
+        "ruling": "sunnah_muakkadah",
+        "instruction": "Pray two brief Rakats behind Maqam Ibrahim (reciting Al-Kafirun & Al-Ikhlas), then drink Zamzam water with heartfelt Dua.",
+        "hanafiNote": "Hanafi treats the 2 Rakats after Tawaf as Wajib.",
+        "majorityNote": "Majority treats the 2 Rakats after Tawaf as Sunnah Mu'akkadah.",
+        "arabic": "وَاتَّخِذُوا مِن مَّقَامِ إِبْرَاهِيمَ مُصَلًّى",
+        "transliteration": "Wattakhidhu min Maqami Ibrahima musalla.",
+        "translation": "And take the standing place of Abraham as a place of prayer.",
+        "source": "Al-Baqarah 2:125 · Sahih Muslim 1218"
+      },
+      {
+        "id": "umrah_4",
+        "stepNumber": 4,
+        "title": "Sa’i Between As-Safa & Al-Marwah (7 Laps)",
+        "ruling": "wajib",
+        "instruction": "Ascend As-Safa, face the Ka’bah, praise Allah and make Dua. Walk to Al-Marwah (Lap 1) and return to As-Safa (Lap 2), finishing at Al-Marwah on Lap 7.",
+        "hanafiNote": "Sa'i is Wajib in Hanafi.",
+        "majorityNote": "Sa'i is a Pillar (Rukn) in Shafi'i, Maliki, and Hanbali.",
+        "arabic": "إِنَّ الصَّفَا وَالْمَرْوَةَ مِن شَعَائِرِ اللَّهِ",
+        "transliteration": "Innas-Safa wal-Marwata min sha-airillah.",
+        "translation": "Indeed, As-Safa and Al-Marwah are among the symbols of Allah.",
+        "source": "Al-Baqarah 2:158 · Sahih Muslim 1218"
+      },
+      {
+        "id": "umrah_5",
+        "stepNumber": 5,
+        "title": "Halq or Taqsir (Exiting Ihram)",
+        "ruling": "wajib",
+        "instruction": "Men shave the entire head (preferred) or trim evenly across all sides; women trim about a fingertip length from the ends of their hair. Ihram restrictions are now lifted.",
+        "source": "Sahih al-Bukhari 1727"
+      }
+    ]
+  }
+]

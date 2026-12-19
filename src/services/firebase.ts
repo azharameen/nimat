@@ -1,0 +1,361 @@
+import { initializeApp } from 'firebase/app';
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider,
+  type AppCheck,
+} from 'firebase/app-check';
+import {
+  getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import {
+  doc,
+  enableNetwork,
+  getDocFromServer,
+  initializeFirestore,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+
+export const app = initializeApp(firebaseConfig);
+
+export function getMeasurementId(): string {
+  const fromEnv = (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined)?.trim();
+  const fromCfg = (firebaseConfig as { measurementId?: string }).measurementId?.trim();
+  return fromEnv || fromCfg || '';
+}
+
+export function getRecaptchaSiteKey(): string {
+  const fromEnv = (import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY as string | undefined)?.trim();
+  const fromCfg = (firebaseConfig as { recaptchaSiteKey?: string }).recaptchaSiteKey?.trim();
+  return fromEnv || fromCfg || '';
+}
+
+export function getRecaptchaProviderType(): 'enterprise' | 'v3' {
+  const fromEnv = (import.meta.env.VITE_FIREBASE_RECAPTCHA_PROVIDER as string | undefined)
+    ?.trim()
+    .toLowerCase();
+  const fromCfg = (firebaseConfig as { recaptchaProvider?: string }).recaptchaProvider
+    ?.trim()
+    .toLowerCase();
+  const chosen = fromEnv || fromCfg;
+  return chosen === 'v3' ? 'v3' : 'enterprise';
+}
+
+export function getVapidKey(): string {
+  return ((import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined) ?? '').trim();
+}
+
+let sharedAppCheck: AppCheck | null = null;
+
+export function ensureAppCheckInitialized(): AppCheck | null {
+  if (sharedAppCheck) return sharedAppCheck;
+  if (typeof window === 'undefined') return null;
+
+  const siteKey = getRecaptchaSiteKey();
+  if (!siteKey) return null;
+
+  try {
+    const providerType = getRecaptchaProviderType();
+    const provider =
+      providerType === 'v3'
+        ? new ReCaptchaV3Provider(siteKey)
+        : new ReCaptchaEnterpriseProvider(siteKey);
+    sharedAppCheck = initializeAppCheck(app, {
+      provider,
+      isTokenAutoRefreshEnabled: true,
+    });
+    return sharedAppCheck;
+  } catch (err) {
+    console.warn('[App Check Init Warning]:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+// CRITICAL: Initialize App Check BEFORE Firestore/Auth so SDK instances bind App Check immediately.
+// Use default auto-detect long polling (never force long-polling, which stalls/desyncs watch streams in modern proxies & Firestore Enterprise).
+ensureAppCheckInitialized();
+
+export const db = initializeFirestore(
+  app,
+  typeof window !== 'undefined'
+    ? { experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true }
+    : { ignoreUndefinedProperties: true },
+  firebaseConfig.firestoreDatabaseId,
+);
+export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: Array<{
+      providerId?: string | null;
+      email?: string | null;
+    }>;
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+let firestoreDegraded = false;
+
+export function isInternalAssertionFirestoreError(error: unknown): boolean {
+  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  return (
+    msg.includes('internal assertion failed') ||
+    msg.includes('unexpected state (id: ca9)') ||
+    msg.includes('unexpected state (id: b815)')
+  );
+}
+
+export function markFirestoreDegraded(): void {
+  firestoreDegraded = true;
+}
+
+export function isFirestoreDegraded(): boolean {
+  return firestoreDegraded;
+}
+
+export function isOfflineOrUnavailableFirestoreError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '').toLowerCase()
+      : '';
+  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'firestore/unavailable' ||
+    msg.includes('the client is offline') ||
+    msg.includes('network error') ||
+    msg.includes("backend didn't respond") ||
+    msg.includes('could not reach cloud firestore')
+  );
+}
+
+export async function wakeFirestoreNetwork(): Promise<void> {
+  if (firestoreDegraded) return;
+  try {
+    await enableNetwork(db);
+  } catch (err) {
+    if (isInternalAssertionFirestoreError(err)) {
+      markFirestoreDegraded();
+    }
+    // Non-fatal; Firestore SDK will continue background reconnection
+  }
+}
+
+async function testConnection() {
+  if (typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (firestoreDegraded) return;
+  try {
+    // Use public-read system_config/global so offline detection never causes a denied-read error
+    await getDocFromServer(doc(db, 'system_config', 'global'));
+  } catch (error) {
+    if (isInternalAssertionFirestoreError(error)) {
+      markFirestoreDegraded();
+      console.warn('Firestore encountered an internal sync error; continuing in local offline mode.');
+      return;
+    }
+    if (isOfflineOrUnavailableFirestoreError(error)) {
+      console.warn(
+        'Cloud Firestore backend could not be reached right now; continuing in local offline mode until connectivity returns.',
+      );
+    }
+  }
+}
+
+void testConnection();
+
+export interface AuthErrorSummary {
+  cancelled: boolean;
+  code: string;
+  title: string;
+  description: string;
+}
+
+export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    rawMessage.includes('popup-closed-by-user')
+  ) {
+    return {
+      cancelled: true,
+      code: code || 'auth/popup-closed-by-user',
+      title: 'Sign-in cancelled',
+      description: '',
+    };
+  }
+
+  if (
+    code === 'auth/firebase-app-check-token-is-invalid' ||
+    rawMessage.toLowerCase().includes('app check')
+  ) {
+    const hasSiteKey = Boolean(getRecaptchaSiteKey());
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return {
+      cancelled: false,
+      code: code || 'auth/firebase-app-check-token-is-invalid',
+      title: 'Sign-in blocked by App Check',
+      description: hasSiteKey
+        ? `App Check rejected the token on "${host}". Register this reCAPTCHA Enterprise key in Firebase Console → App Check → Apps and allow "${host}" in Google Cloud reCAPTCHA domains.`
+        : 'Firebase Authentication has App Check enforced without a reCAPTCHA site key. Register a key in Firebase Console → App Check or unenforce Authentication.',
+    };
+  }
+
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return {
+      cancelled: false,
+      code,
+      title: 'Domain not authorized for sign-in',
+      description: `Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`,
+    };
+  }
+
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      cancelled: false,
+      code,
+      title: 'Google Sign-In is disabled',
+      description:
+        'Enable the Google provider under Firebase Console → Authentication → Sign-in method.',
+    };
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return {
+      cancelled: false,
+      code,
+      title: 'Sign-in popup blocked',
+      description: 'Allow popups for this site in your browser settings and try signing in again.',
+    };
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return {
+      cancelled: false,
+      code,
+      title: 'Network error during sign-in',
+      description: 'Check your internet connection and try again. Your local data remains saved.',
+    };
+  }
+
+  if (code === 'auth/internal-error') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    const hasSiteKey = Boolean(getRecaptchaSiteKey());
+    return {
+      cancelled: false,
+      code,
+      title: 'Google Sign-In blocked by App Check',
+      description: hasSiteKey
+        ? `Firebase Auth requires a valid App Check token on "${host}". Add "${host}" to your reCAPTCHA Enterprise allowed domains in Google Cloud Console, or unenforce Authentication in Firebase App Check.`
+        : `Firebase Auth has App Check enforced while no reCAPTCHA site key is active on "${host}". Add the site key and allow "${host}", or unenforce Authentication in Firebase App Check.`,
+    };
+  }
+
+  return {
+    cancelled: false,
+    code: code || 'auth/unknown',
+    title: 'Google Sign-In could not be completed',
+    description: code
+      ? `Firebase Auth returned ${code}. Your offline library remains saved on this device.`
+      : 'Please check Firebase Auth settings or continue using offline mode.',
+  };
+}
+
+export async function diagnoseFirebaseAuthError(error: unknown): Promise<AuthErrorSummary> {
+  return formatFirebaseAuthError(error);
+}
+
+function isStandalonePwaContext(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+    (window.navigator as { standalone?: boolean }).standalone === true
+  );
+}
+
+export async function consumeAuthRedirectResult() {
+  try {
+    return await getRedirectResult(auth);
+  } catch (err) {
+    console.warn('[Auth Redirect Result Warning]:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export async function signInWithGoogle() {
+  ensureAppCheckInitialized();
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+    // In installed standalone PWAs (iOS/Android), fall back cleanly to redirect if popup is blocked
+    if (code === 'auth/popup-blocked' && isStandalonePwaContext()) {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function signOutUser() {
+  return firebaseSignOut(auth);
+}

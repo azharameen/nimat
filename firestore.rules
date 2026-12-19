@@ -1,0 +1,1025 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Default-Deny Catch-All (Zero-Trust Baseline)
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Core Auth, ID, and Payload Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'azharameen52@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string
+        && dateKey.size() == 10
+        && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userProfileExistsForCreate(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function isOptionalBoundedList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBoundedMap(data, field, maxKeys) {
+      return !(field in data) || (data[field] is map && data[field].keys().size() <= maxKeys);
+    }
+
+    function isValidUserPreferencesMap(prefs) {
+      return prefs is map
+        && prefs.keys().size() <= 60
+        && isOptionalBoundedList(prefs, 'translationIds', 3)
+        && isOptionalBoundedList(prefs, 'bookmarkFolders', 16)
+        && isOptionalBoundedList(prefs, 'pinnedVerses', 12)
+        && isOptionalBoundedList(prefs, 'customIslamicEvents', 50)
+        && isOptionalBoundedList(prefs, 'disabledEventReminders', 50)
+        && isOptionalBoundedMap(prefs, 'prayerOffsets', 6);
+    }
+
+    function isValidUserProgressMap(prog) {
+      return prog is map
+        && prog.keys().size() <= 40
+        && isOptionalBoundedList(prog, 'completedJuz', 30)
+        && isOptionalBoundedList(prog, 'masteredNameIds', 99)
+        && isOptionalBoundedList(prog, 'recentReadDates', 14)
+        && isOptionalBoundedList(prog, 'graceDates', 14)
+        && isOptionalBoundedList(prog, 'recitationMistakeLog', 30)
+        && isOptionalBoundedMap(prog, 'dailySalahLogs', 14)
+        && isOptionalBoundedMap(prog, 'fastingLog', 60)
+        && isOptionalBoundedMap(prog, 'qadaCounts', 6);
+    }
+
+    // ===============================================================
+    // Entity Schema Validators (1:1 with firebase-blueprint.json)
+    // ===============================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'preferences', 'progress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'preferences',
+          'progress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isOptionalString(data, 'displayName', 120)
+        && (!('email' in data) || (
+          data.email is string
+          && data.email.size() <= 200
+          && data.email == request.auth.token.email
+        ))
+        && isOptionalString(data, 'photoURL', 500)
+        && isValidUserPreferencesMap(data.preferences)
+        && isValidUserProgressMap(data.progress)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.keys().hasAll([
+          'maintenanceMode',
+          'maintenanceMessage',
+          'aiScholarEnabled',
+          'aiScholarPrimaryModel',
+          'aiScholarFallbackModel',
+          'aiScholarThinkingLevel',
+          'wordAudioEnabled',
+          'featureFlagWordByWord',
+          'featureFlagOfflineCache',
+          'aiRecitationEnabled',
+          'aiRecitationVoiceEnabled',
+          'aiRecitationFreeDailyQuota',
+          'premiumMembershipEnabled',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'maintenanceMode',
+          'maintenanceMessage',
+          'aiScholarEnabled',
+          'aiScholarPrimaryModel',
+          'aiScholarFallbackModel',
+          'aiScholarThinkingLevel',
+          'wordAudioEnabled',
+          'featureFlagWordByWord',
+          'featureFlagOfflineCache',
+          'aiRecitationEnabled',
+          'aiRecitationVoiceEnabled',
+          'aiRecitationFreeDailyQuota',
+          'aiRecitationModel',
+          'announcementBannerJson',
+          'premiumMembershipEnabled',
+          'updatedAt'
+        ])
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string
+        && data.maintenanceMessage.size() <= 400
+        && data.aiScholarEnabled is bool
+        && data.aiScholarPrimaryModel is string
+        && data.aiScholarPrimaryModel.size() >= 1
+        && data.aiScholarPrimaryModel.size() <= 80
+        && data.aiScholarFallbackModel is string
+        && data.aiScholarFallbackModel.size() >= 1
+        && data.aiScholarFallbackModel.size() <= 80
+        && data.aiScholarThinkingLevel is string
+        && data.aiScholarThinkingLevel in ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']
+        && data.wordAudioEnabled is bool
+        && data.featureFlagWordByWord is bool
+        && data.featureFlagOfflineCache is bool
+        && data.aiRecitationEnabled is bool
+        && data.aiRecitationVoiceEnabled is bool
+        && data.aiRecitationFreeDailyQuota is number
+        && data.aiRecitationFreeDailyQuota >= 0
+        && data.aiRecitationFreeDailyQuota <= 999
+        && isOptionalString(data, 'aiRecitationModel', 80)
+        && isOptionalString(data, 'announcementBannerJson', 800)
+        && data.premiumMembershipEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHttpsOrEmptyUrl(val) {
+      return val is string
+        && val.size() <= 500
+        && (val == '' || val.matches('^https://[^\\s]+$'));
+    }
+
+    function isValidSubscriptionCatalog(data) {
+      return data.keys().hasAll([
+          'premiumMembershipEnabled',
+          'interactivePreviewEnabled',
+          'trialEnabled',
+          'trialDays',
+          'currencyCode',
+          'currencySymbol',
+          'monthlyPrice',
+          'annualPrice',
+          'monthlyCheckoutUrl',
+          'annualCheckoutUrl',
+          'promoBanner',
+          'sacredCommitmentText',
+          'freePlanTitle',
+          'freePlanTagline',
+          'plusPlanTitle',
+          'plusPlanTagline',
+          'features',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'premiumMembershipEnabled',
+          'interactivePreviewEnabled',
+          'trialEnabled',
+          'trialDays',
+          'currencyCode',
+          'currencySymbol',
+          'monthlyPrice',
+          'annualPrice',
+          'monthlyCheckoutUrl',
+          'annualCheckoutUrl',
+          'promoBanner',
+          'sacredCommitmentText',
+          'freePlanTitle',
+          'freePlanTagline',
+          'plusPlanTitle',
+          'plusPlanTagline',
+          'signInBenefitsTitle',
+          'signInBenefitsSubtitle',
+          'signInBenefits',
+          'features',
+          'addons',
+          'updatedAt'
+        ])
+        && data.premiumMembershipEnabled is bool
+        && data.interactivePreviewEnabled is bool
+        && data.trialEnabled is bool
+        && data.trialDays is number
+        && data.trialDays >= 0
+        && data.trialDays <= 90
+        && data.currencyCode is string
+        && data.currencyCode.size() >= 1
+        && data.currencyCode.size() <= 6
+        && data.currencySymbol is string
+        && data.currencySymbol.size() >= 1
+        && data.currencySymbol.size() <= 5
+        && data.monthlyPrice is number
+        && data.monthlyPrice >= 0
+        && data.monthlyPrice <= 50000
+        && data.annualPrice is number
+        && data.annualPrice >= 0
+        && data.annualPrice <= 500000
+        && isValidHttpsOrEmptyUrl(data.monthlyCheckoutUrl)
+        && isValidHttpsOrEmptyUrl(data.annualCheckoutUrl)
+        && data.promoBanner is string
+        && data.promoBanner.size() <= 160
+        && data.sacredCommitmentText is string
+        && data.sacredCommitmentText.size() <= 320
+        && data.freePlanTitle is string
+        && data.freePlanTitle.size() >= 1
+        && data.freePlanTitle.size() <= 60
+        && data.freePlanTagline is string
+        && data.freePlanTagline.size() <= 140
+        && data.plusPlanTitle is string
+        && data.plusPlanTitle.size() >= 1
+        && data.plusPlanTitle.size() <= 60
+        && data.plusPlanTagline is string
+        && data.plusPlanTagline.size() <= 140
+        && isOptionalString(data, 'signInBenefitsTitle', 80)
+        && isOptionalString(data, 'signInBenefitsSubtitle', 180)
+        && (!('signInBenefits' in data) || (
+          data.signInBenefits is list
+          && data.signInBenefits.size() <= 8
+          && (data.signInBenefits.size() == 0 || data.signInBenefits[0] is map)
+        ))
+        && data.features is list
+        && data.features.size() <= 30
+        && (data.features.size() == 0 || data.features[0] is map)
+        && (!('addons' in data) || (
+          data.addons is list
+          && data.addons.size() <= 6
+          && (data.addons.size() == 0 || data.addons[0] is map)
+        ))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'type',
+          'referenceKey',
+          'title',
+          'arabicSnippet',
+          'englishSnippet',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'type',
+          'referenceKey',
+          'title',
+          'arabicSnippet',
+          'englishSnippet',
+          'surahNumber',
+          'ayahNumber',
+          'bookId',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == bookmarkId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.type in ['quran', 'hadith']
+        && data.referenceKey is string
+        && data.referenceKey.size() >= 1
+        && data.referenceKey.size() <= 64
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 180
+        && data.arabicSnippet is string
+        && data.arabicSnippet.size() <= 2000
+        && data.englishSnippet is string
+        && data.englishSnippet.size() <= 2000
+        && isOptionalNumber(data, 'surahNumber')
+        && isOptionalNumber(data, 'ayahNumber')
+        && isOptionalString(data, 'bookId', 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHifzCard(data, userId, cardId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'type',
+          'referenceKey',
+          'title',
+          'arabic',
+          'translation',
+          'easeFactor',
+          'intervalDays',
+          'repetitions',
+          'nextReviewAt',
+          'masteryPercent',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'type',
+          'referenceKey',
+          'title',
+          'arabic',
+          'translation',
+          'audioUrl',
+          'easeFactor',
+          'intervalDays',
+          'repetitions',
+          'nextReviewAt',
+          'masteryPercent',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == cardId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.type in ['quran', 'hadith']
+        && data.referenceKey is string
+        && data.referenceKey.size() >= 1
+        && data.referenceKey.size() <= 64
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 180
+        && data.arabic is string
+        && data.arabic.size() >= 1
+        && data.arabic.size() <= 4000
+        && data.translation is string
+        && data.translation.size() <= 4000
+        && isOptionalString(data, 'audioUrl', 500)
+        && data.easeFactor is number
+        && data.easeFactor >= 1.0
+        && data.easeFactor <= 10.0
+        && data.intervalDays is number
+        && data.intervalDays >= 0
+        && data.intervalDays <= 36500
+        && data.repetitions is number
+        && data.repetitions >= 0
+        && data.repetitions <= 10000
+        && data.nextReviewAt is number
+        && data.nextReviewAt >= 0
+        && data.masteryPercent is number
+        && data.masteryPercent >= 0
+        && data.masteryPercent <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data, userId, noteId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'referenceKey',
+          'title',
+          'content',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'referenceKey',
+          'title',
+          'content',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == noteId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.referenceKey is string
+        && data.referenceKey.size() >= 1
+        && data.referenceKey.size() <= 64
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 180
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 4000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDhikrStat(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'dateKey',
+          'ownerId',
+          'totalCount',
+          'countsByPreset',
+          'completedAdhkarIds',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'dateKey',
+          'ownerId',
+          'totalCount',
+          'countsByPreset',
+          'completedAdhkarIds',
+          'updatedAt'
+        ])
+        && data.dateKey is string
+        && data.dateKey == dateKey
+        && isValidDateKey(data.dateKey)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.totalCount is number
+        && data.totalCount >= 0
+        && data.totalCount <= 1000000
+        && data.countsByPreset is map
+        && data.countsByPreset.keys().size() <= 30
+        && data.completedAdhkarIds is list
+        && data.completedAdhkarIds.size() <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidErrorLog(data, userId, logId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'source',
+          'message',
+          'activeTab',
+          'appVersion',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'source',
+          'message',
+          'stackSummary',
+          'activeTab',
+          'appVersion',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == logId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.source in ['error_boundary', 'window_error', 'unhandled_rejection', 'api_error']
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 300
+        && isOptionalString(data, 'stackSummary', 600)
+        && data.activeTab is string
+        && data.activeTab.size() >= 1
+        && data.activeTab.size() <= 40
+        && data.appVersion is string
+        && data.appVersion.size() >= 1
+        && data.appVersion.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPushToken(data, userId, tokenId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'token',
+          'platform',
+          'prayerReminderMinutes',
+          'hifzReminderEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'token',
+          'platform',
+          'prayerReminderMinutes',
+          'hifzReminderEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == tokenId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.token is string
+        && data.token.size() >= 20
+        && data.token.size() <= 512
+        && data.platform in ['web', 'pwa']
+        && data.prayerReminderMinutes is number
+        && data.prayerReminderMinutes in [0, 10, 15]
+        && data.hifzReminderEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAddonGrant(item) {
+      return item is map
+        && item.keys().hasAll(['addonId', 'status', 'billingCycle'])
+        && item.keys().hasOnly(['addonId', 'status', 'billingCycle', 'expiresAt'])
+        && item.addonId in ['voice_coach', 'deep_scholar', 'extra_quota']
+        && item.status in ['active', 'revoked', 'expired']
+        && item.billingCycle in ['monthly', 'annual', 'comped']
+        && (!('expiresAt' in item) || (item.expiresAt is number && item.expiresAt >= 0));
+    }
+
+    function isValidUserEntitlement(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'tier',
+          'status',
+          'billingCycle',
+          'grantedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'tier',
+          'status',
+          'billingCycle',
+          'expiresAt',
+          'addons',
+          'note',
+          'grantedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isOptionalString(data, 'email', 200)
+        && isOptionalString(data, 'displayName', 120)
+        && data.tier is string
+        && data.tier in ['free', 'plus']
+        && data.status is string
+        && data.status in ['active', 'revoked', 'expired']
+        && data.billingCycle is string
+        && data.billingCycle in ['monthly', 'annual', 'comped']
+        && (!('expiresAt' in data) || (data.expiresAt is number && data.expiresAt >= 0))
+        && (!('addons' in data) || (
+          data.addons is list
+          && data.addons.size() <= 3
+          && (data.addons.size() < 1 || isValidUserAddonGrant(data.addons[0]))
+          && (data.addons.size() < 2 || isValidUserAddonGrant(data.addons[1]))
+          && (data.addons.size() < 3 || isValidUserAddonGrant(data.addons[2]))
+        ))
+        && isOptionalString(data, 'note', 300)
+        && data.grantedBy is string
+        && data.grantedBy.size() >= 1
+        && data.grantedBy.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiDailyUsage(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'dateKey',
+          'ownerId',
+          'recitationCount',
+          'voiceCount',
+          'scholarCount',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'dateKey',
+          'ownerId',
+          'recitationCount',
+          'voiceCount',
+          'scholarCount',
+          'updatedAt'
+        ])
+        && data.dateKey is string
+        && data.dateKey == dateKey
+        && isValidDateKey(data.dateKey)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.recitationCount is number
+        && data.recitationCount >= 0
+        && data.recitationCount <= 10000
+        && data.voiceCount is number
+        && data.voiceCount >= 0
+        && data.voiceCount <= 10000
+        && data.scholarCount is number
+        && data.scholarCount >= 0
+        && data.scholarCount <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Global System Configuration (Public Read, Verified Super Admin Write)
+    // ===============================================================
+    match /system_config/{configId} {
+      allow get: if configId == 'global' || configId == 'subscriptions';
+      allow list: if false;
+
+      allow create: if isSuperAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (configId == 'global' && isValidSystemConfig(incoming()))
+          || (configId == 'subscriptions' && isValidSubscriptionCatalog(incoming()))
+        );
+
+      allow update: if isSuperAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (
+            configId == 'global'
+            && isValidSystemConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'maintenanceMode',
+              'maintenanceMessage',
+              'aiScholarEnabled',
+              'aiScholarPrimaryModel',
+              'aiScholarFallbackModel',
+              'aiScholarThinkingLevel',
+              'wordAudioEnabled',
+              'featureFlagWordByWord',
+              'featureFlagOfflineCache',
+              'aiRecitationEnabled',
+              'aiRecitationVoiceEnabled',
+              'aiRecitationFreeDailyQuota',
+              'aiRecitationModel',
+              'announcementBannerJson',
+              'premiumMembershipEnabled',
+              'updatedAt'
+            ])
+          )
+          || (
+            configId == 'subscriptions'
+            && isValidSubscriptionCatalog(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'premiumMembershipEnabled',
+              'interactivePreviewEnabled',
+              'trialEnabled',
+              'trialDays',
+              'currencyCode',
+              'currencySymbol',
+              'monthlyPrice',
+              'annualPrice',
+              'monthlyCheckoutUrl',
+              'annualCheckoutUrl',
+              'promoBanner',
+              'sacredCommitmentText',
+              'freePlanTitle',
+              'freePlanTagline',
+              'plusPlanTitle',
+              'plusPlanTagline',
+              'signInBenefitsTitle',
+              'signInBenefitsSubtitle',
+              'signInBenefits',
+              'features',
+              'addons',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Authoritative User Entitlements (Owner Read, Verified Super Admin Write)
+    // ===============================================================
+    match /user_entitlements/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+
+      allow create: if isValidId(userId)
+        && isSuperAdmin()
+        && isValidUserEntitlement(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isSuperAdmin()
+        && isValidUserEntitlement(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'tier',
+          'status',
+          'billingCycle',
+          'expiresAt',
+          'addons',
+          'note',
+          'grantedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    function isValidUserTrialWindow(prefs) {
+      return !('membershipTrialStartedAt' in prefs)
+        || prefs.membershipTrialStartedAt == 0
+        || (
+          prefs.membershipTrialStartedAt is number
+          && prefs.membershipTrialStartedAt > 0
+          && 'membershipTrialEndsAt' in prefs
+          && prefs.membershipTrialEndsAt is number
+          && prefs.membershipTrialEndsAt >= prefs.membershipTrialStartedAt
+          && (prefs.membershipTrialEndsAt - prefs.membershipTrialStartedAt) <= 7862400000
+        );
+    }
+
+    function isTrialWindowImmutable(existingPrefs, incomingPrefs) {
+      return existingPrefs.get('membershipTrialStartedAt', 0) == 0
+        || (
+          incomingPrefs.get('membershipTrialStartedAt', 0) == existingPrefs.get('membershipTrialStartedAt', 0)
+          && incomingPrefs.get('membershipTrialEndsAt', 0) == existingPrefs.get('membershipTrialEndsAt', 0)
+        );
+    }
+
+    // ===============================================================
+    // Collection Rules: /users/{userId} and Strict Single-Owner Subcollections
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isValidUserTrialWindow(incoming().preferences)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isValidUserTrialWindow(incoming().preferences)
+        && isTrialWindowImmutable(existing().preferences, incoming().preferences)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'preferences',
+          'progress',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // Authoritative Monotonic Daily AI Usage Ledger (Owner-Only Read, Cannot Decrease or Delete)
+      match /aiUsage/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerifiedOwner(userId)
+          && isValidAiDailyUsage(incoming(), userId, dateKey)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerifiedOwner(userId)
+          && isValidAiDailyUsage(incoming(), userId, dateKey)
+          && incoming().dateKey == existing().dateKey
+          && incoming().ownerId == existing().ownerId
+          && incoming().recitationCount >= existing().recitationCount
+          && incoming().voiceCount >= existing().voiceCount
+          && incoming().scholarCount >= existing().scholarCount
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'recitationCount',
+            'voiceCount',
+            'scholarCount',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // Saved Quran and Hadith Bookmarks
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isVerifiedOwner(userId)
+          && isValidBookmark(incoming(), userId, bookmarkId)
+          && incoming().createdAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isVerifiedOwner(userId);
+      }
+
+      // Spaced-Repetition Hifz Memorization Cards
+      match /hifzCards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(cardId)
+          && isVerifiedOwner(userId)
+          && isValidHifzCard(incoming(), userId, cardId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(cardId)
+          && isVerifiedOwner(userId)
+          && isValidHifzCard(incoming(), userId, cardId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && existing().ownerId == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type',
+            'referenceKey',
+            'title',
+            'arabic',
+            'translation',
+            'audioUrl',
+            'easeFactor',
+            'intervalDays',
+            'repetitions',
+            'nextReviewAt',
+            'masteryPercent',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId)
+          && isValidId(cardId)
+          && isVerifiedOwner(userId);
+      }
+
+      // Personal Tadabbur Reflection Notes
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isVerifiedOwner(userId)
+          && isValidNote(incoming(), userId, noteId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(noteId)
+          && isVerifiedOwner(userId)
+          && isValidNote(incoming(), userId, noteId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && existing().ownerId == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'referenceKey',
+            'title',
+            'content',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId)
+          && isValidId(noteId)
+          && isVerifiedOwner(userId);
+      }
+
+      // Daily Tasbeeh & Adhkar Completion Stats
+      match /dhikrStats/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerifiedOwner(userId)
+          && isValidDhikrStat(incoming(), userId, dateKey)
+          && incoming().updatedAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerifiedOwner(userId)
+          && isValidDhikrStat(incoming(), userId, dateKey)
+          && incoming().dateKey == existing().dateKey
+          && incoming().ownerId == existing().ownerId
+          && existing().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalCount',
+            'countsByPreset',
+            'completedAdhkarIds',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isVerifiedOwner(userId);
+      }
+
+      // Privacy-Sanitized Client Crash & Unhandled Error Telemetry (Append-Only)
+      match /errorLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidErrorLog(incoming(), userId, logId)
+          && incoming().createdAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedOwner(userId);
+      }
+
+      // FCM Web Push Device Tokens & Reminder Preferences
+      match /pushTokens/{tokenId} {
+        allow get: if isValidId(userId) && isValidId(tokenId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(tokenId)
+          && isVerifiedOwner(userId)
+          && isValidPushToken(incoming(), userId, tokenId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(tokenId)
+          && isVerifiedOwner(userId)
+          && isValidPushToken(incoming(), userId, tokenId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && existing().ownerId == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'token',
+            'platform',
+            'prayerReminderMinutes',
+            'hifzReminderEnabled',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId)
+          && isValidId(tokenId)
+          && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

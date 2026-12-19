@@ -1,0 +1,61 @@
+# Product & Features Guide
+
+## 1. Mission & Core Promise
+
+**Nimat - Live with Islam** (*Learn · Worship · Inspire*) is a calm, offline-first Islamic companion PWA built for multi-generational daily use across web, installable PWA, and Capacitor Android/iOS builds.
+
+- **Sacred Free-Forever Commitment**: Quran reading, authentic Hadith, Hifz spaced-repetition memorization, Prayer Times, Qibla compass, Tasbeeh & Adhkar, Fasting/Qada tracker, Zakat calculator, Hijri calendar & custom events/tasks, and the Learning Library remain **free, ad-free, and offline-capable forever**.
+- **AI Compute Sustainability**: Optional **Plus Core** and modular **Add-Ons** fund only server-side Gemini compute (AI Scholar Q&A, AI Recitation Tutor, Spoken Teacher Voice).
+
+## 2. Target Personas
+
+| Persona | Primary Needs | Key Product Accommodations |
+| --- | --- | --- |
+| Everyday Reader | Daily Quran, prayer times, Adhkar, quick Sunnah surahs | Classic `mushaf` default theme, offline caching, Home dashboard |
+| Hifz Student | Memorization, repetition, recitation feedback | SM-2 Hifz Studio, audio range repeat, AI Recitation Tutor |
+| Elder Reader | High readability, calm low-stress navigation | `elder` theme, `elderComfort` preference, 44px+ mobile touch targets |
+| Young Learner / Family | Gentle exploration, simple streaks, shared reminders | `kids` theme, merciful consistency grace dates, custom Hijri events |
+| Super Admin | Feature flags, catalog pricing, maintenance switch, grants | Dedicated `admin` console gated by verified email |
+
+## 3. Complete 5-Pillar Workspace Inventory
+
+Primary navigation is defined in `src/components/navigation/navConfig.ts`, mapped via `src/utils/navigationRoutes.ts`, and routed via `src/App.tsx`:
+
+| Pillar | Internal ID(s) | Shortcut | Sub-Sections & Highlights |
+| --- | --- | --- | --- |
+| **Home** | `home` | `1` | Daily sanctuary hero, prayer countdown & Qibla link, compact **Today's Salah summary** (`X/5 Fard logged` → `Worship → Prayer`), simultaneous **Announcement** and **Seasonal Reflection** banners (Remote Config), Sunnah Quick Surahs, reading streak & shortcuts |
+| **Quran** | `quran` (legacy `read`) | `2` | Full-height standalone `QuranReader` (zero sub-bar): Surah/Juz/Page, Verse/Word/Mushaf Book, 3 scripts, up to 3 translations, Tafsir, Sajdah, Pin/Compare, audio dock |
+| **Hadith** | `hadith` | `3` | Full-height standalone `HadithLibrary` (zero sub-bar): 10 authentic collections + narration dock |
+| **Worship** | `worship` | `4` | **Prayer** (inline `Times \| Qibla`, calculation methods, Hanafi/Shafi Asr, offsets, gentle chime, Salah check-in, magnetometer + calibration dial), **Duas & Dhikr** (`Tasbeeh \| Adhkar \| Duas (42) \| 99 Names`), **Fasting & Zakat** (`Fasting & Qada` w/ forbidden fast warnings + `Zakat` calculator), **Calendar** (Hijri grid, `-2..+2` offset, Jumu'ah checklist, 21 verified canonical + custom events/tasks, Remote Config overlay, Quick Guides → `Hub → Study` & link to `Hub → Alerts`) |
+| **Hub** | `hub` / `learn` / `scholar` / `hifz` / `recitation` | `5` (`6` Guides, `7` Scholar, `8` Tutor, `9` Hifz) | Overview-first grid with live counts/badges + **4 groups**: **Study** (`Guides` 9 multi-madhhab, `Lessons`, `Topics`, `AI Scholar` w/ top-bar shortcut & `HubStudyBar`), **Practice** (`Hifz` **both Quran & Hadith SM-2 cards**, `Tutor` AI Recitation Tutor w/ `HubPracticeBar`), **Library** (`Saved` Bookmarks/drag-reorder folders/Notes, `Goals` Daily & 30-Juz Khatam, `Stats` 7d/30d Insights & 30d Dhikr fetch), **Alerts** (`Reminders`: master push, lead time, Hifz reminder, `ReminderCategoriesCard`) |
+| **Admin** | `admin` | — | Verified Super Admin only (via Account & Settings): `SubscriptionCatalogConsole`, `UserGrantsConsole`, feature flags, AI model settings, maintenance mode |
+
+> **Quick Access**: **AI Scholar (Islamic Q&A)** opens as a **dedicated full-screen chat page** with a **Smart Back** button (`← Back` or `Esc`) returning to the previous screen, reachable from the persistent **top-bar `Scholar` shortcut** (desktop & mobile), **`Hub → Study`**, Command Palette, and hotkey `7`.
+
+## 4. Mobile & PWA Deep Links
+
+Configured in `vite.config.ts` and normalized by the pure **Legacy Route Adapter** (`resolveLegacyRoute` in `src/utils/navigationRoutes.ts`):
+- Canonical shortcuts: `/?tab=quran`, `/?tab=hadith`, `/?tab=worship`, `/?tab=hub&section=practice`
+- All legacy URLs stay supported via smart redirects: `/?tab=read`, `/?tab=read&section=hadith|hifz|tutor`, `/?tab=hifz`, `/?tab=recitation`, `/?tab=scholar`, `/?tab=worship&section=qibla|tasbeeh|fasting|zakat|calendar`, `/?tab=learn&section=lessons|topics|guides|insights|names|khatam|bookmarks`, `/?tab=hub&section=study|practice|library|alerts|saved|goals|stats|reminders`
+
+## 5. Membership & Modular Add-On Model
+
+Managed dynamically via the Super Admin `SubscriptionCatalog` (`/system_config/subscriptions`) with defaults in `src/services/subscriptionCatalogService.ts` and server enforcement in `server/entitlementGuard.ts`:
+
+- **Free Tier**: All sacred core features unlimited offline + metered daily free quotas for AI Scholar (`ai_scholar_qa`) and written AI Recitation Tutor (`ai_recitation_tutor`).
+- **Plus Core**: Higher daily AI quotas and optional self-service trial / interactive preview (when enabled by admin).
+- **Modular Stackable Add-Ons** (`voice_coach`, `deep_scholar`, `extra_quota`):
+  - `voice_coach`: Unlocks `ai_recitation_voice`, `ai_recitation_personas` (all 5 voices), and `ai_recitation_bilingual`. **Strictly required even during trial/preview** to match server enforcement.
+  - `deep_scholar`: Unlocks Deep Balagah, Arabic Root & Comparative Fiqh mode in AI Scholar.
+  - `extra_quota`: Stacks additional daily allowances for recitation and scholar queries.
+- **Note**: External checkout links are HTTPS-validated (`isValidHttpsUrl`) before rendering.
+
+## 6. Key Product Rules & Edge Cases
+
+- **Both banners show simultaneously**: On the Home dashboard, if both an Announcement banner and a Seasonal Reflection banner are active (and not dismissed), both render rather than one hiding the other.
+- **Custom Hijri Events vs. Tasks**: Custom entries live inside the Hijri Calendar & Events view under the Worship `calendar` sub-tab. Only items with `category === 'task'` render completion checkboxes; festivals, birthdays, historical milestones, and worship reminders do not.
+- **Add Event / Task placement**: Located inside the Hijri calendar card header alongside month pagination buttons.
+- **Offline graceful degradation**: AI tabs inform users cleanly when offline and keep all local scripture/worship tabs functional.
+- **Verified Islamic dates only**: No invented birth dates are listed for Prophets other than Prophet Muhammad ﷺ. Historical milestones carry explicit `dateConfidence` badges, scholarly notes, and citations, and `historicalMilestones` / `dailyAdhkar` reminders are opt-in (off by default).
+- **Forbidden Fasting Days**: Fasting prohibitions on Eid al-Fitr (1 Shawwal), Eid al-Adha (10 Dhul Hijjah), and Days of Tashreeq (11–13 Dhul Hijjah) are clearly surfaced in both the Hijri calendar (`forbidden_fast` filter) and the Fasting & Qada tracker.
+- **Sensors & permissions**: Geolocation and microphone are requested only when triggered; Qibla falls back to manual calibration if no magnetometer is present.

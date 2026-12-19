@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Classic Mushaf Cream rounded backdrop for universal favicon/PWA legibility -->
+  <rect width="512" height="512" rx="112" fill="#F7EFDB"/>
+
+  <!-- Four-lobed Islamic ogee quatrefoil medallion outline (Sanctuary Emerald) -->
+  <path
+    d="M 256 32 C 266 56 300 60 303 94 A 76 76 0 0 1 406 181 A 76 76 0 0 1 406 331 A 76 76 0 0 1 303 418 C 300 452 266 456 256 480 C 246 456 212 452 209 418 A 76 76 0 0 1 106 331 A 76 76 0 0 1 106 181 A 76 76 0 0 1 209 94 C 212 60 246 56 256 32 Z"
+    stroke="#125B43"
+    stroke-width="18"
+    stroke-linejoin="miter"
+    stroke-miterlimit="4"
+  />
+
+  <!-- Open Quran resting on crossed X-frame Rehal -->
+  <g>
+    <!-- Back receding Rehal wing (Antique Gold) -->
+    <path d="M 206 346 L 232 357 L 314 298 L 288 287 Z" fill="#96681B"/>
+
+    <!-- Outer book cover cradle backing (Sanctuary Emerald) -->
+    <path
+      d="M 94 268 C 94 252 104 234 134 198 C 154 172 168 164 188 162 L 256 296 L 324 162 C 344 164 358 172 378 198 C 408 234 418 252 418 268 C 418 278 411 285 400 289 L 256 338 L 112 289 C 101 285 94 278 94 268 Z"
+      fill="#125B43"
+    />
+
+    <!-- Foreground Rehal leg crossing to bottom-right (Sanctuary Emerald) -->
+    <path d="M 306 346 L 280 357 L 198 298 L 224 287 Z" fill="#125B43"/>
+
+    <!-- 3D thick curved page-block edge — left & right (Antique Gold) -->
+    <path d="M 122 248 L 130 272 C 176 280 218 294 256 324 L 256 298 C 218 270 174 256 122 248 Z" fill="#96681B" fill-opacity="0.92"/>
+    <path d="M 390 248 L 382 272 C 336 280 294 294 256 324 L 256 298 C 294 270 338 256 390 248 Z" fill="#96681B" fill-opacity="0.78"/>
+
+    <!-- Secondary curved page-rim bevel (Soft Warm Gold) -->
+    <path d="M 122 248 C 170 240 216 258 256 300 L 256 310 C 216 270 172 254 126 260 Z" fill="#BD9E68"/>
+    <path d="M 390 248 C 342 240 296 258 256 300 L 256 310 C 296 270 340 254 386 260 Z" fill="#CBB385"/>
+
+    <!-- Left open page — illuminated jade-mint -->
+    <path d="M 256 196 C 232 166 208 156 184 158 C 158 186 138 216 122 248 C 172 238 218 258 256 300 Z" fill="#81B2A1"/>
+
+    <!-- Right open page — shaded sanctuary jade -->
+    <path d="M 256 196 C 280 166 304 156 328 158 C 354 186 374 216 390 248 C 340 238 294 258 256 300 Z" fill="#3E826B"/>
+
+    <!-- Center spine crease -->
+    <line x1="256" y1="196" x2="256" y2="300" stroke="#125B43" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

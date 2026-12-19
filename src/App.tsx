@@ -1,0 +1,510 @@
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
+import { CityPickerModal } from './components/CityPickerModal';
+import { CommandPalette } from './components/CommandPalette';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { HomeDashboard } from './components/HomeDashboard';
+import { NavigationShell } from './components/Navigation';
+import { HubPracticeBar, HubStudyBar } from './components/navigation/PillarSubNav';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
+import { MembershipPlanSheet } from './components/recitation/MembershipPlanSheet';
+import { RecitationCoachSheet } from './components/recitation/RecitationCoachSheet';
+import { ShareCardSheet } from './components/ShareCardSheet';
+import { ShortcutsModal } from './components/ShortcutsModal';
+import { Button, ScrollToTopButton, ToastViewport } from './components/ui';
+import { TAB_TITLES } from './components/navigation/navConfig';
+import { AppProvider, useApp, type LearnSubTab, type WorshipSubTab } from './context/AppContext';
+import { ChromeProvider, useChrome } from './context/ChromeContext';
+import { RemoteConfigProvider, useRemoteConfig } from './context/RemoteConfigContext';
+import { getNextTheme } from './data/themes';
+import { useHotkeys } from './hooks/useReusableLogic';
+import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
+import type { AppTab } from './types/app';
+import {
+  resolveLegacyRoute,
+  setPendingHubTab,
+  setPendingWorshipTarget,
+} from './utils/navigationRoutes';
+
+const QuranReader = lazy(() =>
+  import('./components/QuranReader').then((m) => ({ default: m.QuranReader })),
+);
+const HadithLibrary = lazy(() =>
+  import('./components/HadithLibrary').then((m) => ({ default: m.HadithLibrary })),
+);
+const HifzStudio = lazy(() =>
+  import('./components/HifzStudio').then((m) => ({ default: m.HifzStudio })),
+);
+const RecitationTutorView = lazy(() =>
+  import('./components/RecitationTutorView').then((m) => ({ default: m.RecitationTutorView })),
+);
+const WorshipView = lazy(() =>
+  import('./components/WorshipView').then((m) => ({ default: m.WorshipView })),
+);
+const DailyLearningView = lazy(() =>
+  import('./components/DailyLearningView').then((m) => ({ default: m.DailyLearningView })),
+);
+const AIScholarView = lazy(() =>
+  import('./components/AIScholarView').then((m) => ({ default: m.AIScholarView })),
+);
+const HubView = lazy(() =>
+  import('./components/HubView').then((m) => ({ default: m.HubView })),
+);
+const SuperAdminView = lazy(() =>
+  import('./components/SuperAdminView').then((m) => ({ default: m.SuperAdminView })),
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-4 animate-pulse" aria-busy="true">
+    <div className="h-7 w-44 rounded-[var(--ds-radius-control)] bg-subtle" />
+    <div className="h-4 w-72 rounded-[var(--ds-radius-inset)] bg-subtle/80" />
+    <div className="h-44 w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline" />
+    <div className="h-32 w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline" />
+  </div>
+);
+
+const SanctuaryRouter: React.FC = () => {
+  const {
+    activeTab,
+    setActiveTab,
+    state,
+    toasts,
+    dismissToast,
+    showToast,
+    toggleTheme,
+    setCommandPaletteOpen,
+    shortcutsModalOpen,
+    setShortcutsModalOpen,
+    targetWorshipSection,
+    targetLearnSection,
+  } = useApp();
+  const {
+    chromeHidden,
+    focusMode,
+    setFocusMode,
+    toggleSidebarCollapsed,
+    hasFloatingReaderBar,
+    hasBottomDock,
+  } = useChrome();
+  const { config } = useRemoteConfig();
+  const [bypassMaintenance, setBypassMaintenance] = useState(false);
+  const [worshipSubSection, setWorshipSubSection] = useState<WorshipSubTab>('prayer');
+  const [learnSubSection, setLearnSubSection] = useState<LearnSubTab>('guides');
+  const [hubResetSignal, setHubResetSignal] = useState(0);
+  const [previousTab, setPreviousTab] = useState<AppTab>('home');
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
+  // Prevent browser auto-restoring stale scroll offsets across views
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+  }, []);
+
+  // Track the exact non-Scholar screen so AI Scholar's Smart Back returns cleanly
+  useEffect(() => {
+    if (activeTab !== 'scholar') {
+      setPreviousTab(activeTab);
+    }
+  }, [activeTab]);
+
+  const dueHifzCount = useMemo(() => {
+    const now = Date.now();
+    return state.hifzCards.filter((c) => c.nextReviewAt <= now).length;
+  }, [state.hifzCards]);
+
+  // Handle PWA shortcuts, legacy deep links, & push-notification URLs via the pure route adapter
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
+    if (!resolved) return;
+
+    if (resolved.worshipTab) {
+      setPendingWorshipTarget({
+        tab: resolved.worshipTab,
+        prayerMode: resolved.prayerMode,
+        dhikrMode: resolved.dhikrMode,
+        fastingZakatMode: resolved.fastingZakatMode,
+      });
+    }
+    if (resolved.legacyWorshipSection) {
+      setWorshipSubSection(resolved.legacyWorshipSection);
+    }
+    if (resolved.legacyLearnSection) {
+      setLearnSubSection(resolved.legacyLearnSection);
+    }
+    if (resolved.hubTab) {
+      setPendingHubTab(resolved.hubTab);
+    }
+    setActiveTab(resolved.tab);
+
+    if (window.history?.replaceState) {
+      const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
+  }, [setActiveTab]);
+
+  useEffect(() => {
+    return installGlobalErrorListeners(() => activeTabRef.current);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [activeTab]);
+
+  useEffect(() => {
+    logScreenView(activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (targetWorshipSection) {
+      setWorshipSubSection(targetWorshipSection.section);
+    }
+  }, [targetWorshipSection]);
+
+  useEffect(() => {
+    if (!targetLearnSection) return;
+    if (targetLearnSection.section === 'names') {
+      setPendingWorshipTarget({
+        tab: 'dhikr',
+        dhikrMode: 'names',
+        query: targetLearnSection.nameQuery ?? '',
+      });
+      setWorshipSubSection('tasbeeh');
+      setActiveTab('worship');
+      return;
+    }
+    if (targetLearnSection.section === 'khatam') {
+      setPendingHubTab('goals');
+      setActiveTab('hub');
+      return;
+    }
+    if (targetLearnSection.section === 'insights') {
+      setPendingHubTab('stats');
+      setActiveTab('hub');
+      return;
+    }
+    if (targetLearnSection.section === 'bookmarks') {
+      setPendingHubTab('saved');
+      setActiveTab('hub');
+      return;
+    }
+    setLearnSubSection(targetLearnSection.section);
+  }, [targetLearnSection, setActiveTab]);
+
+  const hotkeys = useMemo(
+    () => [
+      // 5 primary pillar shortcuts
+      { key: '1', handler: () => setActiveTab('home') },
+      { key: '2', handler: () => setActiveTab('quran') },
+      { key: '3', handler: () => setActiveTab('hadith') },
+      { key: '4', handler: () => setActiveTab('worship') },
+      {
+        key: '5',
+        handler: () => {
+          setPendingHubTab('overview');
+          setHubResetSignal((n) => n + 1);
+          setActiveTab('hub');
+        },
+      },
+      // Direct Hub tool shortcuts
+      {
+        key: '6',
+        handler: () => {
+          setLearnSubSection('guides');
+          setActiveTab('learn');
+        },
+      },
+      { key: '7', handler: () => setActiveTab('scholar') },
+      { key: '8', handler: () => setActiveTab('recitation') },
+      { key: '9', handler: () => setActiveTab('hifz') },
+      {
+        key: '?',
+        handler: () => {
+          setCommandPaletteOpen(false);
+          setShortcutsModalOpen(!shortcutsModalOpen);
+        },
+      },
+      {
+        key: '[',
+        handler: () => toggleSidebarCollapsed(),
+      },
+      {
+        key: '/',
+        handler: () => {
+          const searchEl = document.querySelector<HTMLInputElement>(
+            '[data-primary-search="true"]',
+          );
+          if (searchEl && searchEl.offsetParent !== null) {
+            searchEl.focus();
+            searchEl.select();
+          } else {
+            setShortcutsModalOpen(false);
+            setCommandPaletteOpen(true);
+          }
+        },
+      },
+      {
+        key: 'f',
+        handler: () => {
+          if (activeTab === 'quran') {
+            setFocusMode(!focusMode);
+          }
+        },
+      },
+      {
+        key: 't',
+        handler: () => {
+          const nextDef = getNextTheme(state.preferences.theme);
+          toggleTheme();
+          showToast({ title: `Theme: ${nextDef.label}`, variant: 'info', durationMs: 2400 });
+        },
+      },
+    ],
+    [
+      activeTab,
+      focusMode,
+      setActiveTab,
+      setCommandPaletteOpen,
+      setFocusMode,
+      setShortcutsModalOpen,
+      shortcutsModalOpen,
+      showToast,
+      state.preferences.theme,
+      toggleSidebarCollapsed,
+      toggleTheme,
+    ],
+  );
+
+  useHotkeys(hotkeys);
+
+  const handleOpenWorship = (section: WorshipSubTab) => {
+    const resolved = resolveLegacyRoute('worship', section);
+    if (resolved?.worshipTab) {
+      setPendingWorshipTarget({
+        tab: resolved.worshipTab,
+        prayerMode: resolved.prayerMode,
+        dhikrMode: resolved.dhikrMode,
+        fastingZakatMode: resolved.fastingZakatMode,
+      });
+    }
+    setWorshipSubSection(section);
+    setActiveTab('worship');
+  };
+
+  const handleOpenLearn = (section: LearnSubTab) => {
+    if (section === 'names') {
+      setPendingWorshipTarget({ tab: 'dhikr', dhikrMode: 'names' });
+      setWorshipSubSection('tasbeeh');
+      setActiveTab('worship');
+      return;
+    }
+    if (section === 'khatam') {
+      setPendingHubTab('goals');
+      setActiveTab('hub');
+      return;
+    }
+    if (section === 'insights') {
+      setPendingHubTab('stats');
+      setActiveTab('hub');
+      return;
+    }
+    if (section === 'bookmarks') {
+      setPendingHubTab('saved');
+      setActiveTab('hub');
+      return;
+    }
+    setLearnSubSection(section);
+    setActiveTab('learn');
+  };
+
+  const bottomChromeClass =
+    hasFloatingReaderBar && hasBottomDock
+      ? chromeHidden
+        ? 'bottom-[152px] md:bottom-[136px]'
+        : 'bottom-[200px] md:bottom-[136px]'
+      : hasFloatingReaderBar
+        ? chromeHidden
+          ? 'bottom-[74px] md:bottom-[74px]'
+          : 'bottom-[calc(var(--mobile-nav-h)+68px)] md:bottom-[74px]'
+        : hasBottomDock
+          ? chromeHidden
+            ? 'bottom-[88px] md:bottom-[90px]'
+            : 'bottom-[calc(var(--mobile-nav-h)+78px)] md:bottom-[90px]'
+          : chromeHidden
+            ? 'bottom-5 md:bottom-6'
+            : 'bottom-20 md:bottom-6';
+
+  const isFullHeightView = activeTab === 'scholar';
+
+  if (config.maintenanceMode && !bypassMaintenance) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-canvas p-6">
+        <div className="max-w-md w-full rounded-2xl bg-surface border border-hairline p-7 sm:p-8 text-center">
+          <p className="text-xs font-medium text-accent">Scheduled Maintenance</p>
+          <h1 className="mt-2 type-heading font-semibold text-ink">
+            Nimat - Live with Islam
+          </h1>
+          <p className="mt-1 text-xs font-medium text-ink-muted">
+            Learn · Worship · Inspire
+          </p>
+          <p className="mt-3 text-sm text-ink-muted leading-relaxed">
+            {config.maintenanceMessage}
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={() => {
+                setBypassMaintenance(true);
+                setActiveTab('quran');
+              }}
+            >
+              Continue Reading Offline
+            </Button>
+            <Button variant="secondary" fullWidth onClick={() => window.location.reload()}>
+              Check Availability
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const showHubPracticeBar = activeTab === 'hifz' || activeTab === 'recitation';
+  const showHubStudyBar = activeTab === 'learn';
+  const handleBackToHub = () => {
+    setPendingHubTab('overview');
+    setHubResetSignal((n) => n + 1);
+    setActiveTab('hub');
+  };
+
+  const pageMaxWidthClass = (() => {
+    switch (activeTab) {
+      case 'home':
+      case 'admin':
+        return 'max-w-[1280px]';
+      case 'quran':
+      case 'read':
+      case 'hadith':
+        return 'max-w-[1380px]';
+      case 'worship':
+        return 'max-w-[1160px]';
+      case 'hub':
+        return 'max-w-[1200px]';
+      case 'learn':
+      case 'hifz':
+      case 'recitation':
+        return 'max-w-[1120px]';
+      default:
+        return 'max-w-[1280px]';
+    }
+  })();
+
+  const globalOverlays = (
+    <>
+      <CommandPalette />
+      <ShortcutsModal />
+      <ShareCardSheet />
+      <RecitationCoachSheet />
+      <MembershipPlanSheet />
+      <CityPickerModal />
+      <OfflineIndicator />
+      <PWAUpdatePrompt />
+      <ToastViewport
+        toasts={toasts}
+        onDismiss={dismissToast}
+        bottomClass={isFullHeightView ? 'bottom-[88px] md:bottom-[92px]' : bottomChromeClass}
+      />
+    </>
+  );
+
+  // Dedicated standalone full-screen AI Scholar chat workspace (detached from Hub)
+  if (isFullHeightView) {
+    return (
+      <>
+        <Suspense fallback={<ViewLoadingFallback />}>
+          <AIScholarView
+            backLabel={TAB_TITLES[previousTab]}
+            onBack={() => setActiveTab(previousTab)}
+          />
+        </Suspense>
+        {globalOverlays}
+      </>
+    );
+  }
+
+  return (
+    <NavigationShell maxWidthClass={pageMaxWidthClass}>
+      <div key={activeTab}>
+        {showHubPracticeBar && (
+          <HubPracticeBar
+            active={activeTab === 'recitation' ? 'tutor' : 'hifz'}
+            dueHifzCount={dueHifzCount}
+            onBackToHub={handleBackToHub}
+            onSelect={(sub) => setActiveTab(sub === 'tutor' ? 'recitation' : 'hifz')}
+          />
+        )}
+        {showHubStudyBar && (
+          <HubStudyBar
+            active={
+              learnSubSection === 'lessons' || learnSubSection === 'topics'
+                ? learnSubSection
+                : 'guides'
+            }
+            onBackToHub={handleBackToHub}
+            onSelect={(sub) => {
+              if (sub === 'scholar') {
+                setActiveTab('scholar');
+              } else {
+                setLearnSubSection(sub);
+                setActiveTab('learn');
+              }
+            }}
+          />
+        )}
+        <Suspense fallback={<ViewLoadingFallback />}>
+          {activeTab === 'home' && (
+            <HomeDashboard
+              onOpenWorshipSection={handleOpenWorship}
+              onOpenLearnSection={handleOpenLearn}
+            />
+          )}
+          {(activeTab === 'quran' || activeTab === 'read') && <QuranReader />}
+          {activeTab === 'hadith' && <HadithLibrary />}
+          {activeTab === 'hifz' && <HifzStudio />}
+          {activeTab === 'recitation' && <RecitationTutorView />}
+          {activeTab === 'worship' && <WorshipView initialSection={worshipSubSection} />}
+          {activeTab === 'learn' && <DailyLearningView initialSection={learnSubSection} />}
+          {activeTab === 'hub' && <HubView resetSignal={hubResetSignal} />}
+          {activeTab === 'admin' && <SuperAdminView />}
+        </Suspense>
+      </div>
+
+      {globalOverlays}
+      <ScrollToTopButton bottomOffsetClass={bottomChromeClass} />
+    </NavigationShell>
+  );
+};
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <RemoteConfigProvider>
+          <AppProvider>
+            <ChromeProvider>
+              <SanctuaryRouter />
+            </ChromeProvider>
+          </AppProvider>
+        </RemoteConfigProvider>
+      </ErrorBoundary>
+    </MotionConfig>
+  );
+}
