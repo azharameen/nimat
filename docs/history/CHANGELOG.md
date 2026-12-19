@@ -2,6 +2,9 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-19 — Removed Redundant Single-Field Entries from `firestore.indexes.json`
+- Removed all 5 redundant `COLLECTION`-scoped composite index definitions (`bookmarks`, `hifzCards`, `notes`, `dhikrStats`, `user_entitlements`) in `firestore.indexes.json` that paired a single field with `__name__` in the same sort direction, which caused Firestore deploy HTTP 400 errors (`this index is not necessary, configure using single field index controls`).
+
 ## 2026-12-19 — Switched Firebase Config to `nimat-ai` (`(default)`)
 - Updated `firebase-applet-config.json`, `firebase.json`, `.firebaserc`, `scripts/build-mobile-firebase.ts`, and Playbook 03 to target the owner's **`nimat-ai`** Firebase project using the `(default)` Firestore database (plus Analytics `measurementId: G-EP5ZW8QXFR`).
 - Added `PREVIOUS_PROJECT_SYSTEM_CONFIG` snapshot (`src/services/adminConfigService.ts`) and a verified-admin **Restore to `nimat-ai`** one-click button (`src/components/SuperAdminView.tsx`) to seed `system_config/global` and the default `system_config/subscriptions` catalog live once `firestore.rules` is published on `nimat-ai`.

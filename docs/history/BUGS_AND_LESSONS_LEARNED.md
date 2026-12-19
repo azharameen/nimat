@@ -63,3 +63,9 @@ This log captures real defects discovered in **Noor al-Huda**, their root causes
 - **Root Cause**: `Tooltip.tsx` rendered `whitespace-nowrap` with `translate(-50%, 0)` and unclamped anchor coordinates, ignoring the actual rendered tooltip width.
 - **Fix**: Rewrote `Tooltip.tsx` to measure the real tooltip box inside `useLayoutEffect`, clamp left/top within `12px` viewport margins, flip placement when near edges, wrap cleanly up to `min(280px, calc(100vw - 24px))`, and dismiss on Escape/scroll/resize ([ADR-0013](../decisions/0013-standalone-ai-scholar-and-layout-polish.md)).
 - **Prevention Rule**: Prefer the shared `Tooltip` primitive over native `title=` attributes for interactive controls, especially near viewport edges.
+
+## 11. Redundant Single-Field Composite Indexes Failing Firestore Deploy (HTTP 400)
+- **Symptom**: `firebase deploy --only firestore` failed on `collectionGroups/bookmarks/indexes` with HTTP 400: `this index is not necessary, configure using single field index controls`.
+- **Root Cause**: All five entries in `firestore.indexes.json` (`bookmarks`, `hifzCards`, `notes`, `dhikrStats`, `user_entitlements`) defined `COLLECTION`-scoped indexes on one field plus `__name__` in the **same** sort direction. Firestore automatically maintains single-field indexes (with `__name__` as a same-direction tie-breaker) and rejects explicit composite definitions for them.
+- **Fix**: Emptied `"indexes"` in `firestore.indexes.json` while keeping `"fieldOverrides": []`, since all current queries use single-field `orderBy` + same-direction `orderBy(documentId())` without extra equality/range filters or `COLLECTION_GROUP` scope.
+- **Prevention Rule**: Only declare composite indexes in `firestore.indexes.json` for multi-field queries, `COLLECTION_GROUP` scope, or mixed sort directions with `__name__` (e.g., `DESC` field with `ASC` `__name__`).
