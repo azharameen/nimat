@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  CloudArrowUp,
   Cpu,
   Globe,
   Megaphone,
@@ -10,12 +11,18 @@ import {
   Sparkle,
   Users,
 } from '@phosphor-icons/react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   DEFAULT_SYSTEM_CONFIG,
+  PREVIOUS_PROJECT_SYSTEM_CONFIG,
   fetchSystemConfig,
   saveSystemConfig,
   type SystemConfiguration,
 } from '../services/adminConfigService';
+import {
+  DEFAULT_SUBSCRIPTION_CATALOG,
+  saveSubscriptionCatalog,
+} from '../services/subscriptionCatalogService';
 import { notifyServerPolicyRefresh } from '../services/entitlementService';
 import { parseBannerJson } from '../services/remoteConfigService';
 import type { AppTab, ScholarModelId, ScholarThinkingLevel } from '../types/app';
@@ -115,7 +122,9 @@ export const SuperAdminView: React.FC = () => {
   const [announcement, setAnnouncement] = useState<AnnouncementDraft>(EMPTY_ANNOUNCEMENT);
   const [adminTab, setAdminTab] = useState<'plans' | 'grants' | 'system'>('plans');
   const [saving, setSaving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [restoredSuccess, setRestoredSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -168,6 +177,38 @@ export const SuperAdminView: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Failed to save configuration');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRestorePreviousConfig = async () => {
+    setRestoring(true);
+    setRestoredSuccess(false);
+    setError(null);
+    try {
+      await saveSystemConfig(PREVIOUS_PROJECT_SYSTEM_CONFIG);
+      await saveSubscriptionCatalog(DEFAULT_SUBSCRIPTION_CATALOG);
+      await notifyServerPolicyRefresh();
+      setConfig(PREVIOUS_PROJECT_SYSTEM_CONFIG);
+      setAnnouncement(
+        parseAnnouncementDraft(PREVIOUS_PROJECT_SYSTEM_CONFIG.announcementBannerJson),
+      );
+      setRestoredSuccess(true);
+      setTimeout(() => setRestoredSuccess(false), 6000);
+    } catch (err) {
+      const errCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      const rawMessage = err instanceof Error ? err.message : 'Failed to restore configuration.';
+      if (errCode === 'permission-denied' || /permission/i.test(rawMessage)) {
+        setError(
+          `Firestore denied write access on "${firebaseConfig.projectId}". Publish firestore.rules in Firebase Console for "${firebaseConfig.projectId}" (Firestore Database → Rules), then click Restore again.`,
+        );
+      } else {
+        setError(rawMessage);
+      }
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -244,6 +285,49 @@ export const SuperAdminView: React.FC = () => {
               {error}
             </AlertBanner>
           )}
+
+          {/* One-Click Restore to Active Firebase Project */}
+          <SurfaceCard className="p-5 border border-accent/25 bg-accent/[0.04] space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <CloudArrowUp className="w-5 h-5 text-accent shrink-0 mt-0.5" weight="duotone" />
+                <div className="space-y-1 min-w-0">
+                  <h2 className="text-sm font-semibold text-ink">
+                    Restore Previous Project Config to {firebaseConfig.projectId}
+                  </h2>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Writes your backed-up <strong className="text-ink">system_config/global</strong>{' '}
+                    settings (AI models, daily quota of 5, all feature flags, maintenance message,
+                    and your active Ramzan announcement banner) plus the default{' '}
+                    <strong className="text-ink">system_config/subscriptions</strong> catalog into{' '}
+                    <strong className="text-ink">{firebaseConfig.firestoreDatabaseId}</strong>.
+                  </p>
+                  <p className="text-[11px] text-ink-muted/90 leading-relaxed">
+                    Firestore security rules, composite indexes, custom Remote Config overrides, and
+                    private user records still require Firebase Console/CLI setup.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleRestorePreviousConfig()}
+                disabled={restoring || saving}
+              >
+                <CloudArrowUp className="w-4 h-4" />
+                <span>{restoring ? 'Restoring…' : `Restore to ${firebaseConfig.projectId}`}</span>
+              </Button>
+            </div>
+            {restoredSuccess && (
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-accent pt-1">
+                <Check className="w-4 h-4" weight="bold" />
+                <span>
+                  Global config and default subscription catalog restored live to{' '}
+                  {firebaseConfig.projectId}.
+                </span>
+              </div>
+            )}
+          </SurfaceCard>
 
           {/* Cross-Link Note: AI Feature Gates live in Plans & Pricing */}
           <SurfaceCard className="p-4 flex flex-wrap items-center justify-between gap-3 bg-subtle/40">
