@@ -8,12 +8,27 @@ Canonical template: `.env.example` (never commit real secrets).
 | --- | --- | --- |
 | `GEMINI_API_KEY` | **Server-only** (`server.ts`) | Gemini API authentication for AI Scholar, Recitation Tutor, and TTS |
 | `APP_URL` | Server | Deployed app base URL |
+| `VITE_FIREBASE_PROJECT_ID` | Client (prod override) | Target Firebase project ID (`nimat-ai`); omit for AI Studio dev default |
+| `VITE_FIREBASE_API_KEY` | Client (prod override) | Required when `VITE_FIREBASE_PROJECT_ID` is set |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Client (prod override) | Required when `VITE_FIREBASE_PROJECT_ID` is set |
+| `VITE_FIREBASE_APP_ID` | Client (prod override) | Required when `VITE_FIREBASE_PROJECT_ID` is set |
+| `VITE_FIREBASE_DATABASE_ID` | Client (optional) | Firestore database ID (defaults to `(default)` on override) |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Client (optional) | Storage bucket for prod override |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Client (optional) | FCM sender ID for prod override |
+| `VITE_FIREBASE_DATABASE_URL` | Client (optional) | Legacy RTDB URL (optional; unused by app) |
+| `FIREBASE_PROJECT_ID` | **Server-only** (prod override) | Overrides backend JWT/REST target (`server/entitlementGuard.ts`) |
+| `FIREBASE_DATABASE_ID` | **Server-only** (optional) | Overrides backend Firestore database ID (defaults to `(default)` on override) |
 | `VITE_FIREBASE_MEASUREMENT_ID` | Client (optional) | Firebase Analytics activation |
 | `VITE_FIREBASE_RECAPTCHA_SITE_KEY` | Client (optional) | Firebase App Check site key |
 | `VITE_FIREBASE_RECAPTCHA_PROVIDER` | Client (optional) | App Check provider (`enterprise` default) |
 | `VITE_FIREBASE_VAPID_KEY` | Client (optional) | FCM web push registration |
 
-Firebase web project configuration lives in `firebase-applet-config.json`.
+### Development vs Production Firebase Environments
+See [ADR-0015](../decisions/0015-dual-environment-firebase-dev-and-prod.md).
+- **Development (AI Studio default)**: Uses `firebase-applet-config.json` (`studio-8325749739-eefac`, Enterprise DB `ai-studio-c59c0f3f-3562-4a8c-9df5-1360c3c65b8c`) and `firebase.json` + `firestore.indexes.json` (`firebase deploy --only firestore -P dev`).
+- **Production (`nimat-ai`)**: Uses `firebase.prod.json` + `firestore.indexes.standard.json` (Standard DB `(default)`) with the exact same shared `firestore.rules`.
+  - **GitHub Actions (`.github/workflows/deploy-prod.yml`)**: Create a GitHub Environment named `production`, add the `VITE_FIREBASE_*` **Variables** (public web app config) and the `FIREBASE_SERVICE_ACCOUNT_PROD` **Secret** (JSON key with Hosting Admin + Firebase Rules Admin + Cloud Datastore Index Admin roles), then run **Actions → Deploy Production (nimat-ai)** (or uncomment the `push: branches: [main]` trigger).
+  - **Full-Stack Express API (Cloud Run / App Hosting)**: Also set server-side `FIREBASE_PROJECT_ID=nimat-ai`, `FIREBASE_DATABASE_ID=(default)`, and `GEMINI_API_KEY` so backend token verification and entitlement checks target the same project as the frontend.
 
 ## 2. Production Runtime & Caching
 

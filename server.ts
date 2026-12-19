@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type, type Content } from '@google/genai';
 import {
+  ACTIVE_FIREBASE_SERVER_CONFIG,
   checkFeatureAccessServer,
   getAuthoritativeDailyUsage,
   getServerCatalogPolicy,
@@ -1329,7 +1330,10 @@ Listen carefully to the attached student audio recording and return the structur
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Nimat - Live with Islam server running on http://0.0.0.0:${PORT}`);
+    const mode = ACTIVE_FIREBASE_SERVER_CONFIG.isOverride ? 'env override' : 'default';
+    console.log(
+      `Nimat - Live with Islam server running on http://0.0.0.0:${PORT} [Firebase: ${ACTIVE_FIREBASE_SERVER_CONFIG.projectId} / ${ACTIVE_FIREBASE_SERVER_CONFIG.databaseId} (${mode})]`,
+    );
   });
 }
 

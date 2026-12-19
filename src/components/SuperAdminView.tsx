@@ -16,6 +16,7 @@ import {
   saveSystemConfig,
   type SystemConfiguration,
 } from '../services/adminConfigService';
+import { activeFirebaseConfig } from '../services/firebase';
 import { notifyServerPolicyRefresh } from '../services/entitlementService';
 import { parseBannerJson } from '../services/remoteConfigService';
 import type { AppTab, ScholarModelId, ScholarThinkingLevel } from '../types/app';
@@ -217,7 +218,7 @@ export const SuperAdminView: React.FC = () => {
 
       <PageHeader
         title="Super Admin Control Console"
-        subtitle={`Verified Admin: ${user?.email} · Real-time Firestore & Express Policy Sync`}
+        subtitle={`Verified Admin: ${user?.email} · ${activeFirebaseConfig.isEnvOverride ? 'Production Override' : 'Development Default'}: ${activeFirebaseConfig.projectId} (${activeFirebaseConfig.firestoreDatabaseId})`}
         kicker="Membership Governance, Subscriber Grants & System Operations"
       />
 

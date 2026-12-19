@@ -30,15 +30,21 @@ try {
   execSync('npx cap sync', { stdio: 'inherit' });
   console.log('✅ Capacitor sync completed.\n');
 
-  // 3. Load Project ID for Firebase App Distribution
-  let projectId = 'studio-8325749739-eefac';
-  try {
-    const rawConfig = fs.readFileSync(firebaseConfigPath, 'utf-8');
-    const parsed = JSON.parse(rawConfig);
-    if (parsed.projectId) projectId = parsed.projectId;
-  } catch {
-    // Fallback default
+  // 3. Load Project ID for Firebase App Distribution (env override > firebase-applet-config.json)
+  let projectId =
+    process.env.FIREBASE_PROJECT_ID?.trim() ||
+    process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+    '';
+  if (!projectId) {
+    try {
+      const rawConfig = fs.readFileSync(firebaseConfigPath, 'utf-8');
+      const parsed = JSON.parse(rawConfig);
+      if (parsed.projectId) projectId = parsed.projectId;
+    } catch {
+      // Fallback default
+    }
   }
+  if (!projectId) projectId = 'studio-8325749739-eefac';
 
   console.log('====================================================================');
   console.log(`🚀 FIREBASE APP DISTRIBUTION READY FOR PROJECT: ${projectId}`);

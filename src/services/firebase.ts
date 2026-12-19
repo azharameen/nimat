@@ -19,30 +19,36 @@ import {
   getDocFromServer,
   initializeFirestore,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import defaultFirebaseConfig from '../../firebase-applet-config.json';
+import {
+  resolveFirebaseClientConfig,
+  type FirebaseClientConfig,
+} from '../utils/firebaseEnv';
 
-export const app = initializeApp(firebaseConfig);
+const { config: resolvedFirebaseConfig, isOverride: isFirebaseEnvOverride } =
+  resolveFirebaseClientConfig(
+    defaultFirebaseConfig as FirebaseClientConfig,
+    import.meta.env as Readonly<Record<string, string | undefined>>,
+  );
+
+export const activeFirebaseConfig = {
+  projectId: resolvedFirebaseConfig.projectId,
+  firestoreDatabaseId: resolvedFirebaseConfig.firestoreDatabaseId,
+  isEnvOverride: isFirebaseEnvOverride,
+} as const;
+
+export const app = initializeApp(resolvedFirebaseConfig);
 
 export function getMeasurementId(): string {
-  const fromEnv = (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined)?.trim();
-  const fromCfg = (firebaseConfig as { measurementId?: string }).measurementId?.trim();
-  return fromEnv || fromCfg || '';
+  return (resolvedFirebaseConfig.measurementId || '').trim();
 }
 
 export function getRecaptchaSiteKey(): string {
-  const fromEnv = (import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY as string | undefined)?.trim();
-  const fromCfg = (firebaseConfig as { recaptchaSiteKey?: string }).recaptchaSiteKey?.trim();
-  return fromEnv || fromCfg || '';
+  return (resolvedFirebaseConfig.recaptchaSiteKey || '').trim();
 }
 
 export function getRecaptchaProviderType(): 'enterprise' | 'v3' {
-  const fromEnv = (import.meta.env.VITE_FIREBASE_RECAPTCHA_PROVIDER as string | undefined)
-    ?.trim()
-    .toLowerCase();
-  const fromCfg = (firebaseConfig as { recaptchaProvider?: string }).recaptchaProvider
-    ?.trim()
-    .toLowerCase();
-  const chosen = fromEnv || fromCfg;
+  const chosen = (resolvedFirebaseConfig.recaptchaProvider || '').trim().toLowerCase();
   return chosen === 'v3' ? 'v3' : 'enterprise';
 }
 
@@ -85,7 +91,7 @@ export const db = initializeFirestore(
   typeof window !== 'undefined'
     ? { experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true }
     : { ignoreUndefinedProperties: true },
-  firebaseConfig.firestoreDatabaseId,
+  resolvedFirebaseConfig.firestoreDatabaseId,
 );
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();

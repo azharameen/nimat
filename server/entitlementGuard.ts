@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { resolveFirebaseServerConfig } from '../src/utils/firebaseEnv.ts';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -15,19 +17,21 @@ interface FirebaseAppletConfig {
   firestoreDatabaseId?: string;
 }
 
-function loadFirebaseConfig(): { projectId: string; databaseId: string } {
+function loadFirebaseConfig() {
   const cfgPath = path.resolve(__dirname, '..', 'firebase-applet-config.json');
   const raw = fs.readFileSync(cfgPath, 'utf8');
   const parsed = JSON.parse(raw) as FirebaseAppletConfig;
-  const projectId = (parsed.projectId || '').trim();
-  const databaseId = (parsed.firestoreDatabaseId || '(default)').trim() || '(default)';
-  if (!projectId) {
-    throw new Error('Firebase projectId is missing in firebase-applet-config.json');
-  }
-  return { projectId, databaseId };
+  return resolveFirebaseServerConfig(
+    {
+      projectId: parsed.projectId,
+      firestoreDatabaseId: parsed.firestoreDatabaseId || '(default)',
+    },
+    process.env,
+  );
 }
 
 const FIREBASE_CFG = loadFirebaseConfig();
+export const ACTIVE_FIREBASE_SERVER_CONFIG = FIREBASE_CFG;
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
   FIREBASE_CFG.projectId,
 )}/databases/${encodeURIComponent(FIREBASE_CFG.databaseId)}/documents`;

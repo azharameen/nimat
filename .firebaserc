@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "studio-8325749739-eefac"
+    "default": "studio-8325749739-eefac",
+    "dev": "studio-8325749739-eefac",
+    "prod": "nimat-ai"
   }
 }
