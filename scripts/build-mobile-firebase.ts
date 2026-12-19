@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Nimat - Live with Islam Firebase App Distribution & Mobile Build Automation Script
+ * Noor al-Huda Firebase App Distribution & Mobile Build Automation Script
  * Builds the PWA, syncs with Capacitor (Android / iOS), and distributes APKs/IPAs via Firebase App Distribution.
  */
 
@@ -11,7 +11,7 @@ import fs from 'node:fs';
 const rootDir = process.cwd();
 const firebaseConfigPath = path.join(rootDir, 'firebase-applet-config.json');
 
-console.log('🕌 [Nimat Mobile Pipeline]: Starting build & Firebase App Distribution...\n');
+console.log('🕌 [Noor al-Huda Mobile Pipeline]: Starting build & Firebase App Distribution...\n');
 
 try {
   // 1. Build PWA Web Assets
@@ -31,7 +31,7 @@ try {
   console.log('✅ Capacitor sync completed.\n');
 
   // 3. Load Project ID for Firebase App Distribution
-  let projectId = 'nimat-ai';
+  let projectId = 'studio-8325749739-eefac';
   try {
     const rawConfig = fs.readFileSync(firebaseConfigPath, 'utf-8');
     const parsed = JSON.parse(rawConfig);

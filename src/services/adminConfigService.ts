@@ -45,36 +45,6 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfiguration = {
   premiumMembershipEnabled: true,
 };
 
-/**
- * Snapshot of `system_config/global` captured from the previous project
- * (`studio-8325749739-eefac`) so the verified Super Admin can restore all
- * global flags, AI models, quotas, and the active announcement banner in one click.
- */
-export const PREVIOUS_PROJECT_SYSTEM_CONFIG: SystemConfiguration = {
-  maintenanceMode: false,
-  maintenanceMessage:
-    'Cloud sync and AI Scholar are undergoing brief scheduled maintenance. Your offline Quran, Hadith, and Tasbeeh library remains fully available.',
-  aiScholarEnabled: true,
-  aiScholarPrimaryModel: 'gemini-3.5-flash-lite',
-  aiScholarFallbackModel: 'gemini-4-hydrogen',
-  aiScholarThinkingLevel: 'MINIMAL',
-  aiRecitationModel: 'gemini-3.5-flash-lite',
-  announcementBannerJson: JSON.stringify({
-    id: 'admin_notice_assaamualaikum',
-    active: true,
-    kind: 'announcement',
-    title: 'Assaamualaikum',
-    body: 'Hi, Ramzan is coming, enjoy fasting and remember in duas',
-  }),
-  wordAudioEnabled: true,
-  featureFlagWordByWord: true,
-  featureFlagOfflineCache: true,
-  aiRecitationEnabled: true,
-  aiRecitationVoiceEnabled: true,
-  aiRecitationFreeDailyQuota: 5,
-  premiumMembershipEnabled: true,
-};
-
 const CONFIG_DOC_REF = doc(db, 'system_config', 'global');
 let cachedSystemConfig: SystemConfiguration | null = null;
 

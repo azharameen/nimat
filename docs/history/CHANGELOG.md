@@ -2,11 +2,6 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
-## 2026-12-19 — Switched Firebase Config to `nimat-ai` (`(default)`)
-- Updated `firebase-applet-config.json`, `firebase.json`, `.firebaserc`, `scripts/build-mobile-firebase.ts`, and Playbook 03 to target the owner's **`nimat-ai`** Firebase project using the `(default)` Firestore database (plus Analytics `measurementId: G-EP5ZW8QXFR`).
-- Added `PREVIOUS_PROJECT_SYSTEM_CONFIG` snapshot (`src/services/adminConfigService.ts`) and a verified-admin **Restore to `nimat-ai`** one-click button (`src/components/SuperAdminView.tsx`) to seed `system_config/global` and the default `system_config/subscriptions` catalog live once `firestore.rules` is published on `nimat-ai`.
-- Preserved `firestore.rules`, `firestore.indexes.json`, and all schema contracts; rules/indexes/Remote Config/initial `system_config/global` seeding must be deployed directly to `nimat-ai` via Firebase CLI or the Firebase Console (AI Studio's managed binding cannot re-bind an already-bound applet to another project).
-
 ## 2026-12-19 — Rebrand to Nimat - Live with Islam (Learn · Worship · Inspire)
 - **Canonical Brand Identity** ([ADR-0014](../decisions/0014-rebrand-to-nimat-live-with-islam.md)): Renamed user-facing branding across the app shell (`DesktopSidebar`, `TabletNavRail`, `AppTopBar`, `App.tsx` maintenance screen), install/update prompts (`PWAInstallButton`, `PWAUpdatePrompt`), share cards (`ShareCardSheet` watermark and export filenames), subscription UI (`RecitationCoachPanel`, `SubscriptionPlansView`, `subscriptionCatalogService`), offline summary/audio/push fallbacks (`quranApi`, `audioController`, `messagingService`, `firebase-messaging-sw.js`), `ErrorBoundary` log prefix, `index.html` SEO/OpenGraph/JSON-LD, `vite.config.ts` PWA manifest, `capacitor.config.json` `appName`, `server.ts` Scholar prompt/health slug/startup log, and `server/entitlementGuard.ts`.
 - **Preserved Identifiers**: Kept `capacitor.config.json` `appId` (`noor.al.huda.app` pending the legacy Play Store package ID), `localStorage` keys (`noor_al_huda_*`), IndexedDB name (`noor_al_huda_offline_db`), Firestore paths/rules, `metadata.json`, and teacher persona (`Ustadha/Ustadh Noor`) intact for zero-breakage continuity.
