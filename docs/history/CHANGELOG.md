@@ -2,6 +2,16 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-19 — Connected to `nimat-ai` Firebase Project
+- **Firebase Provisioning**: Successfully provisioned and bound the app to Firebase project `nimat-ai` (`ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438`).
+- **Configuration & Rules**: Updated `firebase-applet-config.json`, synced database ID in `firebase.json`, updated default alias in `.firebaserc`, and deployed Firestore security rules.
+- **Verification**: Dev server restarted, health check 200 OK, tests (16/16) and build checks passing cleanly.
+
+## 2026-12-19 — GitHub Import Migration & Environment Normalization
+- **Lockfile & Artifact Cleanliness**: Removed redundant root `bun.lock` to ensure standard npm package management.
+- **Environment Declarations**: Added `GEMINI_API_KEY=`, `PORT=3000`, and `DISABLE_HMR=false` to `.env.example` to ensure full environment parity.
+- **Verification**: Verified dev server health (`/api/health` 200 OK), HTML delivery (200 OK), all unit tests passing (16/16), TypeScript lint (`tsc --noEmit`), and production build (`compile_applet`).
+
 ## 2026-12-19 — Dual-Environment Firebase Setup (Dev Default + Prod `nimat-ai` Override)
 - **Kept Development Default Intact**: `firebase-applet-config.json` and `firebase.json` stay on AI Studio's managed dev project (`studio-8325749739-eefac` / `ai-studio-c59c0f3f-3562-4a8c-9df5-1360c3c65b8c`), while `.firebaserc` adds explicit `dev` and `prod` (`nimat-ai`) aliases ([ADR-0015](../decisions/0015-dual-environment-firebase-dev-and-prod.md)).
 - **Shared Env Resolver (`src/utils/firebaseEnv.ts`)**: Added pure, unit-tested client & server config resolvers wired into `src/services/firebase.ts`, `server/entitlementGuard.ts`, `server.ts` startup logs, `SuperAdminView.tsx` subtitle, and `scripts/build-mobile-firebase.ts`. Partial client overrides fail fast to prevent mixing dev/prod keys.
