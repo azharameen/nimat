@@ -1,5 +1,6 @@
 # Firebase App Hosting configuration for full-stack Nimat production (nimat-web)
 # Serves both the Vite React PWA and the Express /api/ai/* server from one Cloud Run service.
+# Live branch: `release` (promoted via PR from `main` -> `release` once CI passes).
 # Default live domain: https://<backend-id>--nimat-ai.<region>.hosted.app
 # Connect a custom domain (with free automatic SSL) under Firebase Console → App Hosting.
 

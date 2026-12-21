@@ -63,3 +63,10 @@ This log captures real defects discovered in **Noor al-Huda**, their root causes
 - **Root Cause**: `Tooltip.tsx` rendered `whitespace-nowrap` with `translate(-50%, 0)` and unclamped anchor coordinates, ignoring the actual rendered tooltip width.
 - **Fix**: Rewrote `Tooltip.tsx` to measure the real tooltip box inside `useLayoutEffect`, clamp left/top within `12px` viewport margins, flip placement when near edges, wrap cleanly up to `min(280px, calc(100vw - 24px))`, and dismiss on Escape/scroll/resize ([ADR-0013](../decisions/0013-standalone-ai-scholar-and-layout-polish.md)).
 - **Prevention Rule**: Prefer the shared `Tooltip` primitive over native `title=` attributes for interactive controls, especially near viewport edges.
+
+## 11. Startup Crash When `VITE_FIREBASE_DATABASE_ID=(default)` Is Set Without `VITE_FIREBASE_APP_ID`
+- **Symptom**: App failed to boot in AI Studio dev preview with `Error: Incomplete Firebase production override for project "nimat-ai". Set VITE_FIREBASE_APP_ID...`.
+- **Root Cause**: `resolveFirebaseClientConfig` treated a standalone `VITE_FIREBASE_DATABASE_ID=(default)` (injected from workspace env vars without `VITE_FIREBASE_APP_ENV=production`) as an explicit production web override and threw on boot.
+- **Fix**: Scoped the fail-fast `VITE_FIREBASE_APP_ID` error strictly to explicit `VITE_FIREBASE_APP_ENV=production` builds (App Hosting and `build:mobile:release`), allowing standalone same-project `VITE_FIREBASE_DATABASE_ID` overrides to boot cleanly while still reporting the active database and App ID suffix in Super Admin.
+- **Prevention Rule**: Gate strict missing-variable boot assertions on an explicit environment flag (`VITE_FIREBASE_APP_ENV=production`), not an inferred database name alone.
+

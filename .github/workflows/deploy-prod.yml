@@ -1,21 +1,23 @@
 name: CI & Production Rules (nimat-ai)
 
 # Branching workflow:
-# - `develop` (default branch): runs CI quality gates only (never deploys to prod).
-# - `main` (protected production branch): runs CI gates AND deploys shared
-#   firestore.rules + Standard indexes to the production `(default)` database.
+# - `main` (default development branch): matches AI Studio GitHub sync and runs
+#   CI quality gates only (never deploys to prod; AI Studio manages dev DB rules).
+# - `release` (protected production branch): PR merges from `main` -> `release`
+#   run CI gates AND deploy shared firestore.rules + Standard indexes to the
+#   production `(default)` database.
 # - Full-stack web + Express `/api/ai/*` production rollout is owned by
-#   Firebase App Hosting connected directly to the `main` branch.
+#   Firebase App Hosting connected directly to the `release` branch.
 
 on:
   push:
     branches:
-      - develop
       - main
+      - release
   pull_request:
     branches:
-      - develop
       - main
+      - release
   workflow_dispatch:
 
 permissions:
@@ -55,7 +57,7 @@ jobs:
   deploy-firestore-prod:
     name: Deploy Firestore Rules & Standard Indexes (nimat-ai / default)
     needs: ci-verify
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/release') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: production
 

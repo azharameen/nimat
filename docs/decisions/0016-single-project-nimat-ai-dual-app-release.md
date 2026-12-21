@@ -23,10 +23,10 @@ Following project consolidation, **Nimat - Live with Islam** now runs inside a s
    - Support explicit `VITE_FIREBASE_APP_ENV` / `FIREBASE_APP_ENV` (`development` | `production`), `VITE_FIREBASE_APP_ID`, and `VITE_FIREBASE_DATABASE_ID` overrides even when `projectId` remains `nimat-ai`.
    - Reject production or `(default)` client builds that omit `VITE_FIREBASE_APP_ID` so production never silently reuses the AI Studio dev web app ID.
    - Surface the active environment label, database ID, and short Web App ID suffix in the Super Admin Console subtitle and Express startup logs.
-3. **Branching & Split Release Ownership (`develop` → `main`)**:
-   - **`develop`** (default branch): runs CI quality gates only (`npm test`, `npm run lint`, `npx eslint firestore.rules`, `npm run build`).
-   - **`main`** (protected production branch): runs CI gates and deploys shared `firestore.rules` + Standard indexes to `(default)` via GitHub Actions (`.github/workflows/deploy-prod.yml`).
-   - **Firebase App Hosting** tracks `main` and owns the full-stack production web + Express `/api/ai/*` deployment (serving `https://<backend-id>--nimat-ai.<region>.hosted.app`, avoiding any conflicting static Hosting deploy in GitHub Actions).
+3. **Branching & Split Release Ownership (`main` → `release`)**:
+   - **`main`** (default development branch, matching AI Studio GitHub sync): runs CI quality gates only (`npm test`, `npm run lint`, `npx eslint firestore.rules`, `npm run build`). AI Studio manages dev DB rules.
+   - **`release`** (protected production branch): PR merges from `main` → `release` run CI gates and deploy shared `firestore.rules` + Standard indexes to `(default)` via GitHub Actions (`.github/workflows/deploy-prod.yml`).
+   - **Firebase App Hosting** tracks `release` and owns the full-stack production web + Express `/api/ai/*` deployment (serving `https://<backend-id>--nimat-ai.<region>.hosted.app`, avoiding any conflicting static Hosting deploy in GitHub Actions).
 4. **Strict `BUILD` vs. `RUNTIME` Scoping (`apphosting.yaml`)**:
    - Public `VITE_FIREBASE_*` variables use `BUILD` availability only.
    - Server variables (`NODE_ENV`, `FIREBASE_APP_ENV`, `FIREBASE_PROJECT_ID`, `FIREBASE_DATABASE_ID`) and the `GEMINI_API_KEY` Secret Manager binding use `RUNTIME` availability only.

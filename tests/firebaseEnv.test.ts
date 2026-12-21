@@ -59,15 +59,7 @@ test('firebaseEnv: switches same-project nimat-ai cleanly to nimat-web and (defa
   assert.equal(result.config.authDomain, 'nimat-ai.firebaseapp.com');
 });
 
-test('firebaseEnv: rejects same-project production override missing nimat-web VITE_FIREBASE_APP_ID', () => {
-  assert.throws(
-    () =>
-      resolveFirebaseClientConfig(DEV_CONFIG, {
-        VITE_FIREBASE_DATABASE_ID: '(default)',
-      }),
-    /VITE_FIREBASE_APP_ID/,
-  );
-
+test('firebaseEnv: rejects explicit production override missing nimat-web VITE_FIREBASE_APP_ID', () => {
   assert.throws(
     () =>
       resolveFirebaseClientConfig(DEV_CONFIG, {
@@ -75,6 +67,16 @@ test('firebaseEnv: rejects same-project production override missing nimat-web VI
       }),
     /VITE_FIREBASE_APP_ID/,
   );
+
+  // Standalone VITE_FIREBASE_DATABASE_ID=(default) without explicit production mode
+  // must not crash dev previews; it switches DB cleanly and flags environment accurately.
+  const dbOnly = resolveFirebaseClientConfig(DEV_CONFIG, {
+    VITE_FIREBASE_DATABASE_ID: '(default)',
+  });
+  assert.equal(dbOnly.isOverride, true);
+  assert.equal(dbOnly.environment, 'production');
+  assert.equal(dbOnly.config.firestoreDatabaseId, '(default)');
+  assert.equal(dbOnly.config.appId, DEV_CONFIG.appId);
 });
 
 test('firebaseEnv: switches cleanly to cross-project override without leaking dev values', () => {

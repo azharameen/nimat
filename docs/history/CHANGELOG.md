@@ -2,6 +2,14 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-20 — Fix Startup Crash on Standalone `VITE_FIREBASE_DATABASE_ID=(default)`
+- **Root Cause & Fix (`src/utils/firebaseEnv.ts`, `tests/firebaseEnv.test.ts`)**: Tightened the fail-fast `VITE_FIREBASE_APP_ID` check to trigger only when `VITE_FIREBASE_APP_ENV=production` is explicitly set (App Hosting / mobile release), preventing a startup crash in AI Studio preview when `VITE_FIREBASE_DATABASE_ID=(default)` is present in the environment without `VITE_FIREBASE_APP_ID`.
+- **Verification**: Verified resolver output against exact Vite dev env vars, restarted dev server (`/api/health` 200 OK), and passed all 18 unit tests, TypeScript check, and production build.
+
+## 2026-12-20 — Flipped Release Branching (`main` Dev Default → `release` Production)
+- **GitHub Actions (`.github/workflows/deploy-prod.yml`)**: Flipped triggers so `main` (default development branch matching AI Studio sync) runs CI checks only (`npm test`, `npm run lint`, `npx eslint firestore.rules`, `npm run build`), while PR merges into `release` run CI checks and deploy shared `firestore.rules` + Standard indexes to `nimat-ai` `(default)`.
+- **App Hosting & Docs**: Updated `apphosting.yaml` comments, [ADR-0016](../decisions/0016-single-project-nimat-ai-dual-app-release.md), and `docs/standards/PRODUCTION_AND_RELEASE.md` to track `release` for production rollouts.
+
 ## 2026-12-20 — Single-Project `nimat-ai` Dual-App Release Pipeline (`develop` → `main`)
 - **Same-Project Resolver (`src/utils/firebaseEnv.ts`)**: Upgraded client and server config resolution to support `development` (AI Studio dev web app + dev DB) and `production` (`nimat-web` + `(default)` Standard DB) inside `nimat-ai`, with fail-fast validation when `VITE_FIREBASE_APP_ID` is omitted for production overrides and expanded unit tests (`tests/firebaseEnv.test.ts`).
 - **Environment Visibility**: Updated `src/services/firebase.ts`, `src/components/SuperAdminView.tsx`, and `server.ts` startup logs to display active environment (`Development` vs. `Production`), database ID, and short Web App ID suffix.
