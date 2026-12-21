@@ -1,7 +1,7 @@
 # Firebase Apps, GitHub Secrets & Environment Setup (`com.ibdalabs.nimat`)
 
 > **Organization App ID Standard (Ibda Labs)**
-> - **Production**: `com.ibdalabs.nimat`
+> - **Production**: `com.ibdalabs.nimat` (baseline version: **`1.0.0`** across all platforms; `1.0.0-dev.<run>` on `main`)
 > - **Development (Android side-by-side)**: `com.ibdalabs.nimat.debug`
 > - **Firebase Project**: `nimat-ai` (single project with isolated Dev vs. Prod Firestore databases; see [ADR-0016](../decisions/0016-single-project-nimat-ai-dual-app-release.md))
 
@@ -48,8 +48,12 @@ Open **Firebase Console → `nimat-ai` → Project Settings → Your apps**:
    - Bundle ID: **`com.ibdalabs.nimat`**
    - Download `GoogleService-Info.plist` and keep locally at `ios/App/App/GoogleService-Info.plist` (git-ignored).
 6. **Set up Firebase App Distribution**:
-   - Go to **Release & Monitor → App Distribution → Testers & Groups**.
-   - Create a group named **`internal-qa`** and add your tester email(s).
+   - Go to **Release & Monitor → App Distribution**.
+   - Select **`com.ibdalabs.nimat.debug`** in the top app selector dropdown and click **Get started** *(required once per new Android app to avoid `HTTP 400: Precondition check failed`)*.
+   - Open **Testers & Groups**, create a group named **`internal-qa`**, and add your tester email(s).
+7. **First Google Play Upload Note (`com.ibdalabs.nimat`)**:
+   - Google Play requires the **very first `.aab`** for a brand-new package name (`com.ibdalabs.nimat`) to be uploaded **manually once** in Play Console (Internal Testing). Subsequent uploads run automatically via GitHub Actions.
+   - After that first upload, copy **Google Play App Signing SHA-1 & SHA-256** into Firebase Console → **`com.ibdalabs.nimat`** so Google Sign-In works for Play Store installs.
 
 ---
 
@@ -128,4 +132,5 @@ Copy both SHA-1 and SHA-256 into Firebase Console → **`com.ibdalabs.nimat`** a
 - **`release` ruleset**: Block branch deletion + **require PR to merge** + require check `Test, Typecheck, Rules Lint & Build`.
 - **`v*` tag ruleset**: Block deletion & force updates on release tags.
 - **Environment protection**: Restrict `production` environment deployment branch to `release` (and optionally add yourself as required reviewer).
-- **Code security**: Enable **Dependabot alerts/security updates**, **Secret Scanning**, and **Push Protection** (all free on public repos).
+- **Code security**: Under **Settings → Security & analysis**, enable **Dependency graph** *(required for `dependency-review-action@v4`)*, **Dependabot alerts/security updates**, **Secret Scanning**, and **Push Protection** (all free on public repos).
+- **CI Notes**: All workflows run on **Node.js 24** (required by Capacitor 9 CLI). Android builds use Google's official Maven Central mirror + `setup-java@v5` Gradle caching to avoid Maven Central `HTTP 429` rate limits.
