@@ -92,10 +92,11 @@ jobs:
 
       - name: Setup Java 21
         if: steps.check.outputs.ready == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Install dependencies
         if: steps.check.outputs.ready == 'true'
@@ -122,7 +123,7 @@ jobs:
         run: |
           umask 077
           trap 'rm -f android/app/google-services.json /tmp/firebase-sa-dev.json' EXIT
-          printf '%s' "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
+          printf '%s' "$GOOGLE_SERVICES_B64" | tr -d '\r\n ' | base64 -d > android/app/google-services.json
           printf '%s' "$FIREBASE_SA_JSON" > /tmp/firebase-sa-dev.json
 
           chmod +x android/gradlew
