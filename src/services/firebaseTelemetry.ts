@@ -11,6 +11,8 @@ import {
 } from 'firebase/app-check';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { getPerformance, trace, type FirebasePerformance } from 'firebase/performance';
+import { FirebaseCrashlytics } from '@capacitor-firebase/crashlytics';
+import { isNativeCapacitor } from './nativePlatform';
 import type { AppTab, TelemetryErrorSource } from '../types/app';
 import {
   app,
@@ -64,6 +66,11 @@ function applyCollectionFlags(optedOut: boolean): void {
       // Ignore performance flag failures in restricted environments
     }
   }
+  if (isNativeCapacitor()) {
+    void FirebaseCrashlytics.setEnabled({ enabled }).catch(() => {
+      // Ignore Crashlytics flag errors if native plugin is unavailable
+    });
+  }
 }
 
 export function setTelemetryOptOut(optOut: boolean): void {
@@ -84,6 +91,13 @@ export async function initializeFirebaseTelemetry(): Promise<void> {
 
     // 1. Firebase App Check (Graceful capability gating on recaptchaSiteKey)
     appCheckInstance = ensureAppCheckInitialized();
+
+    // 1b. Native Firebase Crashlytics (Android / iOS)
+    if (isNativeCapacitor()) {
+      void FirebaseCrashlytics.setEnabled({ enabled: !optedOut }).catch(() => {
+        // Non-fatal if Crashlytics is unavailable on current build
+      });
+    }
 
     // 2. Firebase Performance Monitoring
     try {
@@ -256,6 +270,12 @@ export async function reportWebError(input: {
     source: input.source,
     active_tab: safeTab,
   });
+
+  if (isNativeCapacitor()) {
+    void FirebaseCrashlytics.recordException({ message: cleanMsg }).catch(() => {
+      // Never throw from native crash reporter
+    });
+  }
 
   if (isInternalAssertionFirestoreError(input.error)) {
     markFirestoreDegraded();

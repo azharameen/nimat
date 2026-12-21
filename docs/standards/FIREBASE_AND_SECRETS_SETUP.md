@@ -75,6 +75,7 @@ Configure these under **GitHub Repository → Settings → Environments**. Names
 | Type | Exact Name | Where to Find / Generate Value |
 | --- | --- | --- |
 | **Variable** | `VITE_API_BASE_URL` | **`https://nimat-678270213339.asia-southeast1.run.app`** *(live production Cloud Run / App Hosting URL)*. Also add this origin to `ALLOWED_ORIGINS` if serving web from a custom domain. |
+| **Variable** | `VITE_FIREBASE_MEASUREMENT_ID` | **`G-EP5ZW8QXFR`** *(from Firebase Console → `nimat-web` → Analytics Measurement ID; use Variables, not Secrets, since it is public)*. |
 | **Secret** | `VITE_FIREBASE_APP_ID` | Firebase Console → Project Settings → Your apps → **`nimat-web`** Web app → **App ID** (`1:678270213339:web:...`). |
 | **Secret** | `FIREBASE_SERVICE_ACCOUNT_PROD` | **Raw JSON** key of dedicated service account **`github-actions-firestore-prod`** (see Section 3C below). |
 | **Secret** | `GOOGLE_SERVICES_JSON_BASE64` | Base64 of `android/app/google-services.json` (same file as dev). |

@@ -1,4 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
   deleteToken,
@@ -12,7 +13,7 @@ import { CANONICAL_ISLAMIC_EVENTS } from '../data/islamicEvents';
 import type { PushRegistrationState, UserPreferences } from '../types/app';
 import { app, auth, db, getVapidKey, handleFirestoreError, OperationType } from './firebase';
 import { clampHijriOffset, getHijriDate } from './hijriCalendar';
-import { isNativeCapacitor } from './nativePlatform';
+import { getRuntimePlatform, isNativeCapacitor } from './nativePlatform';
 import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './prayerService';
 import { getTodayDateKey } from './syncRepository';
 import {
@@ -116,7 +117,7 @@ async function persistPushTokenToCloud(
   const ref = doc(db, 'users', uid, 'pushTokens', tokenDocId);
   const updateFields = {
     token: fcmToken.slice(0, 512),
-    platform: isPwaDisplayMode(),
+    platform: isNativeCapacitor() ? getRuntimePlatform() : isPwaDisplayMode(),
     prayerReminderMinutes: preferences.prayerReminderMinutes,
     hifzReminderEnabled: preferences.hifzReminderEnabled,
     updatedAt: serverTimestamp(),
@@ -179,14 +180,42 @@ export async function enableNotificationsAndPush(
       if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') {
         perm = await LocalNotifications.requestPermissions();
       }
-      if (perm.display === 'granted') {
-        return { granted: true, fcmRegistered: false };
+      if (perm.display !== 'granted') {
+        return {
+          granted: false,
+          fcmRegistered: false,
+          reason: 'Notification permission was not granted.',
+        };
       }
-      return {
-        granted: false,
-        fcmRegistered: false,
-        reason: 'Notification permission was not granted.',
-      };
+
+      let pushRegistered = false;
+      try {
+        let pushPerm = await PushNotifications.checkPermissions();
+        if (pushPerm.receive === 'prompt' || pushPerm.receive === 'prompt-with-rationale') {
+          pushPerm = await PushNotifications.requestPermissions();
+        }
+        if (pushPerm.receive === 'granted') {
+          await PushNotifications.removeAllListeners();
+          await PushNotifications.addListener('registration', (token) => {
+            if (token.value && uid && auth.currentUser?.emailVerified) {
+              void persistPushTokenToCloud(uid, token.value, preferences).catch(() => {});
+            }
+          });
+          if (onForegroundPush) {
+            await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+              onForegroundPush(
+                notification.title ?? 'Nimat - Live with Islam',
+                notification.body ?? '',
+              );
+            });
+          }
+          await PushNotifications.register();
+          pushRegistered = true;
+        }
+      } catch {
+        // Local offline notifications continue working even if FCM/APNs registration is unavailable
+      }
+      return { granted: true, fcmRegistered: pushRegistered };
     } catch {
       return {
         granted: false,
@@ -282,6 +311,14 @@ export async function syncPushPreferencesIfActive(
 }
 
 export async function disableNotificationsAndPush(uid: string | null): Promise<void> {
+  if (isNativeCapacitor()) {
+    try {
+      await PushNotifications.removeAllListeners();
+      await PushNotifications.unregister();
+    } catch {
+      // Ignore native unregister errors
+    }
+  }
   try {
     localStorage.removeItem('noor_al_huda_fcm_active_v1');
   } catch {

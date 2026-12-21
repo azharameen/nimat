@@ -2,6 +2,12 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-21 — Native Crashlytics, Push Notifications & Analytics Measurement ID Wiring
+- Installed `@capacitor-firebase/crashlytics@9.0.0` and `@capacitor/push-notifications@9.0.2`.
+- Wired native Crashlytics (`setEnabled` + `recordException` respecting `telemetryOptOut`) in `src/services/firebaseTelemetry.ts` and conditional `com.google.firebase.crashlytics` Gradle plugin in `android/build.gradle` + `android/app/build.gradle`.
+- Wired native FCM/APNs push registration & foreground listener alongside `@capacitor/local-notifications` in `src/services/messagingService.ts`.
+- Wired `VITE_FIREBASE_MEASUREMENT_ID` in `.github/workflows/release-multiplatform.yml` and documented it in `docs/standards/FIREBASE_AND_SECRETS_SETUP.md`.
+
 ## 2026-12-21 — Native Google Sign-In, Haptics, Local Notifications, Deep Links & Back Button
 - Installed Capacitor 9 plugins (`@capacitor-firebase/authentication`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/app`, `@capacitor/status-bar`).
 - Fixed Android/iOS Google Sign-In in `src/services/firebase.ts` using `FirebaseAuthentication.signInWithGoogle()` + `signInWithCredential` (and Tauri Desktop redirect fallback + native sign-out + Android SHA-1/Web Client ID error diagnostics).
