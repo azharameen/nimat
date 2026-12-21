@@ -357,7 +357,7 @@ jobs:
 
       - name: Build and publish Tauri release artifacts
         if: steps.check_tauri.outputs.present == 'true' && hashFiles('src-tauri/tauri.conf.json') != ''
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
