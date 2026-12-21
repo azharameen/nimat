@@ -3,7 +3,7 @@ function readInjectedBaseVersion(): string {
     const trimmed = __APP_VERSION__.trim();
     if (trimmed) return trimmed;
   }
-  return '2.4.0';
+  return '1.0.0';
 }
 
 function readViteEnv(): { VITE_APP_VERSION?: unknown; DEV?: unknown } | undefined {

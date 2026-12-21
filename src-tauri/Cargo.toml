@@ -1,6 +1,6 @@
 [package]
 name = "nimat"
-version = "2.4.0"
+version = "1.0.0"
 description = "Nimat - Live with Islam desktop application (Tauri v2)"
 authors = ["Nimat - Live with Islam"]
 edition = "2021"

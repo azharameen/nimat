@@ -16,7 +16,7 @@ if (keystorePropertiesFile.exists()) {
 def envVersionCode = System.getenv('NIMAT_VERSION_CODE')
 def resolvedVersionCode = (envVersionCode && envVersionCode.isInteger()) ? envVersionCode.toInteger() : 1
 def envVersionName = System.getenv('NIMAT_VERSION_NAME')
-def resolvedVersionName = envVersionName ? envVersionName : '2.4.0'
+def resolvedVersionName = envVersionName ? envVersionName : '1.0.0'
 
 android {
     namespace = "com.ibdalabs.nimat"

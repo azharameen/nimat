@@ -2,6 +2,9 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-21 — Reset Initial App Version to `1.0.0` Across All Platforms
+- Reset baseline version from legacy `2.4.0` to **`1.0.0`** across `package.json`, `src/utils/appVersion.ts`, `android/app/build.gradle`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` for the fresh `com.ibdalabs.nimat` launch.
+
 ## 2026-12-21 — Updated App ID to `com.ibdalabs.nimat` & Added Firebase/Secrets Setup Guide
 - Updated canonical mobile/desktop app ID from `com.ai.afazs.nimat` to **`com.ibdalabs.nimat`** (with Android side-by-side debug flavor `com.ibdalabs.nimat.debug`) across `capacitor.config.json`, `android/` (incl. `MainActivity.java` package move), `ios/`, `src-tauri/`, `src/data/platformsCatalog.ts`, `scripts/build-mobile-firebase.ts`, and docs.
 - Added [FIREBASE_AND_SECRETS_SETUP.md](../standards/FIREBASE_AND_SECRETS_SETUP.md) documenting which platforms need Firebase apps, exact `development` & `production` GitHub Environment secrets/variables, PowerShell keystore/Base64 commands, and ruleset checklist.
