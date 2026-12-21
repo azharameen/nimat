@@ -2,6 +2,13 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-21 — Phase 4 Native Companion Scaffolds (Wear OS, Android TV, watchOS, tvOS)
+- Scaffolded 4 isolated, 100% ad-free companion targets without altering existing Capacitor `android/` or `ios/` CI builds:
+  - **Wear OS** (`android/wear/` — `com.ibdalabs.nimat.wear`): Kotlin + Jetpack Compose, wrist-haptic Tasbeeh, Next Salah & Qibla cards.
+  - **Android TV / Google TV** (`android/tv/` — `com.ibdalabs.nimat.tv`): Kotlin + Compose for TV, 10-ft living-room/Masjid live clock, Hijri date, D-pad-focusable prayers & Surah Ar-Ra'd 13:28 reflection.
+  - **Apple Watch** (`ios/WatchApp/` — `com.ibdalabs.nimat.watchkitapp`): SwiftUI `TabView` with Prayer summary & haptic Tasbeeh progress ring.
+  - **Apple tvOS** (`ios/TVApp/` — `com.ibdalabs.nimat.tv`): SwiftUI 10-ft living-room/Masjid dashboard with `TimelineView` clock, focusable prayer row & Surah Ar-Ra'd 13:28 reflection.
+
 ## 2026-12-21 — Group Dependabot PRs, Remove Unused `lucide-react` & `LazyMotion` Setup
 - Grouped minor/patch updates in `.github/dependabot.yml` across `npm`, `github-actions`, `gradle` (`/android`), and `cargo` (`/src-tauri`), and added a semver-major ignore rule for `@types/node` so types stay aligned with Node 24 LTS.
 - Removed unused `lucide-react` dependency (`package.json`, `package-lock.json`, `vite.config.ts`) — the entire app already uses `@phosphor-icons/react` exclusively.
