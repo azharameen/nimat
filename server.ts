@@ -217,6 +217,45 @@ function securityHeadersMiddleware(_req: Request, res: Response, next: NextFunct
   next();
 }
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  'capacitor://localhost',
+  'https://localhost',
+  'http://localhost',
+  'http://localhost:3000',
+  'tauri://localhost',
+  'http://tauri.localhost',
+];
+
+const EXTRA_ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const ALLOWED_ORIGINS_SET = new Set<string>([
+  ...DEFAULT_ALLOWED_ORIGINS,
+  ...EXTRA_ALLOWED_ORIGINS,
+]);
+
+function corsMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && ALLOWED_ORIGINS_SET.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Authorization, Content-Type, X-Firebase-AppCheck, X-Admin-Preview-Mode',
+    );
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
+  next();
+}
+
 async function requireVerifiedUser(req: Request, res: Response): Promise<VerifiedFirebaseUser | null> {
   const verified = await verifyFirebaseIdToken(req.headers.authorization);
   if (!verified) {
@@ -558,6 +597,7 @@ async function createServer() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(securityHeadersMiddleware);
+  app.use(corsMiddleware);
   app.use((req, res, next) => {
     if (req.path === '/api/ai/recitation') {
       express.json({ limit: '10mb' })(req, res, next);

@@ -6,3 +6,14 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Mobile & Desktop signing secrets and local build artifacts
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+key.properties
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+android/app/build/
+src-tauri/target/

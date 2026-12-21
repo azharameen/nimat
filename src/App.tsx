@@ -8,6 +8,7 @@ import { NavigationShell } from './components/Navigation';
 import { HubPracticeBar, HubStudyBar } from './components/navigation/PillarSubNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
+import { UpdatePromptBanner } from './components/UpdatePromptBanner';
 import { MembershipPlanSheet } from './components/recitation/MembershipPlanSheet';
 import { RecitationCoachSheet } from './components/recitation/RecitationCoachSheet';
 import { ShareCardSheet } from './components/ShareCardSheet';
@@ -20,6 +21,8 @@ import { RemoteConfigProvider, useRemoteConfig } from './context/RemoteConfigCon
 import { getNextTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
+import { getRuntimePlatform } from './services/nativePlatform';
+import { parsePlatformVersionPolicy } from './services/remoteConfigService';
 import type { AppTab } from './types/app';
 import {
   resolveLegacyRoute,
@@ -407,6 +410,11 @@ const SanctuaryRouter: React.FC = () => {
     }
   })();
 
+  const platformUpdatePolicy = useMemo(
+    () => parsePlatformVersionPolicy(config.platformVersionPolicyJson, getRuntimePlatform()),
+    [config.platformVersionPolicyJson],
+  );
+
   const globalOverlays = (
     <>
       <CommandPalette />
@@ -416,6 +424,7 @@ const SanctuaryRouter: React.FC = () => {
       <MembershipPlanSheet />
       <CityPickerModal />
       <OfflineIndicator />
+      <UpdatePromptBanner policy={platformUpdatePolicy} />
       <PWAUpdatePrompt />
       <ToastViewport
         toasts={toasts}

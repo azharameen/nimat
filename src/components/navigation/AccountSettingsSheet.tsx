@@ -4,6 +4,7 @@ import {
   CaretRight,
   Check,
   Copy,
+  DeviceMobile,
   MoonStars,
   ShieldCheck,
   SignIn,
@@ -14,6 +15,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useEntitlements } from '../../hooks/useEntitlements';
 import { setPendingHubTab } from '../../utils/navigationRoutes';
+import { APP_VERSION, isDevVersion } from '../../utils/appVersion';
+import { PlatformsDownloadSheet } from '../platforms/PlatformsDownloadSheet';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import {
@@ -51,6 +54,7 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
   } = useApp();
   const { catalog, membership, activeAddonIds } = useEntitlements();
   const [copiedUid, setCopiedUid] = useState(false);
+  const [showPlatformsSheet, setShowPlatformsSheet] = useState(false);
 
   const addonLabelMap: Record<string, string> = {
     voice_coach: 'Voice Coach',
@@ -75,13 +79,15 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
   };
 
   const currentTheme = state.preferences.theme;
+  const versionLabel = `v${APP_VERSION}${isDevVersion(APP_VERSION) ? ' · Dev' : ''}`;
 
   return (
+    <>
     <BottomSheet
       open={open}
       onClose={onClose}
       title="Account & Settings"
-      subtitle={syncLabel}
+      subtitle={`${syncLabel} · ${versionLabel}`}
       footer={
         <div className="flex items-center justify-between gap-2.5 w-full">
           <PWAInstallButton
@@ -261,6 +267,25 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
             <CaretRight className="w-4 h-4 text-ink-muted shrink-0" />
           </button>
 
+          <button
+            type="button"
+            onClick={() => setShowPlatformsSheet(true)}
+            className="w-full min-h-[48px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-subtle/60 hover:bg-subtle border border-hairline text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <DeviceMobile className="w-4 h-4 text-accent shrink-0" weight="duotone" />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold text-ink">
+                  Get Nimat on All Devices
+                </span>
+                <span className="block text-[11px] text-ink-muted truncate">
+                  Android, iOS, Desktop, Watch &amp; TV
+                </span>
+              </span>
+            </span>
+            <CaretRight className="w-4 h-4 text-ink-muted shrink-0" />
+          </button>
+
           <div className="pt-2 border-t border-hairline">
             <SettingToggleRow
               leading={<ShieldCheck className="w-4 h-4 text-accent" weight="duotone" />}
@@ -331,5 +356,10 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
         </div>
       </div>
     </BottomSheet>
+    <PlatformsDownloadSheet
+      open={showPlatformsSheet}
+      onClose={() => setShowPlatformsSheet(false)}
+    />
+    </>
    );
 };

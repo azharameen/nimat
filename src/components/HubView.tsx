@@ -10,6 +10,7 @@ import {
   CaretRight,
   ChartBar,
   Compass,
+  DeviceMobile,
   DotsSixVertical,
   FolderPlus,
   FolderSimple,
@@ -41,6 +42,7 @@ import {
   type HubSubTab,
 } from '../utils/navigationRoutes';
 import { ReminderCategoriesCard } from './worship/ReminderCategoriesCard';
+import { PlatformsDownloadSheet } from './platforms/PlatformsDownloadSheet';
 import {
   Button,
   IconButton,
@@ -162,6 +164,7 @@ export const HubView: React.FC<HubViewProps> = ({
 
   const [pushState, setPushState] = useState<PushRegistrationState | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
+  const [showPlatformsSheet, setShowPlatformsSheet] = useState(false);
 
   const didMountSectionRef = useRef(false);
 
@@ -552,6 +555,27 @@ export const HubView: React.FC<HubViewProps> = ({
               </p>
             </SurfaceCard>
           </div>
+
+          <SurfaceCard padding="sm" className="min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowPlatformsSheet(true)}
+              className="w-full min-h-[48px] flex items-center justify-between gap-3 text-left group cursor-pointer"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <DeviceMobile className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
+                    Get Nimat on All Devices
+                  </span>
+                  <span className="block text-[11px] text-ink-muted truncate">
+                    Web PWA · Android, iOS, Desktop, Watch &amp; TV
+                  </span>
+                </span>
+              </span>
+              <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
+            </button>
+          </SurfaceCard>
         </div>
       )}
 
@@ -1338,6 +1362,11 @@ export const HubView: React.FC<HubViewProps> = ({
           <ReminderCategoriesCard />
         </div>
       )}
+
+      <PlatformsDownloadSheet
+        open={showPlatformsSheet}
+        onClose={() => setShowPlatformsSheet(false)}
+      />
     </div>
   );
 };

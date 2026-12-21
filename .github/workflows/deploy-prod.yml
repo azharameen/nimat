@@ -1,22 +1,20 @@
 name: CI & Production Rules (nimat-ai)
 
 # Branching workflow:
-# - `main` (default development branch): matches AI Studio GitHub sync and runs
-#   CI quality gates only (never deploys to prod; AI Studio manages dev DB rules).
+# - `main` (default development branch): handled by `.github/workflows/ci-dev.yml`
+#   (CI quality gates + optional Android Debug APK to Firebase App Distribution).
 # - `release` (protected production branch): PR merges from `main` -> `release`
-#   run CI gates AND deploy shared firestore.rules + Standard indexes to the
-#   production `(default)` database.
+#   run CI gates, deploy shared firestore.rules + Standard indexes to the
+#   production `(default)` database, and create SemVer tag `vX.Y.Z` if new.
 # - Full-stack web + Express `/api/ai/*` production rollout is owned by
 #   Firebase App Hosting connected directly to the `release` branch.
 
 on:
   push:
     branches:
-      - main
       - release
   pull_request:
     branches:
-      - main
       - release
   workflow_dispatch:
 
@@ -39,7 +37,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -68,7 +66,7 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Deploy shared rules & Standard indexes to prod (default)
@@ -88,3 +86,31 @@ jobs:
             --config firebase.prod.json \
             --only firestore:rules,firestore:indexes \
             --non-interactive
+
+  tag-release:
+    name: Tag Release (vX.Y.Z)
+    needs: deploy-firestore-prod
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create annotated SemVer tag if missing
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "refs/tags/${TAG}"; then
+            echo "::notice::Tag ${TAG} already exists on origin; skipping tag creation."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release ${TAG}"
+          git push origin "$TAG"
+          echo "::notice::Created and pushed annotated tag ${TAG}."

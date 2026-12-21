@@ -1,5 +1,6 @@
 import { buildAuthorizedAiHeaders } from './entitlementService';
 import { getOptionalAppCheckToken } from './firebaseTelemetry';
+import { getApiUrl } from '../utils/apiUrl';
 import type {
   AiDailyUsageRecord,
   RecitationFeedbackLanguage,
@@ -258,7 +259,7 @@ export async function analyzeRecitationAudio(
   signal?: AbortSignal,
 ): Promise<RecitationAnalysisResponse> {
   const data = await postAiJson<RecitationAnalysisResponse>(
-    '/api/ai/recitation',
+    getApiUrl('/api/ai/recitation'),
     request as unknown as Record<string, unknown>,
     signal,
     'Unable to analyze your recitation right now. Please try again.',
@@ -285,7 +286,7 @@ export async function synthesizeRecitationVoice(
     voiceMimeType: string;
     usage?: AiDailyUsageRecord;
   }>(
-    '/api/ai/recitation-tts',
+    getApiUrl('/api/ai/recitation-tts'),
     { text, voiceName },
     signal,
     'Teacher voice is temporarily unavailable.',

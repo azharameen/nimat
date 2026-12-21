@@ -25,9 +25,9 @@ import {
   markFirestoreDegraded,
   OperationType,
 } from './firebase';
+import { APP_VERSION } from '../utils/appVersion';
 
 const TELEMETRY_OPT_OUT_KEY = 'noor_al_huda_telemetry_opt_out_v1';
-const APP_VERSION = '2.4.0';
 const MAX_ERROR_REPORTS_PER_SESSION = 5;
 
 let analyticsInstance: Analytics | null = null;

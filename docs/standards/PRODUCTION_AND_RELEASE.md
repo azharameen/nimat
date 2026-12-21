@@ -64,8 +64,9 @@ Control live behavior without redeploying via Firestore documents managed in the
 - [ ] Verify signed-in AI flows handle `401`, `403`, `429`, `503`, and offline gracefully
 - [ ] Update `docs/history/CHANGELOG.md` and any affected guides/ADRs
 
-### Capacitor Mobile Builds (`noor.al.huda.app`)
-- [ ] Confirm `capacitor.config.json` `webDir` points to `dist`
+### Capacitor Mobile Builds (`com.ibdalabs.nimat`)
+- [ ] Confirm `capacitor.config.json` `appId` is `com.ibdalabs.nimat` and `webDir` points to `dist`
+- [ ] Configure `VITE_API_BASE_URL` (for native cross-origin `/api/*` calls) and `ALLOWED_ORIGINS` on the Express backend
 - [ ] Run `npm run build` followed by `npm run build:capacitor` / `npm run build:native`
 - [ ] Re-verify geolocation, microphone permissions, and Qibla compass behavior on real Android/iOS devices
 - [ ] Verify Firebase mobile configuration (`scripts/build-mobile-firebase.ts`) matches target environment

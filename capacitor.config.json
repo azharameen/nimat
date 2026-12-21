@@ -1,6 +1,15 @@
 {
-  "appId": "noor.al.huda.app",
+  "appId": "com.ibdalabs.nimat",
   "appName": "Nimat - Live with Islam",
   "webDir": "dist",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "backgroundColor": "#F7EFDB"
+    }
+  }
 }

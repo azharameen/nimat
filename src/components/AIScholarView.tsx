@@ -20,6 +20,7 @@ import {
   traceAsync,
 } from '../services/firebaseTelemetry';
 import { splitVerseCitations } from '../services/readingHelpers';
+import { getApiUrl } from '../utils/apiUrl';
 import type { AiDailyUsageRecord, ScholarMessage } from '../types/app';
 import { Button, EmptyState, SkeletonCard, Tooltip } from './ui';
 import { SignInBenefitsCard } from './recitation/SignInBenefitsCard';
@@ -334,7 +335,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
       const response = await traceAsync(
         'ai_scholar_request',
         () =>
-          fetch('/api/ai/scholar', {
+          fetch(getApiUrl('/api/ai/scholar'), {
             method: 'POST',
             headers,
             signal: controller.signal,

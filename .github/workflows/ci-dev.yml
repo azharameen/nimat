@@ -1,0 +1,140 @@
+name: CI Dev & Android App Distribution
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-dev-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci-verify:
+    name: Test, Typecheck, Rules Lint & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests, TypeScript check & Firestore rules lint
+        run: |
+          npm test
+          npm run lint
+          npx eslint firestore.rules
+
+      - name: Verify production bundle builds cleanly
+        run: npm run build
+
+  android-debug-appdist:
+    name: Android Debug APK (Firebase App Distribution)
+    needs: ci-verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Android project and required secrets
+        id: check
+        env:
+          ENABLE_FLAG: ${{ vars.ENABLE_ANDROID_APPDIST }}
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          APP_DIST_APP_ID: ${{ secrets.FIREBASE_APP_DIST_APP_ID_DEV }}
+          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
+        run: |
+          if [ "$ENABLE_FLAG" = "false" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Android App Distribution: ENABLE_ANDROID_APPDIST is set to false."
+            exit 0
+          fi
+          if [ ! -d "android" ] || [ ! -f "android/gradlew" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Android App Distribution: android/ directory or android/gradlew not present yet."
+            exit 0
+          fi
+          if [ -z "$GOOGLE_SERVICES_B64" ] || [ -z "$APP_DIST_APP_ID" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Android App Distribution: GOOGLE_SERVICES_JSON_BASE64 or FIREBASE_APP_DIST_APP_ID_DEV secret is not configured."
+            exit 0
+          fi
+          if [ -z "$FIREBASE_SA_JSON" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Android App Distribution: FIREBASE_SERVICE_ACCOUNT_DEV secret is not configured."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js 22
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Java 21
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        if: steps.check.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Build Vite dev bundle and sync Capacitor
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          APP_VERSION="${PKG_VERSION}-dev.${{ github.run_number }}"
+          echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
+          VITE_FIREBASE_APP_ENV=development \
+          VITE_APP_VERSION="${APP_VERSION}" \
+          npm run build
+          npx cap sync android
+
+      - name: Build Debug APK and upload to Firebase App Distribution
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          APP_DIST_APP_ID: ${{ secrets.FIREBASE_APP_DIST_APP_ID_DEV }}
+          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firebase-sa-dev.json
+        run: |
+          umask 077
+          trap 'rm -f android/app/google-services.json /tmp/firebase-sa-dev.json' EXIT
+          printf '%s' "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
+          printf '%s' "$FIREBASE_SA_JSON" > /tmp/firebase-sa-dev.json
+
+          chmod +x android/gradlew
+          (cd android && ./gradlew assembleDebug --no-daemon)
+
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected Debug APK not found at ${APK_PATH}"
+            exit 1
+          fi
+
+          npx firebase-tools@latest appdistribution:distribute "$APK_PATH" \
+            --app "$APP_DIST_APP_ID" \
+            --groups "internal-qa" \
+            --release-notes "Dev build ${APP_VERSION} (${{ github.sha }})" \
+            --non-interactive

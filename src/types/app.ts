@@ -617,6 +617,7 @@ export interface RemoteConfigValues {
   aiRecitationFreeDailyQuota: number;
   premiumMembershipEnabled: boolean;
   curatedEventsOverlayJson?: string;
+  platformVersionPolicyJson?: string;
   source: 'remote' | 'default';
 }
 

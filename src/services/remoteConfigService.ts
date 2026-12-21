@@ -12,6 +12,8 @@ import type {
   ScholarModelId,
   ScholarThinkingLevel,
 } from '../types/app';
+import type { PlatformVersionPolicy } from '../utils/appVersion';
+import type { RuntimePlatform } from './nativePlatform';
 import { app } from './firebase';
 
 const VALID_TABS: ReadonlySet<string> = new Set<AppTab>([
@@ -99,6 +101,7 @@ const REMOTE_CONFIG_DEFAULTS: Record<string, string | number | boolean> = {
   ai_recitation_free_daily_quota: 5,
   premium_membership_enabled: true,
   curated_events_overlay_json: '[]',
+  platform_version_policy_json: '{}',
 };
 
 let rcInstance: RemoteConfig | null = null;
@@ -167,6 +170,7 @@ export function getDefaultRemoteConfigValues(): RemoteConfigValues {
     aiRecitationFreeDailyQuota: 5,
     premiumMembershipEnabled: true,
     curatedEventsOverlayJson: '[]',
+    platformVersionPolicyJson: '{}',
     source: 'default',
   };
 }
@@ -206,6 +210,7 @@ function readValuesFromInstance(rc: RemoteConfig, source: 'remote' | 'default'):
     : 5;
   const premiumMembershipEnabled = getBoolean(rc, 'premium_membership_enabled');
   const curatedEventsOverlayJson = getString(rc, 'curated_events_overlay_json').trim() || '[]';
+  const platformVersionPolicyJson = getString(rc, 'platform_version_policy_json').trim() || '{}';
 
   return {
     maintenanceMode,
@@ -225,8 +230,37 @@ function readValuesFromInstance(rc: RemoteConfig, source: 'remote' | 'default'):
     aiRecitationFreeDailyQuota,
     premiumMembershipEnabled,
     curatedEventsOverlayJson,
+    platformVersionPolicyJson,
     source,
   };
+}
+
+export function parsePlatformVersionPolicy(
+  rawJson: string | undefined,
+  platform: RuntimePlatform,
+): PlatformVersionPolicy | null {
+  if (!rawJson) return null;
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const entry = (parsed as Record<string, unknown>)[platform];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+    const rec = entry as Record<string, unknown>;
+    const latestVersion = typeof rec.latestVersion === 'string' ? rec.latestVersion.trim() : '';
+    const minRequiredVersion =
+      typeof rec.minRequiredVersion === 'string' ? rec.minRequiredVersion.trim() : '';
+    const updateUrl = typeof rec.updateUrl === 'string' ? rec.updateUrl.trim() : '';
+    const releaseNotes = typeof rec.releaseNotes === 'string' ? rec.releaseNotes.trim() : undefined;
+    if (!latestVersion && !minRequiredVersion) return null;
+    return {
+      latestVersion: latestVersion || minRequiredVersion,
+      minRequiredVersion: minRequiredVersion || '0.0.0',
+      updateUrl,
+      ...(releaseNotes ? { releaseNotes } : {}),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function initializeAndFetchRemoteConfig(): Promise<RemoteConfigValues> {

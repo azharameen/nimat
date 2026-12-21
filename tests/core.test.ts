@@ -39,6 +39,16 @@ import {
   calculateZakat,
 } from '../src/services/zakatCalculator.ts';
 import {
+  PLATFORMS_CATALOG,
+  getPlatformsByCategory,
+} from '../src/data/platformsCatalog.ts';
+import {
+  compareSemver,
+  evaluateUpdateStatus,
+  isDevVersion,
+} from '../src/utils/appVersion.ts';
+import { resolveApiUrl } from '../src/utils/apiUrl.ts';
+import {
   checkFeatureAccessServer,
   verifyFirebaseIdToken,
   type ServerCatalogPolicy,
@@ -854,4 +864,56 @@ test('unifiedSearchIndex: indexes guides, duas, adhkar, topics, lessons, and eve
     }).length,
     0,
   );
+});
+
+test('apiUrl: resolves relative same-origin and absolute cross-origin URLs', () => {
+  assert.equal(resolveApiUrl('', '/api/ai/scholar'), '/api/ai/scholar');
+  assert.equal(resolveApiUrl('', 'api/ai/scholar'), '/api/ai/scholar');
+  assert.equal(resolveApiUrl('https://nimat-ai.web.app/', '/api/ai/recitation'), 'https://nimat-ai.web.app/api/ai/recitation');
+  assert.equal(resolveApiUrl('https://nimat-ai.web.app///', 'api/admin/refresh-policy'), 'https://nimat-ai.web.app/api/admin/refresh-policy');
+});
+
+test('appVersion: compareSemver, isDevVersion, and offline-safe evaluateUpdateStatus', () => {
+  assert.equal(compareSemver('2.4.0', '2.4.0'), 0);
+  assert.equal(compareSemver('v2.4.0', '2.4.1'), -1);
+  assert.equal(compareSemver('2.5.0', '2.4.9'), 1);
+  assert.equal(compareSemver('2.4.1-dev.1', '2.4.1'), -1);
+  assert.equal(compareSemver('2.4.1-dev.2', '2.4.1-dev.10'), -1);
+  assert.equal(compareSemver('2.4.1', '2.4.1-dev.99'), 1);
+
+  assert.equal(isDevVersion('2.4.0-dev.local'), true);
+  assert.equal(isDevVersion('2.4.0-dev.14'), true);
+  assert.equal(isDevVersion('2.4.0'), false);
+
+  const policy = {
+    latestVersion: '2.5.0',
+    minRequiredVersion: '2.3.0',
+    updateUrl: 'https://nimat-ai.web.app',
+  };
+  assert.equal(evaluateUpdateStatus('2.5.0', policy, true), 'none');
+  assert.equal(evaluateUpdateStatus('2.4.0', policy, true), 'soft');
+  assert.equal(evaluateUpdateStatus('2.2.9', policy, true), 'force');
+  // Offline sacred core must never be locked out
+  assert.equal(evaluateUpdateStatus('2.0.0', policy, false), 'none');
+  assert.equal(evaluateUpdateStatus('2.0.0', null, true), 'none');
+});
+
+test('platformsCatalog: covers all categories with valid HTTPS links or empty placeholders', () => {
+  assert.ok(PLATFORMS_CATALOG.length >= 10);
+  assert.equal(getPlatformsByCategory('web').length, 1);
+  assert.equal(getPlatformsByCategory('mobile').length, 2);
+  assert.equal(getPlatformsByCategory('desktop').length, 3);
+  assert.equal(getPlatformsByCategory('watch').length, 2);
+  assert.equal(getPlatformsByCategory('tv').length, 2);
+
+  for (const item of PLATFORMS_CATALOG) {
+    if (item.downloadUrl.trim().length > 0) {
+      const parsed = new URL(item.downloadUrl);
+      assert.equal(
+        parsed.protocol,
+        'https:',
+        `Invalid downloadUrl for ${item.id}: ${item.downloadUrl}`,
+      );
+    }
+  }
 });
