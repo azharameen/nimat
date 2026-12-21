@@ -1,6 +1,6 @@
 # ADR-0015: Dual-Environment Firebase Setup (Dev Default + Prod Override)
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-0016](0016-single-project-nimat-ai-dual-app-release.md)
 - **Date**: 2026-12-19
 - **Area**: Architecture / Operations / Release
 

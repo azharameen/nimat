@@ -218,7 +218,7 @@ export const SuperAdminView: React.FC = () => {
 
       <PageHeader
         title="Super Admin Control Console"
-        subtitle={`Verified Admin: ${user?.email} · ${activeFirebaseConfig.isEnvOverride ? 'Production Override' : 'Development Default'}: ${activeFirebaseConfig.projectId} (${activeFirebaseConfig.firestoreDatabaseId})`}
+        subtitle={`Verified Admin: ${user?.email} · ${activeFirebaseConfig.environment === 'production' ? 'Production' : 'Development'}: ${activeFirebaseConfig.projectId} (${activeFirebaseConfig.firestoreDatabaseId}${activeFirebaseConfig.appIdSuffix ? ` · App ${activeFirebaseConfig.appIdSuffix}` : ''})`}
         kicker="Membership Governance, Subscriber Grants & System Operations"
       />
 

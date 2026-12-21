@@ -1,4 +1,8 @@
-# Firebase App Hosting configuration for full-stack deployment (frontend + /api/ai/scholar)
+# Firebase App Hosting configuration for full-stack Nimat production (nimat-web)
+# Serves both the Vite React PWA and the Express /api/ai/* server from one Cloud Run service.
+# Default live domain: https://<backend-id>--nimat-ai.<region>.hosted.app
+# Connect a custom domain (with free automatic SSL) under Firebase Console → App Hosting.
+
 runConfig:
   minInstances: 0
   maxInstances: 4
@@ -7,10 +11,68 @@ runConfig:
   memoryMiB: 512
 
 env:
+  # ---------------------------------------------------------------------------
+  # BUILD-time public variables (baked into the Vite browser bundle only)
+  # IMPORTANT: Set VITE_FIREBASE_APP_ID to your `nimat-web` Web App ID in the
+  # Firebase Console (App Hosting → Settings → Environment variables, BUILD scope)
+  # OR replace the commented line below once confirmed. Never commit secrets here.
+  # ---------------------------------------------------------------------------
+  - variable: VITE_FIREBASE_APP_ENV
+    value: production
+    availability:
+      - BUILD
+
+  - variable: VITE_FIREBASE_PROJECT_ID
+    value: nimat-ai
+    availability:
+      - BUILD
+
+  - variable: VITE_FIREBASE_DATABASE_ID
+    value: (default)
+    availability:
+      - BUILD
+
+  # Required in App Hosting Console (BUILD scope) — paste your `nimat-web` App ID:
+  # - variable: VITE_FIREBASE_APP_ID
+  #   value: "1:678270213339:web:<YOUR_NIMAT_WEB_APP_ID>"
+  #   availability:
+  #     - BUILD
+
+  # Optional public web overrides (set in App Hosting Console if needed):
+  # - variable: VITE_FIREBASE_MEASUREMENT_ID
+  #   value: ""
+  #   availability: [BUILD]
+  # - variable: VITE_FIREBASE_RECAPTCHA_SITE_KEY
+  #   value: ""
+  #   availability: [BUILD]
+  # - variable: VITE_FIREBASE_VAPID_KEY
+  #   value: ""
+  #   availability: [BUILD]
+
+  # ---------------------------------------------------------------------------
+  # RUNTIME-only server variables (Express server & server/entitlementGuard.ts)
+  # GEMINI_API_KEY MUST remain RUNTIME-only so it never enters client bundles.
+  # ---------------------------------------------------------------------------
   - variable: NODE_ENV
     value: production
     availability:
       - RUNTIME
+
+  - variable: FIREBASE_APP_ENV
+    value: production
+    availability:
+      - RUNTIME
+
+  - variable: FIREBASE_PROJECT_ID
+    value: nimat-ai
+    availability:
+      - RUNTIME
+
+  - variable: FIREBASE_DATABASE_ID
+    value: (default)
+    availability:
+      - RUNTIME
+
   - variable: GEMINI_API_KEY
     secret: GEMINI_API_KEY
     availability:

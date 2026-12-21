@@ -12,7 +12,9 @@
     "lint": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "build:native": "tsx scripts/build-native.ts",
-    "build:capacitor": "tsx scripts/build-capacitor.ts"
+    "build:capacitor": "tsx scripts/build-capacitor.ts",
+    "build:mobile:debug": "tsx scripts/build-mobile-firebase.ts --mode=debug",
+    "build:mobile:release": "tsx scripts/build-mobile-firebase.ts --mode=release"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

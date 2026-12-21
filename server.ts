@@ -1332,7 +1332,7 @@ Listen carefully to the attached student audio recording and return the structur
   app.listen(PORT, '0.0.0.0', () => {
     const mode = ACTIVE_FIREBASE_SERVER_CONFIG.isOverride ? 'env override' : 'default';
     console.log(
-      `Nimat - Live with Islam server running on http://0.0.0.0:${PORT} [Firebase: ${ACTIVE_FIREBASE_SERVER_CONFIG.projectId} / ${ACTIVE_FIREBASE_SERVER_CONFIG.databaseId} (${mode})]`,
+      `Nimat - Live with Islam server running on http://0.0.0.0:${PORT} [Firebase ${ACTIVE_FIREBASE_SERVER_CONFIG.environment}: ${ACTIVE_FIREBASE_SERVER_CONFIG.projectId} / ${ACTIVE_FIREBASE_SERVER_CONFIG.databaseId} (${mode})]`,
     );
   });
 }

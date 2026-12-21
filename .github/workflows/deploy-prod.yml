@@ -1,24 +1,34 @@
-name: Deploy Production (nimat-ai)
+name: CI & Production Rules (nimat-ai)
+
+# Branching workflow:
+# - `develop` (default branch): runs CI quality gates only (never deploys to prod).
+# - `main` (protected production branch): runs CI gates AND deploys shared
+#   firestore.rules + Standard indexes to the production `(default)` database.
+# - Full-stack web + Express `/api/ai/*` production rollout is owned by
+#   Firebase App Hosting connected directly to the `main` branch.
 
 on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+    branches:
+      - develop
+      - main
   workflow_dispatch:
-  # Uncomment below after adding GitHub Environment/Repository variables and secrets:
-  # push:
-  #   branches:
-  #     - main
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-prod-nimat
+  group: ci-and-rules-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  verify-and-deploy:
-    name: Test, Build & Deploy to nimat-ai
+  ci-verify:
+    name: Test, Typecheck, Rules Lint & Build
     runs-on: ubuntu-latest
-    environment: production
 
     steps:
       - name: Checkout repository
@@ -33,49 +43,39 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests & TypeScript checks
+      - name: Run unit tests, TypeScript check & Firestore rules lint
         run: |
           npm test
           npm run lint
           npx eslint firestore.rules
 
-      - name: Validate production Firebase variables
-        env:
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-        run: |
-          for key in VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_APP_ID; do
-            if [ -z "${!key}" ]; then
-              echo "::error::Missing required GitHub variable: $key"
-              exit 1
-            fi
-          done
-
-      - name: Build production web bundle (nimat-ai)
-        env:
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_DATABASE_ID: ${{ vars.VITE_FIREBASE_DATABASE_ID || '(default)' }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_DATABASE_URL: ${{ vars.VITE_FIREBASE_DATABASE_URL }}
-          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
-          VITE_FIREBASE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_FIREBASE_RECAPTCHA_SITE_KEY }}
-          VITE_FIREBASE_RECAPTCHA_PROVIDER: ${{ vars.VITE_FIREBASE_RECAPTCHA_PROVIDER || 'enterprise' }}
-          VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
+      - name: Verify production bundle builds cleanly
         run: npm run build
 
-      - name: Deploy Firestore rules, Standard indexes, and Hosting to prod
+  deploy-firestore-prod:
+    name: Deploy Firestore Rules & Standard Indexes (nimat-ai / default)
+    needs: ci-verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Deploy shared rules & Standard indexes to prod (default)
         env:
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firebase-sa.json
           FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
         run: |
           if [ -z "$FIREBASE_SA_JSON" ]; then
-            echo "::error::Missing required GitHub secret: FIREBASE_SERVICE_ACCOUNT_PROD"
+            echo "::error::Missing required GitHub secret: FIREBASE_SERVICE_ACCOUNT_PROD (in Environment 'production')"
             exit 1
           fi
           umask 077
@@ -84,5 +84,5 @@ jobs:
           npx firebase-tools@latest deploy \
             --project prod \
             --config firebase.prod.json \
-            --only firestore:rules,firestore:indexes,hosting \
+            --only firestore:rules,firestore:indexes \
             --non-interactive

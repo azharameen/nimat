@@ -25,15 +25,21 @@ import {
   type FirebaseClientConfig,
 } from '../utils/firebaseEnv';
 
-const { config: resolvedFirebaseConfig, isOverride: isFirebaseEnvOverride } =
-  resolveFirebaseClientConfig(
-    defaultFirebaseConfig as FirebaseClientConfig,
-    import.meta.env as Readonly<Record<string, string | undefined>>,
-  );
+const {
+  config: resolvedFirebaseConfig,
+  environment: activeFirebaseEnvironment,
+  appIdSuffix: activeFirebaseAppIdSuffix,
+  isOverride: isFirebaseEnvOverride,
+} = resolveFirebaseClientConfig(
+  defaultFirebaseConfig as FirebaseClientConfig,
+  import.meta.env as Readonly<Record<string, string | undefined>>,
+);
 
 export const activeFirebaseConfig = {
   projectId: resolvedFirebaseConfig.projectId,
   firestoreDatabaseId: resolvedFirebaseConfig.firestoreDatabaseId,
+  environment: activeFirebaseEnvironment,
+  appIdSuffix: activeFirebaseAppIdSuffix,
   isEnvOverride: isFirebaseEnvOverride,
 } as const;
 

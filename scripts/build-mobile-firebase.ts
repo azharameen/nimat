@@ -1,22 +1,95 @@
 #!/usr/bin/env node
 /**
- * Noor al-Huda Firebase App Distribution & Mobile Build Automation Script
- * Builds the PWA, syncs with Capacitor (Android / iOS), and distributes APKs/IPAs via Firebase App Distribution.
+ * Nimat - Live with Islam Firebase App Distribution & Mobile Build Automation Script
+ * Supports explicit environment routing inside the single `nimat-ai` Firebase project:
+ *   - debug (default): connects to the dev Firestore database (safe for QA)
+ *   - release:         connects to the production `(default)` Firestore database
+ *
+ * Usage:
+ *   tsx scripts/build-mobile-firebase.ts --mode=debug
+ *   VITE_FIREBASE_APP_ID=<nimat-web-app-id> tsx scripts/build-mobile-firebase.ts --mode=release
  */
 
 import { execSync } from 'node:child_process';
-import path from 'node:path';
 import fs from 'node:fs';
+import path from 'node:path';
+
+interface AppletFirebaseConfig {
+  projectId?: string;
+  firestoreDatabaseId?: string;
+  appId?: string;
+}
 
 const rootDir = process.cwd();
 const firebaseConfigPath = path.join(rootDir, 'firebase-applet-config.json');
 
-console.log('🕌 [Noor al-Huda Mobile Pipeline]: Starting build & Firebase App Distribution...\n');
+function resolveBuildMode(argv: string[]): 'debug' | 'release' {
+  const modeArg = argv.find((arg) => arg.startsWith('--mode='));
+  const raw = (modeArg ? modeArg.slice('--mode='.length) : process.env.NIMAT_BUILD_ENV || 'debug')
+    .trim()
+    .toLowerCase();
+  if (raw === 'release' || raw === 'prod' || raw === 'production') {
+    return 'release';
+  }
+  if (raw === 'debug' || raw === 'dev' || raw === 'development') {
+    return 'debug';
+  }
+  throw new Error(`Invalid build mode "${raw}". Use --mode=debug or --mode=release.`);
+}
+
+const mode = resolveBuildMode(process.argv.slice(2));
+const isRelease = mode === 'release';
+
+let defaultConfig: AppletFirebaseConfig = {};
+try {
+  defaultConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as AppletFirebaseConfig;
+} catch {
+  // Handled below via fallbacks
+}
+
+const projectId =
+  process.env.FIREBASE_PROJECT_ID?.trim() ||
+  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+  defaultConfig.projectId?.trim() ||
+  'nimat-ai';
+
+const devDatabaseId =
+  defaultConfig.firestoreDatabaseId?.trim() || 'ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438';
+
+const targetDatabaseId = isRelease
+  ? process.env.VITE_FIREBASE_DATABASE_ID?.trim() || '(default)'
+  : process.env.VITE_FIREBASE_DATABASE_ID?.trim() || devDatabaseId;
+
+const targetAppEnv = isRelease ? 'production' : 'development';
+const targetAppId = process.env.VITE_FIREBASE_APP_ID?.trim() || '';
+
+console.log('🕌 [Nimat Mobile Pipeline]: Starting build & Firebase App Distribution...');
+console.log(`   Mode:     ${mode.toUpperCase()} (${targetAppEnv})`);
+console.log(`   Project:  ${projectId}`);
+console.log(`   Database: ${targetDatabaseId}\n`);
+
+if (isRelease && !targetAppId) {
+  console.error(
+    '❌ Release build aborted: VITE_FIREBASE_APP_ID is required for release builds so production never reuses the AI Studio dev web app ID.',
+  );
+  console.error(
+    '   Example: VITE_FIREBASE_APP_ID=1:678270213339:web:<NIMAT_WEB_APP_ID> npm run build:mobile:release',
+  );
+  process.exit(1);
+}
+
+const buildEnv: NodeJS.ProcessEnv = {
+  ...process.env,
+  VITE_FIREBASE_APP_ENV: targetAppEnv,
+  VITE_FIREBASE_PROJECT_ID: projectId,
+  VITE_FIREBASE_DATABASE_ID: targetDatabaseId,
+  ...(targetAppId ? { VITE_FIREBASE_APP_ID: targetAppId } : {}),
+};
 
 try {
-  // 1. Build PWA Web Assets
-  console.log('📦 Step 1: Building Vite web production bundle...');
-  execSync('npm run build', { stdio: 'inherit' });
+  // 1. Build PWA Web Assets targeting the selected environment
+  console.log(`📦 Step 1: Building Vite web bundle for ${mode.toUpperCase()}...`);
+  execSync('npm run build', { stdio: 'inherit', env: buildEnv });
   console.log('✅ Web bundle built successfully.\n');
 
   // 2. Initialize / Sync Capacitor
@@ -30,33 +103,25 @@ try {
   execSync('npx cap sync', { stdio: 'inherit' });
   console.log('✅ Capacitor sync completed.\n');
 
-  // 3. Load Project ID for Firebase App Distribution (env override > firebase-applet-config.json)
-  let projectId =
-    process.env.FIREBASE_PROJECT_ID?.trim() ||
-    process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-    '';
-  if (!projectId) {
-    try {
-      const rawConfig = fs.readFileSync(firebaseConfigPath, 'utf-8');
-      const parsed = JSON.parse(rawConfig);
-      if (parsed.projectId) projectId = parsed.projectId;
-    } catch {
-      // Fallback default
-    }
+  console.log('====================================================================');
+  console.log(`🚀 FIREBASE APP DISTRIBUTION READY (${mode.toUpperCase()})`);
+  console.log(`   Project: ${projectId} | Database: ${targetDatabaseId}`);
+  console.log('====================================================================');
+  if (isRelease) {
+    console.log('\n  1. Android Release AAB/APK Build:');
+    console.log('     cd android && ./gradlew bundleRelease');
+    console.log('\n  2. iOS Archive & Distribute (macOS / Xcode required):');
+    console.log('     npx cap open ios\n');
+  } else {
+    console.log('\n  1. Android Debug APK Build & Distribute:');
+    console.log('     cd android && ./gradlew assembleDebug');
+    console.log(
+      '     firebase appdistribution:distribute android/app/build/outputs/apk/debug/app-debug.apk \\',
+    );
+    console.log('         --app <YOUR_FIREBASE_ANDROID_APP_ID> --testers "testers@nimat.app"');
+    console.log('\n  2. iOS Debug Build (macOS / Xcode required):');
+    console.log('     npx cap open ios\n');
   }
-  if (!projectId) projectId = 'nimat-ai';
-
-  console.log('====================================================================');
-  console.log(`🚀 FIREBASE APP DISTRIBUTION READY FOR PROJECT: ${projectId}`);
-  console.log('====================================================================');
-  console.log('To upload builds directly to Firebase App Distribution for testers, run:');
-  console.log('\n  1. Android APK Build & Distribute:');
-  console.log('     cd android && ./gradlew assembleDebug');
-  console.log('     firebase appdistribution:distribute android/app/build/outputs/apk/debug/app-debug.apk \\');
-  console.log(`         --app <YOUR_FIREBASE_ANDROID_APP_ID> --testers "testers@nooralhuda.app"`);
-  console.log('\n  2. iOS IPA Build & Distribute (macOS / Xcode required):');
-  console.log('     npx cap open ios');
-  console.log(`         (Export Archive in Xcode and distribute via Firebase CLI or App Distribution)\n`);
 
   console.log('🎉 Mobile pipeline setup complete!');
 } catch (err) {

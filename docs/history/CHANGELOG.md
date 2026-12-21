@@ -2,6 +2,13 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-20 — Single-Project `nimat-ai` Dual-App Release Pipeline (`develop` → `main`)
+- **Same-Project Resolver (`src/utils/firebaseEnv.ts`)**: Upgraded client and server config resolution to support `development` (AI Studio dev web app + dev DB) and `production` (`nimat-web` + `(default)` Standard DB) inside `nimat-ai`, with fail-fast validation when `VITE_FIREBASE_APP_ID` is omitted for production overrides and expanded unit tests (`tests/firebaseEnv.test.ts`).
+- **Environment Visibility**: Updated `src/services/firebase.ts`, `src/components/SuperAdminView.tsx`, and `server.ts` startup logs to display active environment (`Development` vs. `Production`), database ID, and short Web App ID suffix.
+- **App Hosting & GitHub Actions**: Scoped `apphosting.yaml` with `BUILD` (public `VITE_FIREBASE_*`) vs. `RUNTIME` (`FIREBASE_*` + `GEMINI_API_KEY` secret). Updated `.github/workflows/deploy-prod.yml` to run CI checks on `develop` & `main` and deploy shared `firestore.rules` + Standard indexes to `(default)` on `main` (App Hosting owns full-stack rollout).
+- **Android Debug / Release Modes**: Updated `scripts/build-mobile-firebase.ts` and added `npm run build:mobile:debug` / `npm run build:mobile:release` scripts.
+- **Docs**: Added [ADR-0016](../decisions/0016-single-project-nimat-ai-dual-app-release.md) (superseding ADR-0015), updated `docs/decisions/README.md`, `docs/standards/PRODUCTION_AND_RELEASE.md`, and `.env.example`.
+
 ## 2026-12-19 — Connected to `nimat-ai` Firebase Project
 - **Firebase Provisioning**: Successfully provisioned and bound the app to Firebase project `nimat-ai` (`ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438`).
 - **Configuration & Rules**: Updated `firebase-applet-config.json`, synced database ID in `firebase.json`, updated default alias in `.firebaserc`, and deployed Firestore security rules.
