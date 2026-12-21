@@ -25,8 +25,8 @@ Canonical template: `.env.example` (never commit real secrets).
 
 ### Development vs Production Firebase Environments
 See [ADR-0015](../decisions/0015-dual-environment-firebase-dev-and-prod.md).
-- **Development (AI Studio default)**: Uses `firebase-applet-config.json` (`studio-8325749739-eefac`, Enterprise DB `ai-studio-c59c0f3f-3562-4a8c-9df5-1360c3c65b8c`) and `firebase.json` + `firestore.indexes.json` (`firebase deploy --only firestore -P dev`).
-- **Production (`nimat-ai`)**: Uses `firebase.prod.json` + `firestore.indexes.standard.json` (Standard DB `(default)`) with the exact same shared `firestore.rules`.
+- **Active Environment (`nimat-ai`)**: Uses `firebase-applet-config.json` (`nimat-ai`, Firestore DB `ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438`) and `firebase.json` + `firestore.indexes.json` (`firebase deploy --only firestore -P default`).
+- **Production CLI Override (`nimat-ai`)**: Uses `firebase.prod.json` + `firestore.indexes.standard.json` (Standard DB `(default)`) with the exact same shared `firestore.rules`.
   - **GitHub Actions (`.github/workflows/deploy-prod.yml`)**: Create a GitHub Environment named `production`, add the `VITE_FIREBASE_*` **Variables** (public web app config) and the `FIREBASE_SERVICE_ACCOUNT_PROD` **Secret** (JSON key with Hosting Admin + Firebase Rules Admin + Cloud Datastore Index Admin roles), then run **Actions → Deploy Production (nimat-ai)** (or uncomment the `push: branches: [main]` trigger).
   - **Full-Stack Express API (Cloud Run / App Hosting)**: Also set server-side `FIREBASE_PROJECT_ID=nimat-ai`, `FIREBASE_DATABASE_ID=(default)`, and `GEMINI_API_KEY` so backend token verification and entitlement checks target the same project as the frontend.
 

@@ -44,7 +44,7 @@ try {
       // Fallback default
     }
   }
-  if (!projectId) projectId = 'studio-8325749739-eefac';
+  if (!projectId) projectId = 'nimat-ai';
 
   console.log('====================================================================');
   console.log(`🚀 FIREBASE APP DISTRIBUTION READY FOR PROJECT: ${projectId}`);

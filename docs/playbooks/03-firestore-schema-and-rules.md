@@ -22,7 +22,7 @@ Use this checklist whenever adding, renaming, bounding, or removing any Firestor
 ## 4. Validate & Deploy Rules
 - [ ] Run `npx eslint firestore.rules` and fix all warnings/errors (target: 0 warnings, 0 errors).
 - [ ] Run `npm test`, `npm run lint`, and `npm run build`.
-- [ ] Deploy updated `firestore.rules` to the configured Firestore database (`ai-studio-c59c0f3f-3562-4a8c-9df5-1360c3c65b8c`) before shipping clients that depend on them.
+- [ ] Deploy updated `firestore.rules` to the configured Firestore database (`ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438` on `nimat-ai`) before shipping clients that depend on them.
 
 ## 5. Living Docs Update (Required)
 - [ ] Update `docs/architecture/DATA_SYNC_AND_OFFLINE.md` (and `SECURITY_AUTH_AND_ENTITLEMENTS.md` if permissions changed).
