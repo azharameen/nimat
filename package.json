@@ -29,7 +29,7 @@
     "adhan": "^4.4.6",
     "dotenv": "^17.2.3",
     "eslint": "^10.17.0",
-    "express": "^4.21.2",
+    "express": "^5.3.0",
     "firebase": "^13.5.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
@@ -47,6 +47,6 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "@types/express": "^5.0.6"
   }
 }
