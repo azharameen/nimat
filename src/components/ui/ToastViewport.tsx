@@ -8,7 +8,7 @@ import {
   X,
   type IconWeight,
 } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import type { ToastItem, ToastVariant } from '../../types/app';
 import { GENTLE_EASE, SERENE_SPRING } from './motionTokens';
 
@@ -73,7 +73,7 @@ const ToastCard: React.FC<{
   const Icon = meta.icon;
 
   return (
-    <motion.div
+    <m.div
       layout
       role={item.variant === 'error' ? 'alert' : 'status'}
       aria-live={item.variant === 'error' ? 'assertive' : 'polite'}
@@ -124,7 +124,7 @@ const ToastCard: React.FC<{
       </div>
 
       {/* Subtle compositor-only auto-dismiss hairline */}
-      <motion.div
+      <m.div
         aria-hidden="true"
         initial={{ scaleX: 1 }}
         animate={{ scaleX: paused ? 1 : 0 }}
@@ -135,7 +135,7 @@ const ToastCard: React.FC<{
         style={{ transformOrigin: 'left center' }}
         className={`h-[2px] w-full opacity-55 ${meta.barClass}`}
       />
-    </motion.div>
+    </m.div>
   );
 };
 

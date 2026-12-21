@@ -172,7 +172,7 @@ export default defineConfig(() => {
             if (id.includes('/motion/') || id.includes('/framer-motion/')) {
               return 'motion-vendor';
             }
-            if (id.includes('/@phosphor-icons/') || id.includes('/lucide-react/')) {
+            if (id.includes('/@phosphor-icons/')) {
               return 'icons-vendor';
             }
             if (id.includes('/adhan/')) {

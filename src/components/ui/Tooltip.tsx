@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { GENTLE_EASE } from './motionTokens';
 
 export interface TooltipProps {
@@ -187,7 +187,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
                   pointerEvents: 'none',
                 }}
               >
-                <motion.div
+                <m.div
                   id={tooltipId}
                   role="tooltip"
                   initial={{ opacity: 0, ...initialOffset, scale: 0.96 }}
@@ -202,7 +202,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
                       {shortcut}
                     </kbd>
                   )}
-                </motion.div>
+                </m.div>
               </div>
             )}
           </AnimatePresence>,

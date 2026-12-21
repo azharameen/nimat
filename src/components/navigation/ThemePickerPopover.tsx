@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { CaretRight, MoonStars, Palette, X } from '@phosphor-icons/react';
 import { getNextTheme } from '../../data/themes';
 import type { ThemeMode } from '../../types/app';
@@ -106,7 +106,7 @@ export const ThemePickerPopover: React.FC<ThemePickerPopoverProps> = ({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           ref={popoverRef}
           role="dialog"
           aria-label="Reading Atmosphere & Themes"
@@ -199,7 +199,7 @@ export const ThemePickerPopover: React.FC<ThemePickerPopoverProps> = ({
               </button>
             </div>
           )}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

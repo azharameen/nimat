@@ -9,7 +9,17 @@ updates:
       day: "monday"
       time: "04:00"
       timezone: "UTC"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Keep @types/node aligned with Node 24 LTS runtime until CI/Cloud Run move to Node 26
+      - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
     labels:
       - "dependencies"
       - "npm"
@@ -22,33 +32,48 @@ updates:
       day: "monday"
       time: "04:00"
       timezone: "UTC"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "github-actions"
 
-  # Enable once android/ native Capacitor project is committed:
-  # - package-ecosystem: "gradle"
-  #   directory: "/android"
-  #   schedule:
-  #     interval: "weekly"
-  #     day: "monday"
-  #     time: "04:00"
-  #     timezone: "UTC"
-  #   open-pull-requests-limit: 5
-  #   labels:
-  #     - "dependencies"
-  #     - "android"
+  # Android Capacitor native Gradle dependencies
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    groups:
+      android-gradle-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "dependencies"
+      - "android"
 
-  # Enable once src-tauri/ desktop project is committed:
-  # - package-ecosystem: "cargo"
-  #   directory: "/src-tauri"
-  #   schedule:
-  #     interval: "weekly"
-  #     day: "monday"
-  #     time: "04:00"
-  #     timezone: "UTC"
-  #   open-pull-requests-limit: 5
-  #   labels:
-  #     - "dependencies"
-  #     - "desktop"
+  # Desktop Tauri v2 Rust Cargo dependencies
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    groups:
+      tauri-cargo-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "dependencies"
+      - "desktop"

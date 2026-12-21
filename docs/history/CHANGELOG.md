@@ -2,6 +2,12 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-21 — Group Dependabot PRs, Remove Unused `lucide-react` & `LazyMotion` Setup
+- Grouped minor/patch updates in `.github/dependabot.yml` across `npm`, `github-actions`, `gradle` (`/android`), and `cargo` (`/src-tauri`), and added a semver-major ignore rule for `@types/node` so types stay aligned with Node 24 LTS.
+- Removed unused `lucide-react` dependency (`package.json`, `package-lock.json`, `vite.config.ts`) — the entire app already uses `@phosphor-icons/react` exclusively.
+- Wrapped `src/App.tsx` with `LazyMotion` (`domMax`) and migrated `Tooltip.tsx`, `ToastViewport.tsx`, and `ThemePickerPopover.tsx` to `m.div`.
+- Verified `npm audit --omit=dev`: all 4 moderate findings are build-time transitive deps inside `vite-plugin-pwa → workbox-build → glob/minimatch` (none affect runtime).
+
 ## 2026-12-21 — Reset Initial App Version to `1.0.0` Across All Platforms
 - Reset baseline version from legacy `2.4.0` to **`1.0.0`** across `package.json`, `src/utils/appVersion.ts`, `android/app/build.gradle`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` for the fresh `com.ibdalabs.nimat` launch.
 

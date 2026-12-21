@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { CityPickerModal } from './components/CityPickerModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -504,16 +504,18 @@ const SanctuaryRouter: React.FC = () => {
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-        <RemoteConfigProvider>
-          <AppProvider>
-            <ChromeProvider>
-              <SanctuaryRouter />
-            </ChromeProvider>
-          </AppProvider>
-        </RemoteConfigProvider>
-      </ErrorBoundary>
-    </MotionConfig>
+    <LazyMotion features={domMax}>
+      <MotionConfig reducedMotion="user">
+        <ErrorBoundary>
+          <RemoteConfigProvider>
+            <AppProvider>
+              <ChromeProvider>
+                <SanctuaryRouter />
+              </ChromeProvider>
+            </AppProvider>
+          </RemoteConfigProvider>
+        </ErrorBoundary>
+      </MotionConfig>
+    </LazyMotion>
   );
 }
