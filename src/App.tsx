@@ -18,10 +18,11 @@ import { TAB_TITLES } from './components/navigation/navConfig';
 import { AppProvider, useApp, type LearnSubTab, type WorshipSubTab } from './context/AppContext';
 import { ChromeProvider, useChrome } from './context/ChromeContext';
 import { RemoteConfigProvider, useRemoteConfig } from './context/RemoteConfigContext';
-import { getNextTheme } from './data/themes';
+import { App as CapacitorApp } from '@capacitor/app';
+import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
-import { getRuntimePlatform } from './services/nativePlatform';
+import { getRuntimePlatform, isNativeCapacitor, syncNativeStatusBar } from './services/nativePlatform';
 import { parsePlatformVersionPolicy } from './services/remoteConfigService';
 import type { AppTab } from './types/app';
 import {
@@ -149,6 +150,61 @@ const SanctuaryRouter: React.FC = () => {
       window.history.replaceState({}, document.title, cleanUrl);
     }
   }, [setActiveTab]);
+
+  // Handle native Capacitor StatusBar theme sync, deep links (com.ibdalabs.nimat://), & Android back button
+  useEffect(() => {
+    void syncNativeStatusBar(isDarkTheme(state.preferences.theme));
+  }, [state.preferences.theme]);
+
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    let urlHandle: { remove: () => Promise<void> } | null = null;
+    let backHandle: { remove: () => Promise<void> } | null = null;
+
+    void CapacitorApp.addListener('appUrlOpen', (event) => {
+      try {
+        const parsed = new URL(event.url);
+        const resolved = resolveLegacyRoute(
+          parsed.searchParams.get('tab'),
+          parsed.searchParams.get('section'),
+        );
+        if (!resolved) return;
+        if (resolved.worshipTab) {
+          setPendingWorshipTarget({
+            tab: resolved.worshipTab,
+            prayerMode: resolved.prayerMode,
+            dhikrMode: resolved.dhikrMode,
+            fastingZakatMode: resolved.fastingZakatMode,
+          });
+        }
+        if (resolved.legacyWorshipSection) setWorshipSubSection(resolved.legacyWorshipSection);
+        if (resolved.legacyLearnSection) setLearnSubSection(resolved.legacyLearnSection);
+        if (resolved.hubTab) setPendingHubTab(resolved.hubTab);
+        setActiveTab(resolved.tab);
+      } catch {
+        // Ignore malformed deep link URLs
+      }
+    }).then((handle) => {
+      urlHandle = handle;
+    });
+
+    void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if (activeTabRef.current !== 'home') {
+        setActiveTab(activeTabRef.current === 'scholar' ? previousTab : 'home');
+      } else if (canGoBack) {
+        window.history.back();
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    }).then((handle) => {
+      backHandle = handle;
+    });
+
+    return () => {
+      void urlHandle?.remove();
+      void backHandle?.remove();
+    };
+  }, [previousTab, setActiveTab]);
 
   useEffect(() => {
     return installGlobalErrorListeners(() => activeTabRef.current);

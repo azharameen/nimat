@@ -9,10 +9,13 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { isNativeCapacitor, isTauriDesktop } from './nativePlatform';
 import {
   doc,
   enableNetwork,
@@ -242,13 +245,31 @@ export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
   if (
     code === 'auth/popup-closed-by-user' ||
     code === 'auth/cancelled-popup-request' ||
-    rawMessage.includes('popup-closed-by-user')
+    rawMessage.includes('popup-closed-by-user') ||
+    rawMessage.includes('12501') ||
+    rawMessage.toLowerCase().includes('sign_in_cancelled') ||
+    rawMessage.toLowerCase().includes('canceled') ||
+    rawMessage.toLowerCase().includes('cancelled')
   ) {
     return {
       cancelled: true,
       code: code || 'auth/popup-closed-by-user',
       title: 'Sign-in cancelled',
       description: '',
+    };
+  }
+
+  if (
+    code === 'auth/missing-id-token' ||
+    rawMessage.includes('10:') ||
+    rawMessage.toLowerCase().includes('developer_error')
+  ) {
+    return {
+      cancelled: false,
+      code: code || 'auth/native-config-error',
+      title: 'Android Google Sign-In configuration mismatch',
+      description:
+        'Verify SHA-1/SHA-256 is registered in Firebase Console for this build (debug vs. release) and re-download google-services.json with Google Sign-In enabled.',
     };
   }
 
@@ -352,6 +373,20 @@ export async function consumeAuthRedirectResult() {
 
 export async function signInWithGoogle() {
   ensureAppCheckInitialized();
+
+  // Native Android / iOS: embedded WebViews block OAuth popups, so use native Google Sign-In
+  if (isNativeCapacitor()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result.credential?.idToken;
+    if (!idToken) {
+      const err = new Error('Native Google Sign-In did not return an ID token.');
+      (err as { code?: string }).code = 'auth/missing-id-token';
+      throw err;
+    }
+    const credential = GoogleAuthProvider.credential(idToken);
+    return signInWithCredential(auth, credential);
+  }
+
   try {
     return await signInWithPopup(auth, googleProvider);
   } catch (err) {
@@ -359,8 +394,11 @@ export async function signInWithGoogle() {
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: unknown }).code ?? '')
         : '';
-    // In installed standalone PWAs (iOS/Android), fall back cleanly to redirect if popup is blocked
-    if (code === 'auth/popup-blocked' && isStandalonePwaContext()) {
+    // In installed standalone PWAs or Tauri WebViews, fall back cleanly to redirect if popup is blocked
+    if (
+      (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') &&
+      (isStandalonePwaContext() || isTauriDesktop())
+    ) {
       await signInWithRedirect(auth, googleProvider);
       return null;
     }
@@ -369,5 +407,10 @@ export async function signInWithGoogle() {
 }
 
 export async function signOutUser() {
+  if (isNativeCapacitor()) {
+    await FirebaseAuthentication.signOut().catch(() => {
+      // Continue clearing JS auth session even if native sign-out is a no-op
+    });
+  }
   return firebaseSignOut(auth);
 }

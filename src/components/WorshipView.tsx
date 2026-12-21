@@ -17,6 +17,7 @@ import { DAILY_ADHKAR, DHIKR_PRESETS, GLOBAL_CITIES } from '../data/islamicKnowl
 import { useApp, type WorshipSubTab } from '../context/AppContext';
 import { useFilteredList } from '../hooks/useReusableLogic';
 import { clampHijriOffset, getHijriDate } from '../services/hijriCalendar';
+import { triggerNativeHaptic } from '../services/nativePlatform';
 import {
   computeDailyPrayerSchedule,
   formatTimeZoneShort,
@@ -471,13 +472,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
     const rippleId = Date.now() + Math.random();
     setRipples((prev) => [...prev.slice(-3), rippleId]);
 
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(nextCount === customTarget ? [30, 50, 30] : 14);
-      } catch {
-        // Ignore on desktop browsers
-      }
-    }
+    void triggerNativeHaptic(nextCount === customTarget ? 'success' : 'medium');
     if (nextCount === customTarget) {
       setCelebratingMilestone(true);
       if (milestoneTimerRef.current !== null) {

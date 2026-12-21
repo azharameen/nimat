@@ -22,6 +22,7 @@ import { BUNDLED_SURAHS, RECITERS, SURAHS } from '../data/surahs';
 import { useApp } from '../context/AppContext';
 import { useHotkeys } from '../hooks/useReusableLogic';
 import { audioController, type AudioPlaybackState } from '../services/audioController';
+import { triggerNativeHaptic } from '../services/nativePlatform';
 import {
   buildVerseQuizQuestion,
   computeJuzMasteryMap,
@@ -73,13 +74,7 @@ const SwipeableHifzCard: React.FC<{
 
     if (!swipedRight && !swipedLeft) return;
 
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(12);
-      } catch {
-        // Ignore on desktop browsers
-      }
-    }
+    void triggerNativeHaptic('medium');
     onSwipeRate(swipedRight ? 4 : 1);
   };
 

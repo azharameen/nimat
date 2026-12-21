@@ -2,6 +2,13 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-21 — Native Google Sign-In, Haptics, Local Notifications, Deep Links & Back Button
+- Installed Capacitor 9 plugins (`@capacitor-firebase/authentication`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/app`, `@capacitor/status-bar`).
+- Fixed Android/iOS Google Sign-In in `src/services/firebase.ts` using `FirebaseAuthentication.signInWithGoogle()` + `signInWithCredential` (and Tauri Desktop redirect fallback + native sign-out + Android SHA-1/Web Client ID error diagnostics).
+- Added `triggerNativeHaptic` & `syncNativeStatusBar` in `src/services/nativePlatform.ts` and wired them into Tasbeeh (`WorshipView`), `HifzStudio`, `MushafBookView`, and `App.tsx`.
+- Added native `@capacitor/local-notifications` permission & delivery support in `src/services/messagingService.ts`.
+- Wired `@capacitor/app` deep links (`com.ibdalabs.nimat://`) and Android hardware back-button navigation in `src/App.tsx`.
+
 ## 2026-12-21 — Phase 4 Native Companion Scaffolds (Wear OS, Android TV, watchOS, tvOS)
 - Scaffolded 4 isolated, 100% ad-free companion targets without altering existing Capacitor `android/` or `ios/` CI builds:
   - **Wear OS** (`android/wear/` — `com.ibdalabs.nimat.wear`): Kotlin + Jetpack Compose, wrist-haptic Tasbeeh, Next Salah & Qibla cards.

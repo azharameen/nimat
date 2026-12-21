@@ -1,3 +1,6 @@
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { StatusBar, Style } from '@capacitor/status-bar';
+
 export type RuntimePlatform = 'web' | 'android' | 'ios' | 'desktop';
 
 interface CapacitorLike {
@@ -57,4 +60,40 @@ export function getRuntimePlatform(): RuntimePlatform {
     }
   }
   return 'web';
+}
+
+export async function triggerNativeHaptic(
+  kind: 'light' | 'medium' | 'success' = 'light',
+): Promise<void> {
+  if (isNativeCapacitor()) {
+    try {
+      if (kind === 'success') {
+        await Haptics.notification({ type: NotificationType.Success });
+      } else {
+        await Haptics.impact({
+          style: kind === 'medium' ? ImpactStyle.Medium : ImpactStyle.Light,
+        });
+      }
+      return;
+    } catch {
+      // Fall through to Web Vibration API if plugin is unavailable
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    try {
+      navigator.vibrate(kind === 'success' ? [30, 50, 30] : kind === 'medium' ? 14 : 8);
+    } catch {
+      // Ignore on unsupported browsers
+    }
+  }
+}
+
+export async function syncNativeStatusBar(isDark: boolean): Promise<void> {
+  if (!isNativeCapacitor()) return;
+  try {
+    await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+  } catch {
+    // Non-fatal on platforms without StatusBar control
+  }
 }

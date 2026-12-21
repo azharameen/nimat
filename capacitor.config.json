@@ -10,6 +10,10 @@
     "SplashScreen": {
       "launchAutoHide": true,
       "backgroundColor": "#F7EFDB"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": ["google.com"]
     }
   }
 }

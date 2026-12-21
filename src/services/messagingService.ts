@@ -1,3 +1,4 @@
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
   deleteToken,
@@ -11,6 +12,7 @@ import { CANONICAL_ISLAMIC_EVENTS } from '../data/islamicEvents';
 import type { PushRegistrationState, UserPreferences } from '../types/app';
 import { app, auth, db, getVapidKey, handleFirestoreError, OperationType } from './firebase';
 import { clampHijriOffset, getHijriDate } from './hijriCalendar';
+import { isNativeCapacitor } from './nativePlatform';
 import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './prayerService';
 import { getTodayDateKey } from './syncRepository';
 import {
@@ -47,6 +49,31 @@ function getOrCreateDeviceDocId(): string {
 }
 
 export async function getPushSupportState(): Promise<PushRegistrationState> {
+  if (isNativeCapacitor()) {
+    try {
+      const perm = await LocalNotifications.checkPermissions();
+      const mapped: NotificationPermission =
+        perm.display === 'granted'
+          ? 'granted'
+          : perm.display === 'denied'
+            ? 'denied'
+            : 'default';
+      return {
+        supported: true,
+        vapidConfigured: true,
+        permission: mapped,
+        tokenRegistered: mapped === 'granted',
+      };
+    } catch {
+      return {
+        supported: false,
+        vapidConfigured: false,
+        permission: 'unsupported',
+        tokenRegistered: false,
+      };
+    }
+  }
+
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return {
       supported: false,
@@ -146,6 +173,29 @@ export async function enableNotificationsAndPush(
   preferences: UserPreferences,
   onForegroundPush?: (title: string, body: string) => void,
 ): Promise<{ granted: boolean; fcmRegistered: boolean; reason?: string }> {
+  if (isNativeCapacitor()) {
+    try {
+      let perm = await LocalNotifications.checkPermissions();
+      if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') {
+        perm = await LocalNotifications.requestPermissions();
+      }
+      if (perm.display === 'granted') {
+        return { granted: true, fcmRegistered: false };
+      }
+      return {
+        granted: false,
+        fcmRegistered: false,
+        reason: 'Notification permission was not granted.',
+      };
+    } catch {
+      return {
+        granted: false,
+        fcmRegistered: false,
+        reason: 'Unable to request native notification permission.',
+      };
+    }
+  }
+
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return {
       granted: false,
@@ -288,6 +338,22 @@ function markReminderSent(todayKey: string, key: string): void {
 }
 
 function dispatchBrowserNotification(title: string, body: string): void {
+  if (isNativeCapacitor()) {
+    void LocalNotifications.schedule({
+      notifications: [
+        {
+          id: Math.abs(Date.now() % 2_000_000_000),
+          title,
+          body,
+          schedule: { at: new Date(Date.now() + 250) },
+        },
+      ],
+    }).catch(() => {
+      // Fallback handled by caller toast
+    });
+    return;
+  }
+
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   try {

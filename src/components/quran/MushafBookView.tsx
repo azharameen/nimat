@@ -3,6 +3,7 @@ import { BookOpenText, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { useOptionalChrome } from '../../context/ChromeContext';
 import { getJuzForMushafPage, getSurahStartPage, JUZ_METADATA, SURAHS } from '../../data/surahs';
 import { audioController } from '../../services/audioController';
+import { triggerNativeHaptic } from '../../services/nativePlatform';
 import { buildMushafPageBlocks, buildMushafPageMeta } from '../../services/mushafLayout';
 import {
   getSajdahMeta,
@@ -882,13 +883,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
 
     if (targetPage === activeVisiblePage) return;
 
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(8);
-      } catch {
-        // Ignore on browsers without haptics
-      }
-    }
+    void triggerNativeHaptic('light');
     onJumpToPage(targetPage);
   };
 
