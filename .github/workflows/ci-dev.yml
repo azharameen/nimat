@@ -24,7 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -47,6 +47,7 @@ jobs:
     needs: ci-verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: development
 
     steps:
       - name: Checkout repository
@@ -82,7 +83,7 @@ jobs:
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         if: steps.check.outputs.ready == 'true'
         uses: actions/setup-node@v4
         with:
