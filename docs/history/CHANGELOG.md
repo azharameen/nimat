@@ -2,6 +2,9 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Free Rolling `dev-latest` Multi-Platform Pre-Release on `main`
+- Expanded `.github/workflows/ci-dev.yml` to publish **\$0-cost** development builds on every `main` push under a rolling **`dev-latest` GitHub Pre-release** (`prepare-dev-release`, `web-pwa-dev`, `android-debug-appdist` + `.apk` upload, and 3-OS `desktop-dev-release` for Windows/macOS/Linux via Tauri v2) — keeping Cloud Run / App Hosting strictly on `release` to avoid dev Cloud Build / Artifact Registry charges.
+
 ## 2026-12-22 — Direct GitHub Releases Links & Signed APK Release Artifact
 - Updated `src/data/platformsCatalog.ts` directly (avoiding unnecessary Remote Config JSON overhead): `web-pwa` links to `https://nimat-678270213339.asia-southeast1.run.app`, and `android`, `windows`, `macos`, and `linux` link directly to `https://github.com/azharameen/nimat/releases/latest` (`beta` status until official Play/Store launch). Kept `ios-ipados`, `wear-os`, `apple-watch`, `android-tv`, and `apple-tv` as `coming_soon`.
 - Updated `android-release` in `.github/workflows/release-multiplatform.yml` to build and attach **both** signed `.aab` and signed `.apk` (+ `.sha256`) to every GitHub Release.

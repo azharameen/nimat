@@ -1,4 +1,4 @@
-name: CI Dev & Android App Distribution
+name: CI Dev & Multi-Platform Dev Pre-Release
 
 on:
   push:
@@ -7,6 +7,12 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      build_desktop:
+        description: 'Build Windows, macOS & Linux Dev Desktop installers'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -42,12 +48,95 @@ jobs:
       - name: Verify production bundle builds cleanly
         run: npm run build
 
-  android-debug-appdist:
-    name: Android Debug APK (Firebase App Distribution)
+  prepare-dev-release:
+    name: Prepare Rolling dev-latest Pre-Release
     needs: ci-verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build_desktop: ${{ steps.meta.outputs.build_desktop }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Compute dev version & update rolling dev-latest release
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          DEV_VERSION="${PKG_VERSION}-dev.${{ github.run_number }}"
+          echo "version=${DEV_VERSION}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "build_desktop=${{ inputs.build_desktop }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_desktop=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f dev-latest "${{ github.sha }}"
+          git push origin refs/tags/dev-latest --force
+
+          NOTES="Rolling development pre-release **v${DEV_VERSION}** from \`main\` (\`${{ github.sha }}\`). Connected strictly to the **Development** Firestore database."
+          if gh release view dev-latest >/dev/null 2>&1; then
+            gh release edit dev-latest \
+              --title "Nimat Dev (dev-latest · v${DEV_VERSION})" \
+              --notes "$NOTES" \
+              --prerelease
+          else
+            gh release create dev-latest \
+              --title "Nimat Dev (dev-latest · v${DEV_VERSION})" \
+              --notes "$NOTES" \
+              --prerelease
+          fi
+
+  web-pwa-dev:
+    name: Web PWA Dev Archive
+    needs: prepare-dev-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Dev Web/PWA bundle
+        env:
+          VITE_FIREBASE_APP_ENV: development
+          VITE_APP_VERSION: ${{ needs.prepare-dev-release.outputs.version }}
+        run: npm run build
+
+      - name: Package & upload Dev Web archive to dev-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tar -czf nimat-web-dev-latest.tar.gz -C dist .
+          sha256sum nimat-web-dev-latest.tar.gz > nimat-web-dev-latest.tar.gz.sha256
+          gh release upload dev-latest nimat-web-dev-latest.tar.gz nimat-web-dev-latest.tar.gz.sha256 --clobber
+
+  android-debug-appdist:
+    name: Android Debug APK (App Distribution + dev-latest)
+    needs: prepare-dev-release
     runs-on: ubuntu-latest
     environment: development
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -105,21 +194,19 @@ jobs:
       - name: Build Vite dev bundle and sync Capacitor
         if: steps.check.outputs.ready == 'true'
         run: |
-          PKG_VERSION=$(node -p "require('./package.json').version")
-          APP_VERSION="${PKG_VERSION}-dev.${{ github.run_number }}"
-          echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
           VITE_FIREBASE_APP_ENV=development \
-          VITE_APP_VERSION="${APP_VERSION}" \
+          VITE_APP_VERSION="${{ needs.prepare-dev-release.outputs.version }}" \
           npm run build
           npx cap sync android
 
-      - name: Build Debug APK and upload to Firebase App Distribution
+      - name: Build Debug APK and upload to App Distribution + dev-latest
         if: steps.check.outputs.ready == 'true'
         env:
           GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           APP_DIST_APP_ID: ${{ secrets.FIREBASE_APP_DIST_APP_ID_DEV }}
           FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEV }}
           GOOGLE_APPLICATION_CREDENTIALS: /tmp/firebase-sa-dev.json
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           umask 077
           trap 'rm -f android/app/google-services.json /tmp/firebase-sa-dev.json' EXIT
@@ -138,5 +225,57 @@ jobs:
           npx firebase-tools@latest appdistribution:distribute "$APK_PATH" \
             --app "$APP_DIST_APP_ID" \
             --groups "internal-qa" \
-            --release-notes "Dev build ${APP_VERSION} (${{ github.sha }})" \
+            --release-notes "Dev build ${{ needs.prepare-dev-release.outputs.version }} (${{ github.sha }})" \
             --non-interactive
+
+          cp "$APK_PATH" nimat-android-dev-latest.apk
+          sha256sum nimat-android-dev-latest.apk > nimat-android-dev-latest.apk.sha256
+          gh release upload dev-latest nimat-android-dev-latest.apk nimat-android-dev-latest.apk.sha256 --clobber
+
+  desktop-dev-release:
+    name: Desktop Dev (${{ matrix.os }})
+    needs: prepare-dev-release
+    if: needs.prepare-dev-release.outputs.build_desktop == 'true'
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux dependencies (Ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build and upload Tauri Dev installers to dev-latest
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_FIREBASE_APP_ENV: development
+          VITE_APP_VERSION: ${{ needs.prepare-dev-release.outputs.version }}
+        with:
+          tagName: dev-latest
+          releaseName: 'Nimat Dev (dev-latest · v${{ needs.prepare-dev-release.outputs.version }})'
+          releaseDraft: false
+          prerelease: true
+          args: --no-sign

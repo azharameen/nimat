@@ -29,9 +29,9 @@ Canonical template: `.env.example` (never commit real secrets).
 See [ADR-0016](../decisions/0016-single-project-nimat-ai-dual-app-release.md).
 - **Development (AI Studio default)**: Uses `firebase-applet-config.json` (AI Studio dev web app `…a740fe`, Firestore DB `ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438`) and `firebase.json` + `firestore.indexes.json`.
 - **Production (`nimat-web` on Firebase App Hosting)**: Uses `apphosting.yaml` (`BUILD` scope for public `VITE_FIREBASE_*` vars including `nimat-web`'s `VITE_FIREBASE_APP_ID`; `RUNTIME` scope for `FIREBASE_PROJECT_ID=nimat-ai`, `FIREBASE_DATABASE_ID=(default)`, and `GEMINI_API_KEY` secret). Default domain is `https://<backend-id>--nimat-ai.<region>.hosted.app` (custom domain with free SSL can be connected in App Hosting).
-- **GitHub Branching & CI/CD (`.github/workflows/deploy-prod.yml`)**:
-  - **`main` (default dev branch)**: Matches AI Studio GitHub sync; runs unit tests, TypeScript check, Firestore rules lint, and build verification only (no deploy; AI Studio manages dev DB rules).
-  - **`release` (protected production branch)**: Merging a PR from `main` → `release` runs CI checks, deploys shared `firestore.rules` + `firestore.indexes.standard.json` to `nimat-ai` `(default)` via `FIREBASE_SERVICE_ACCOUNT_PROD` (GitHub Environment `production`), and triggers the connected Firebase App Hosting rollout.
+- **GitHub Branching & CI/CD (`ci-dev.yml` + `deploy-prod.yml` + `release-multiplatform.yml`)**:
+  - **`main` (default dev branch)**: Matches AI Studio GitHub sync; runs CI verification and publishes **\$0-cost** rolling **`dev-latest` GitHub Pre-release** builds (Web/PWA Dev archive, Android `.debug` APK via Firebase App Distribution + `dev-latest`, and Windows/macOS/Linux Tauri Dev installers) — never deploys Cloud Run on `main`.
+  - **`release` (protected production branch)**: Merging a PR from `main` → `release` runs CI checks, deploys shared `firestore.rules` + `firestore.indexes.standard.json` to `nimat-ai` `(default)` via `FIREBASE_SERVICE_ACCOUNT_PROD` (GitHub Environment `production`), tags `vX.Y.Z`, triggers Firebase App Hosting, and runs `release-multiplatform.yml`.
 - **Android Builds (Capacitor)**:
   - Debug (dev DB): `npm run build:mobile:debug`
   - Release (`(default)` prod DB): `VITE_FIREBASE_APP_ID=1:678270213339:web:<NIMAT_WEB_APP_ID> npm run build:mobile:release`
