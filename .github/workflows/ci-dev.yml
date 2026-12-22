@@ -230,7 +230,23 @@ jobs:
 
           cp "$APK_PATH" nimat-android-dev-latest.apk
           sha256sum nimat-android-dev-latest.apk > nimat-android-dev-latest.apk.sha256
-          gh release upload dev-latest nimat-android-dev-latest.apk nimat-android-dev-latest.apk.sha256 --clobber
+          UPLOAD_FILES="nimat-android-dev-latest.apk nimat-android-dev-latest.apk.sha256"
+
+          WEAR_APK="android/wear/build/outputs/apk/debug/wear-debug.apk"
+          if [ -f "$WEAR_APK" ]; then
+            cp "$WEAR_APK" nimat-wear-dev-latest.apk
+            sha256sum nimat-wear-dev-latest.apk > nimat-wear-dev-latest.apk.sha256
+            UPLOAD_FILES="$UPLOAD_FILES nimat-wear-dev-latest.apk nimat-wear-dev-latest.apk.sha256"
+          fi
+
+          TV_APK="android/tv/build/outputs/apk/debug/tv-debug.apk"
+          if [ -f "$TV_APK" ]; then
+            cp "$TV_APK" nimat-tv-dev-latest.apk
+            sha256sum nimat-tv-dev-latest.apk > nimat-tv-dev-latest.apk.sha256
+            UPLOAD_FILES="$UPLOAD_FILES nimat-tv-dev-latest.apk nimat-tv-dev-latest.apk.sha256"
+          fi
+
+          gh release upload dev-latest $UPLOAD_FILES --clobber
 
   desktop-dev-release:
     name: Desktop Dev (${{ matrix.os }})

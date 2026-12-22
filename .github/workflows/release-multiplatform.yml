@@ -247,7 +247,7 @@ jobs:
             "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
 
           chmod +x android/gradlew
-          (cd android && ./gradlew bundleRelease assembleRelease --no-daemon)
+          (cd android && ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon)
 
           AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
@@ -373,13 +373,76 @@ jobs:
           prerelease: false
 
   watch-tv-release:
-    name: Watch & TV Targets (Phase 4 Placeholder)
+    name: Android Watch (Wear OS) & TV Release
     needs: prepare
     if: needs.prepare.outputs.release_watch == 'true' || needs.prepare.outputs.release_tv == 'true'
     runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
 
     steps:
-      - name: Log Phase 4 skip status
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check Android signing secrets
+        id: check
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "::notice::Phase 4 native targets (android/wear, ios/WatchApp, android/tv, ios/TVApp) are not scaffolded yet; skipping."
-          echo "Selected flags — release_watch=${{ needs.prepare.outputs.release_watch }}, release_tv=${{ needs.prepare.outputs.release_tv }}"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Wear OS / Android TV release: Android signing secrets not configured."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java 21
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build and upload signed Wear OS & Android TV APKs
+        if: steps.check.outputs.ready == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          umask 077
+          trap 'rm -f android/app/upload-keystore.jks android/key.properties' EXIT
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
+            "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+
+          TASKS=""
+          [ "${{ needs.prepare.outputs.release_watch }}" = "true" ] && TASKS="$TASKS :wear:assembleRelease"
+          [ "${{ needs.prepare.outputs.release_tv }}" = "true" ] && TASKS="$TASKS :tv:assembleRelease"
+
+          chmod +x android/gradlew
+          (cd android && ./gradlew $TASKS --no-daemon)
+
+          UPLOAD_FILES=""
+          if [ "${{ needs.prepare.outputs.release_watch }}" = "true" ] && [ -f "android/wear/build/outputs/apk/release/wear-release.apk" ]; then
+            cp "android/wear/build/outputs/apk/release/wear-release.apk" "nimat-wear-${TAG}.apk"
+            sha256sum "nimat-wear-${TAG}.apk" > "nimat-wear-${TAG}.apk.sha256"
+            UPLOAD_FILES="$UPLOAD_FILES nimat-wear-${TAG}.apk nimat-wear-${TAG}.apk.sha256"
+          fi
+          if [ "${{ needs.prepare.outputs.release_tv }}" = "true" ] && [ -f "android/tv/build/outputs/apk/release/tv-release.apk" ]; then
+            cp "android/tv/build/outputs/apk/release/tv-release.apk" "nimat-tv-${TAG}.apk"
+            sha256sum "nimat-tv-${TAG}.apk" > "nimat-tv-${TAG}.apk.sha256"
+            UPLOAD_FILES="$UPLOAD_FILES nimat-tv-${TAG}.apk nimat-tv-${TAG}.apk.sha256"
+          fi
+          if [ -n "$UPLOAD_FILES" ]; then
+            gh release upload "$TAG" $UPLOAD_FILES --clobber
+          fi
+          echo "::notice::Apple Watch (watchOS) & Apple tvOS targets remain in ios/WatchApp & ios/TVApp for Xcode on macOS."

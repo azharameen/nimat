@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Linked Wear OS (`:wear`) & Android TV (`:tv`) into Android Gradle & CI
+- Included `:wear` (`com.ibdalabs.nimat.wear`) and `:tv` (`com.ibdalabs.nimat.tv`) in `android/settings.gradle`, added Kotlin/Compose Gradle plugins (`2.2.10`) in `android/build.gradle`, and configured `.debug` suffix + `key.properties` signing + `proguard-rules.pro` for both modules (zero Firebase app registration needed for `:wear` / `:tv`).
+- Updated `.github/workflows/ci-dev.yml` (`dev-latest`) and `.github/workflows/release-multiplatform.yml` (`watch-tv-release`) to build and upload `nimat-wear-*` and `nimat-tv-*` APKs automatically.
+- Updated `wear-os` and `android-tv` in `src/data/platformsCatalog.ts` to `beta` linking to `https://github.com/azharameen/nimat/releases/latest`.
+
 ## 2026-12-22 — Phase 4 Live Watch Sync & Offline TV Prayer Calculators
 - **Wear OS (`android/wear/`)**: Added `WearDataSyncManager.kt` (Wear Data Layer `/nimat/prayer-schedule`, `/nimat/qibla`, `/nimat/tasbeeh` + `computeMakkahBearing`) wired into `MainActivity.kt` and `WearHomeScreen.kt`.
 - **Android TV (`android/tv/`)**: Added pure-Kotlin `PrayerTimeCalculator.kt` (astronomical Fajr–Isha + Sunrise + 8 global city presets + `HH:mm:ss` Next Salah countdown) and D-pad-focusable `CitySwitcherBar` in `TvDashboardScreen.kt`.
