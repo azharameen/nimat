@@ -15,6 +15,7 @@ import {
   verifyFirebaseIdToken,
   type VerifiedFirebaseUser,
 } from './server/entitlementGuard.ts';
+import { registerTvPairingRoutes } from './server/tvPairing.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -619,6 +620,8 @@ async function createServer() {
     invalidateServerConfigCache();
     res.json({ ok: true });
   });
+
+  registerTvPairingRoutes(app);
 
   async function authorizeAiRoute(
     req: Request,

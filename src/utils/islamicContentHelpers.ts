@@ -51,7 +51,8 @@ export function getForbiddenFastingNotice(
   return null;
 }
 
-export function isWhiteDay(hijriDay: number): boolean {
+export function isWhiteDay(hijriDay: number, hijriMonth?: number): boolean {
+  if (hijriMonth === 12 && hijriDay === 13) return false;
   return hijriDay === 13 || hijriDay === 14 || hijriDay === 15;
 }
 

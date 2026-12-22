@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Phase 2 Server TV Pairing (`/api/tv/*`), Prohibited-Fasting Guards & Conflict-Resolution Merges
+- **Firestore Rules (`firestore.rules`)**: Locked `/tv_pairings/{sessionId}`, `/tv_pairing_codes/{code}`, and `/tv_channels/{channelId}` as server-only (`allow read, write: if false`), added owner-scoped `/shared_schedules/{scheduleId}`, and permitted `lastReviewedAt` on `hifzCards` plus `countsByDeviceAndPreset` / `resetEpochs` on `dhikrStats`.
+- **Server TV Pairing & Schedule API (`server/tvPairing.ts`, `server.ts`, `src/types/app.ts`)**: Added `POST /api/tv/pair/{init,claim,poll}`, `GET /api/tv/schedule` (`<channelId>.<secret>` token auth with `ownerUid` stripped), and `POST /api/tv/channel/revoke` using IAM OAuth2 service credentials, 300s TTL, rate limiters, and 5-attempt lockout. Wired pairing & revocation into `LinkedDevicesPanel.tsx`.
+- **Prohibited-Fasting Suppression & Sync Merges (`src/services/hijriCalendar.ts`, `src/utils/islamicContentHelpers.ts`, `src/services/messagingService.ts`, `src/utils/syncConflictMerge.ts`, `src/services/syncRepository.ts`)**: Suppressed White Day (13 Dhul Hijjah) and Mon/Thu Sunnah fasts on Eid al-Fitr & 10–13 Dhul Hijjah; added per-device Dhikr Pn-Counter merge with 8-device `'legacy'` folding, multi-day dirty write-back, Hifz `(lastReviewedAt, repetitions)` dominance, and Note `updatedAt` LWW, all covered by `tests/core.test.ts`.
+
 ## 2026-12-22 — Phase 1 Multi-Device Linking, Watch Normalization Adapter & Linked Devices UI
 - **Firestore Rules (`firestore.rules`)**: Added `/users/{userId}/devices/{deviceId}` single-owner schema & bounds validation and expanded `isValidPushToken` platform whitelist (`web`, `pwa`, `android`, `ios`, `desktop`).
 - **Types, Watch Adapter & Sync (`src/types/app.ts`, `src/utils/watchSyncAdapter.ts`, `src/services/syncRepository.ts`)**: Added `LinkedDeviceRecord`, `WatchPrayerSyncPayload`, `WatchTasbeehDeltaPayload`, `adaptWatchTasbeehMessage` (v1/v2 normalization + idempotent cursor), and `/users/{uid}/devices` CRUD helpers.

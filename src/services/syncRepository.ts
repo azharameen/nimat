@@ -1,4 +1,9 @@
 import {
+  mergeDhikrDeviceStats,
+  mergeHifzCardDeterministic,
+  mergeReflectionNoteDeterministic,
+} from '../utils/syncConflictMerge';
+import {
   collection,
   deleteDoc,
   doc,
@@ -1037,6 +1042,9 @@ function buildHifzUpdateFields(card: HifzCard): Record<string, unknown> {
     repetitions: Number(card.repetitions) || 0,
     nextReviewAt: Number(card.nextReviewAt) || Date.now(),
     masteryPercent: Math.max(0, Math.min(100, Math.round(card.masteryPercent || 0))),
+    ...(typeof card.lastReviewedAt === 'number' && Number.isFinite(card.lastReviewedAt)
+      ? { lastReviewedAt: Math.max(0, Math.round(card.lastReviewedAt)) }
+      : {}),
   };
 }
 
@@ -1062,6 +1070,10 @@ function buildDhikrDocPayload(uid: string, stat: DailyDhikrStat): Record<string,
     totalCount: Math.min(1_000_000, Math.max(0, Math.round(stat.totalCount || 0))),
     countsByPreset: safeCounts,
     completedAdhkarIds: Array.from(new Set(stat.completedAdhkarIds)).slice(0, 100),
+    ...(stat.countsByDeviceAndPreset
+      ? { countsByDeviceAndPreset: stat.countsByDeviceAndPreset }
+      : {}),
+    ...(stat.resetEpochs ? { resetEpochs: stat.resetEpochs } : {}),
     updatedAt: serverTimestamp(),
   };
 }
@@ -1341,6 +1353,9 @@ function mapHifzDoc(docSnap: QueryDocumentSnapshot<DocumentData>, localCard?: Hi
     repetitions: Number(d.repetitions ?? 0),
     nextReviewAt: Number(d.nextReviewAt ?? Date.now()),
     masteryPercent: Number(d.masteryPercent ?? 10),
+    ...(typeof d.lastReviewedAt === 'number' && Number.isFinite(d.lastReviewedAt)
+      ? { lastReviewedAt: d.lastReviewedAt }
+      : {}),
     createdAt: d.createdAt?.toMillis?.() ?? Date.now(),
   };
 }
@@ -1367,6 +1382,17 @@ function mapDhikrDoc(docSnap: QueryDocumentSnapshot<DocumentData>): DailyDhikrSt
     completedAdhkarIds: Array.isArray(d.completedAdhkarIds)
       ? (d.completedAdhkarIds as string[])
       : [],
+    ...(d.countsByDeviceAndPreset && typeof d.countsByDeviceAndPreset === 'object'
+      ? {
+          countsByDeviceAndPreset: d.countsByDeviceAndPreset as Record<
+            string,
+            Record<string, number>
+          >,
+        }
+      : {}),
+    ...(d.resetEpochs && typeof d.resetEpochs === 'object'
+      ? { resetEpochs: d.resetEpochs as Record<string, number> }
+      : {}),
   };
 }
 
@@ -1874,54 +1900,63 @@ export async function loadAndMergeCloudState(
       bookmarkMap.set(docSnap.id, mapBookmarkDoc(docSnap));
     });
 
-    // Merge Hifz cards
+    // Merge Hifz cards with deterministic (lastReviewedAt, repetitions) dominance
     const hifzMap = new Map<string, HifzCard>();
     for (const c of localState.hifzCards) {
       hifzMap.set(toSafeFirestoreId(c.id), { ...c, id: toSafeFirestoreId(c.id) });
     }
     const cloudHifzIds = getOrCreateIdSet(knownCloudHifzIdsByUid, uid);
     cloudHifzIds.clear();
+    const hifzWriteBackIds = new Set<string>();
     hifzSnap.forEach((docSnap) => {
-      const d = docSnap.data();
       cloudHifzIds.add(docSnap.id);
       const localCard = hifzMap.get(docSnap.id);
-      const cloudReps = Number(d.repetitions ?? 0);
-      if (!localCard || cloudReps >= localCard.repetitions) {
-        hifzMap.set(docSnap.id, mapHifzDoc(docSnap, localCard));
+      const cloudCard = mapHifzDoc(docSnap, localCard);
+      const { winner, shouldWriteBackToCloud } = mergeHifzCardDeterministic(localCard, cloudCard);
+      if (winner) {
+        hifzMap.set(docSnap.id, winner);
+        if (shouldWriteBackToCloud) {
+          hifzWriteBackIds.add(docSnap.id);
+        }
       }
     });
 
-    // Merge reflection notes
+    // Merge reflection notes with deterministic updatedAt LWW
     const noteMap = new Map<string, ReflectionNote>();
     for (const n of localState.notes) {
       noteMap.set(toSafeFirestoreId(n.id), { ...n, id: toSafeFirestoreId(n.id) });
     }
     const cloudNoteIds = getOrCreateIdSet(knownCloudNoteIdsByUid, uid);
     cloudNoteIds.clear();
+    const noteWriteBackIds = new Set<string>();
     notesSnap.forEach((docSnap) => {
       cloudNoteIds.add(docSnap.id);
-      noteMap.set(docSnap.id, mapNoteDoc(docSnap));
+      const localNote = noteMap.get(docSnap.id);
+      const cloudNote = mapNoteDoc(docSnap);
+      const { winner, shouldWriteBackToCloud } = mergeReflectionNoteDeterministic(
+        localNote,
+        cloudNote,
+      );
+      if (winner) {
+        noteMap.set(docSnap.id, winner);
+        if (shouldWriteBackToCloud) {
+          noteWriteBackIds.add(docSnap.id);
+        }
+      }
     });
 
-    // Merge Dhikr stats
+    // Merge Dhikr stats via per-device Pn/G-Counter with 8-bucket legacy folding
+    const currentDeviceId = getOrCreateCurrentDeviceId();
     const mergedDhikr: Record<string, DailyDhikrStat> = { ...localState.dhikrByDate };
     const cloudDhikrByKey = new Map<string, DailyDhikrStat>();
     dhikrSnap.forEach((docSnap) => {
       const mapped = mapDhikrDoc(docSnap);
       cloudDhikrByKey.set(mapped.dateKey, mapped);
       const localDay = mergedDhikr[mapped.dateKey];
-      const mergedCounts: Record<string, number> = {
-        ...(localDay?.countsByPreset ?? {}),
-        ...mapped.countsByPreset,
-      };
-      mergedDhikr[mapped.dateKey] = {
-        dateKey: mapped.dateKey,
-        totalCount: Math.max(mapped.totalCount, localDay?.totalCount ?? 0),
-        countsByPreset: mergedCounts,
-        completedAdhkarIds: Array.from(
-          new Set([...(localDay?.completedAdhkarIds ?? []), ...mapped.completedAdhkarIds]),
-        ),
-      };
+      const mergedDay = mergeDhikrDeviceStats(localDay, mapped, currentDeviceId);
+      if (mergedDay) {
+        mergedDhikr[mapped.dateKey] = mergedDay;
+      }
     });
 
     const prunedDhikr = pruneDhikrByDate(mergedDhikr, DHIKR_MAX_LOCAL_DAYS);
@@ -1982,10 +2017,11 @@ export async function loadAndMergeCloudState(
     }
 
     for (const c of hifzMap.values()) {
-      if (cloudHifzIds.has(c.id)) continue;
+      const isExistingCloud = cloudHifzIds.has(c.id);
+      if (isExistingCloud && !hifzWriteBackIds.has(c.id)) continue;
       const ref = doc(db, 'users', uid, 'hifzCards', c.id);
-      let existsOnCloud = false;
-      if (hifzHasMore) {
+      let existsOnCloud = isExistingCloud;
+      if (!isExistingCloud && hifzHasMore) {
         const snap = await getDoc(ref);
         existsOnCloud = snap.exists();
       }
@@ -2009,10 +2045,11 @@ export async function loadAndMergeCloudState(
     }
 
     for (const n of noteMap.values()) {
-      if (cloudNoteIds.has(n.id)) continue;
+      const isExistingCloud = cloudNoteIds.has(n.id);
+      if (isExistingCloud && !noteWriteBackIds.has(n.id)) continue;
       const ref = doc(db, 'users', uid, 'notes', n.id);
-      let existsOnCloud = false;
-      if (notesHasMore) {
+      let existsOnCloud = isExistingCloud;
+      if (!isExistingCloud && notesHasMore) {
         const snap = await getDoc(ref);
         existsOnCloud = snap.exists();
       }
@@ -2035,26 +2072,27 @@ export async function loadAndMergeCloudState(
       }
     }
 
-    const todayKey = getTodayDateKey();
-    const todayStat = prunedDhikr[todayKey];
-    if (todayStat) {
-      const cloudToday = cloudDhikrByKey.get(todayKey);
+    // Multi-day offline write-back for all dirty dhikrByDate keys in the sync window
+    for (const [dk, dayStat] of Object.entries(prunedDhikr)) {
+      const cloudDay = cloudDhikrByKey.get(dk);
       const needsDhikrSync =
-        !cloudToday ||
+        !cloudDay ||
         JSON.stringify({
-          totalCount: cloudToday.totalCount,
-          countsByPreset: cloudToday.countsByPreset,
-          completedAdhkarIds: cloudToday.completedAdhkarIds,
+          totalCount: cloudDay.totalCount,
+          countsByPreset: cloudDay.countsByPreset,
+          completedAdhkarIds: cloudDay.completedAdhkarIds,
+          countsByDeviceAndPreset: cloudDay.countsByDeviceAndPreset ?? null,
         }) !==
           JSON.stringify({
-            totalCount: todayStat.totalCount,
-            countsByPreset: todayStat.countsByPreset,
-            completedAdhkarIds: todayStat.completedAdhkarIds,
+            totalCount: dayStat.totalCount,
+            countsByPreset: dayStat.countsByPreset,
+            completedAdhkarIds: dayStat.completedAdhkarIds,
+            countsByDeviceAndPreset: dayStat.countsByDeviceAndPreset ?? null,
           });
       if (needsDhikrSync) {
-        const dhikrRef = doc(db, 'users', uid, 'dhikrStats', todayKey);
+        const dhikrRef = doc(db, 'users', uid, 'dhikrStats', dk);
         batchOps.push((batch) => {
-          batch.set(dhikrRef, buildDhikrDocPayload(uid, todayStat), { merge: true });
+          batch.set(dhikrRef, buildDhikrDocPayload(uid, dayStat), { merge: true });
         });
       }
     }

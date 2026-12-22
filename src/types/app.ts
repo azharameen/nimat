@@ -503,6 +503,8 @@ export interface DailyDhikrStat {
   totalCount: number;
   countsByPreset: Record<string, number>;
   completedAdhkarIds: string[];
+  countsByDeviceAndPreset?: Record<string, Record<string, number>>;
+  resetEpochs?: Record<string, number>;
 }
 
 export interface AsmaName {
@@ -996,4 +998,85 @@ export interface PendingTvPairTarget {
   sessionId?: string;
   env?: string;
 }
+
+export interface TvPairingSession {
+  sessionId: string;
+  code: string;
+  pollSecretHash: string;
+  tvDeviceId: string;
+  tvPlatform: 'android_tv' | 'apple_tv';
+  env: 'development' | 'production';
+  failedAttempts: number;
+  status: 'pending' | 'claimed' | 'consumed' | 'locked' | 'expired';
+  claimedByUid?: string;
+  displayMode?: 'household' | 'masjid';
+  scheduleId?: string;
+  handoffChannelId?: string;
+  consumedGraceUntil?: number;
+  expiresAt: number;
+  expireAt: unknown;
+  createdAt: number;
+}
+
+export interface TvPairingCodeIndex {
+  code: string;
+  sessionId: string;
+  env: 'development' | 'production';
+  expiresAt: number;
+  expireAt: unknown;
+}
+
+export interface TvChannelRecord {
+  channelId: string;
+  ownerUid: string;
+  scheduleId: string;
+  tvDeviceId: string;
+  tvPlatform: 'android_tv' | 'apple_tv';
+  env: 'development' | 'production';
+  tokenHash: string;
+  revoked: boolean;
+  createdAt: number;
+  lastPolledAt: number;
+}
+
+export interface SharedDisplaySchedule {
+  id: string;
+  ownerUid: string;
+  displayMode: 'household' | 'masjid';
+  displayTitle: string;
+  location: {
+    name: string;
+    country: string;
+    latitude: number;
+    longitude: number;
+    timeZone?: string;
+    recommendedMethod: string;
+  };
+  prayerMethod: string;
+  asrMadhab: 'shafi' | 'hanafi';
+  prayerOffsets: {
+    fajr: number;
+    dhuhr: number;
+    asr: number;
+    maghrib: number;
+    isha: number;
+  };
+  hijriOffsetDays: number;
+  iqamahOffsetsMinutes?: {
+    fajr: number;
+    dhuhr: number;
+    asr: number;
+    maghrib: number;
+    isha: number;
+  };
+  jumuahTime?: string;
+  masjidNotice?: string;
+  themeMode: 'dark' | 'oled' | 'mushaf' | 'elder';
+  autoNightMode: boolean;
+  elderComfort: boolean;
+  channelRevokedVersion: number;
+  updatedAt: number;
+}
+
+export type PublicSharedDisplaySchedule = Omit<SharedDisplaySchedule, 'ownerUid'>;
 

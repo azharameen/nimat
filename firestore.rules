@@ -369,6 +369,7 @@ service cloud.firestore {
           'repetitions',
           'nextReviewAt',
           'masteryPercent',
+          'lastReviewedAt',
           'createdAt',
           'updatedAt'
         ])
@@ -404,6 +405,7 @@ service cloud.firestore {
         && data.masteryPercent is number
         && data.masteryPercent >= 0
         && data.masteryPercent <= 100
+        && (!('lastReviewedAt' in data) || (data.lastReviewedAt is number && data.lastReviewedAt >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -459,6 +461,8 @@ service cloud.firestore {
           'ownerId',
           'totalCount',
           'countsByPreset',
+          'countsByDeviceAndPreset',
+          'resetEpochs',
           'completedAdhkarIds',
           'updatedAt'
         ])
@@ -472,6 +476,8 @@ service cloud.firestore {
         && data.totalCount <= 1000000
         && data.countsByPreset is map
         && data.countsByPreset.keys().size() <= 30
+        && isOptionalBoundedMap(data, 'countsByDeviceAndPreset', 8)
+        && isOptionalBoundedMap(data, 'resetEpochs', 8)
         && data.completedAdhkarIds is list
         && data.completedAdhkarIds.size() <= 100
         && data.updatedAt is timestamp;
@@ -743,6 +749,76 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSharedDisplaySchedule(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'displayMode',
+          'displayTitle',
+          'location',
+          'prayerMethod',
+          'asrMadhab',
+          'prayerOffsets',
+          'hijriOffsetDays',
+          'themeMode',
+          'autoNightMode',
+          'elderComfort',
+          'channelRevokedVersion',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'displayMode',
+          'displayTitle',
+          'location',
+          'prayerMethod',
+          'asrMadhab',
+          'prayerOffsets',
+          'hijriOffsetDays',
+          'iqamahOffsetsMinutes',
+          'jumuahTime',
+          'masjidNotice',
+          'themeMode',
+          'autoNightMode',
+          'elderComfort',
+          'channelRevokedVersion',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.displayMode is string
+        && data.displayMode in ['household', 'masjid']
+        && data.displayTitle is string
+        && data.displayTitle.size() >= 1
+        && data.displayTitle.size() <= 80
+        && data.location is map
+        && data.location.keys().size() <= 8
+        && data.prayerMethod is string
+        && data.prayerMethod.size() >= 1
+        && data.prayerMethod.size() <= 64
+        && data.asrMadhab is string
+        && data.asrMadhab in ['shafi', 'hanafi']
+        && data.prayerOffsets is map
+        && data.prayerOffsets.keys().size() <= 6
+        && data.hijriOffsetDays is int
+        && data.hijriOffsetDays >= -2
+        && data.hijriOffsetDays <= 2
+        && isOptionalBoundedMap(data, 'iqamahOffsetsMinutes', 5)
+        && isOptionalString(data, 'jumuahTime', 16)
+        && isOptionalString(data, 'masjidNotice', 240)
+        && data.themeMode is string
+        && data.themeMode in ['dark', 'oled', 'mushaf', 'elder']
+        && data.autoNightMode is bool
+        && data.elderComfort is bool
+        && data.channelRevokedVersion is int
+        && data.channelRevokedVersion >= 0
+        && data.updatedAt is int
+        && data.updatedAt >= 0;
+    }
+
     // ===============================================================
     // Global System Configuration (Public Read, Verified Super Admin Write)
     // ===============================================================
@@ -988,6 +1064,7 @@ service cloud.firestore {
             'repetitions',
             'nextReviewAt',
             'masteryPercent',
+            'lastReviewedAt',
             'updatedAt'
           ]);
 
@@ -1053,6 +1130,8 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'totalCount',
             'countsByPreset',
+            'countsByDeviceAndPreset',
+            'resetEpochs',
             'completedAdhkarIds',
             'updatedAt'
           ]);
@@ -1142,6 +1221,63 @@ service cloud.firestore {
           && isValidId(deviceId)
           && isVerifiedOwner(userId);
       }
+    }
+
+    // ===============================================================
+    // Server-Only TV Pairing & Channel Collections (Zero Client Access)
+    // ===============================================================
+    match /tv_pairings/{sessionId} {
+      allow read, write: if false;
+    }
+
+    match /tv_pairing_codes/{code} {
+      allow read, write: if false;
+    }
+
+    match /tv_channels/{channelId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Scoped Shared Display Schedules (Owner-Only Direct Access; TVs via Server)
+    // ===============================================================
+    match /shared_schedules/{scheduleId} {
+      allow list: if false;
+      allow get: if isAuthenticated()
+        && isValidId(scheduleId)
+        && (resource == null || isVerifiedOwner(existing().ownerUid));
+
+      allow create: if isValidId(scheduleId)
+        && isVerifiedOwner(incoming().ownerUid)
+        && incoming().id == scheduleId
+        && isValidSharedDisplaySchedule(incoming());
+
+      allow update: if isValidId(scheduleId)
+        && isVerifiedOwner(existing().ownerUid)
+        && isVerifiedOwner(incoming().ownerUid)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && isValidSharedDisplaySchedule(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayMode',
+          'displayTitle',
+          'location',
+          'prayerMethod',
+          'asrMadhab',
+          'prayerOffsets',
+          'hijriOffsetDays',
+          'iqamahOffsetsMinutes',
+          'jumuahTime',
+          'masjidNotice',
+          'themeMode',
+          'autoNightMode',
+          'elderComfort',
+          'channelRevokedVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(scheduleId)
+        && isVerifiedOwner(existing().ownerUid);
     }
   }
 }

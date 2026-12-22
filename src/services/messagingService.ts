@@ -17,6 +17,7 @@ import { dispatchDesktopNotification, getRuntimePlatform, isNativeCapacitor, isT
 import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './prayerService';
 import { getTodayDateKey } from './syncRepository';
 import {
+  getForbiddenFastingNotice,
   isEventReminderAllowed,
   isWhiteDay,
   loadReminderCategoryPrefs,
@@ -499,8 +500,13 @@ export function startLocalReminderScheduler(options: {
         }
       }
 
-      // 3b. Optional recurring White Days (13, 14, 15) Sunnah fast nudge
-      if (categoryPrefs.sunnahFasts && isWhiteDay(hijriToday.day) && !sent.has('sunnah_white_day')) {
+      // 3b. Optional recurring White Days (13, 14, 15 — excluding 13 Dhul Hijjah / Days of Tashreeq)
+      if (
+        categoryPrefs.sunnahFasts &&
+        !getForbiddenFastingNotice(hijriToday.month, hijriToday.day) &&
+        isWhiteDay(hijriToday.day, hijriToday.month) &&
+        !sent.has('sunnah_white_day')
+      ) {
         markReminderSent(todayKey, 'sunnah_white_day');
         const title = `White Days Sunnah Fast (${hijriToday.day} ${hijriToday.monthName})`;
         const body = 'Today is one of the blessed White Days (Ayyam al-Bid: 13–15).';

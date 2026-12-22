@@ -12,6 +12,7 @@ import {
   Trash,
   Watch,
 } from '@phosphor-icons/react';
+import { getApiUrl } from '../../utils/apiUrl';
 import { useApp } from '../../context/AppContext';
 import { isFirestoreDegraded } from '../../services/firebase';
 import { isNativeCapacitor } from '../../services/nativePlatform';
@@ -189,6 +190,12 @@ export const LinkedDevicesPanel: React.FC = () => {
   const [unlinkingDevice, setUnlinkingDevice] = useState<LinkedDeviceRecord | null>(null);
   const [showTvWizard, setShowTvWizard] = useState(false);
   const [tvPairCode, setTvPairCode] = useState('');
+  const [tvPairSessionId, setTvPairSessionId] = useState<string | undefined>(undefined);
+  const [tvPairEnv, setTvPairEnv] = useState<string | undefined>(undefined);
+  const [tvDisplayMode, setTvDisplayMode] = useState<'household' | 'masjid'>('household');
+  const [tvDisplayTitle, setTvDisplayTitle] = useState('Home Sanctuary');
+  const [tvMasjidNotice, setTvMasjidNotice] = useState('');
+  const [tvBusy, setTvBusy] = useState(false);
 
   const localDevice = useMemo(
     () => buildLocalCurrentDeviceRecord(user?.uid ?? null),
@@ -224,6 +231,8 @@ export const LinkedDevicesPanel: React.FC = () => {
     const pendingTv = consumePendingTvPairTarget();
     if (pendingTv?.code) {
       setTvPairCode(pendingTv.code);
+      setTvPairSessionId(pendingTv.sessionId);
+      setTvPairEnv(pendingTv.env);
       setShowTvWizard(true);
     }
   }, []);
@@ -277,11 +286,89 @@ export const LinkedDevicesPanel: React.FC = () => {
   const handleConfirmUnlink = async () => {
     if (!unlinkingDevice) return;
     if (user?.uid) {
+      if (unlinkingDevice.channelId) {
+        try {
+          const idToken = await user.getIdToken();
+          await fetch(getApiUrl('/api/tv/channel/revoke'), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              channelId: unlinkingDevice.channelId,
+              tvDeviceId: unlinkingDevice.id,
+            }),
+          });
+        } catch {
+          // Fall back to direct device doc deletion below
+        }
+      }
       await deleteLinkedDeviceCloud(user.uid, unlinkingDevice.id);
     }
     setDevices((prev) => prev.filter((d) => d.id !== unlinkingDevice.id));
     showToast(`Unlinked ${unlinkingDevice.deviceName} (offline data preserved on device)`);
     setUnlinkingDevice(null);
+  };
+
+  const handleClaimTvPair = async () => {
+    if (!user) {
+      showToast('Please sign in with a verified account to pair a TV display.');
+      return;
+    }
+    const cleanCode = tvPairCode.trim().toUpperCase();
+    if (cleanCode.length < 6) return;
+    setTvBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      const resp = await fetch(getApiUrl('/api/tv/pair/claim'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          code: cleanCode,
+          ...(tvPairSessionId ? { sessionId: tvPairSessionId } : {}),
+          ...(tvPairEnv ? { env: tvPairEnv } : {}),
+          displayMode: tvDisplayMode,
+          displayTitle:
+            tvDisplayTitle.trim() ||
+            (tvDisplayMode === 'masjid' ? 'Masjid Display' : 'Home Sanctuary'),
+          scheduleConfig: {
+            location: state.preferences.location,
+            prayerMethod: state.preferences.prayerMethod,
+            asrMadhab: state.preferences.asrMadhab,
+            prayerOffsets: state.preferences.prayerOffsets,
+            hijriOffsetDays: state.preferences.hijriOffsetDays,
+            autoNightMode: state.preferences.autoNightMode,
+            elderComfort: state.preferences.elderComfort,
+            themeMode: state.preferences.elderComfort ? 'elder' : 'dark',
+            ...(tvDisplayMode === 'masjid' && tvMasjidNotice.trim()
+              ? { masjidNotice: tvMasjidNotice.trim().slice(0, 240) }
+              : {}),
+          },
+        }),
+      });
+      const json = (await resp.json().catch(() => ({}))) as {
+        error?: string;
+        displayTitle?: string;
+      };
+      if (!resp.ok) {
+        showToast(json.error || 'Could not pair TV. Check the 6-character code and try again.');
+        return;
+      }
+      showToast(`Paired "${json.displayTitle || 'TV Display'}" successfully.`);
+      setShowTvWizard(false);
+      setTvPairCode('');
+      setTvPairSessionId(undefined);
+      setTvPairEnv(undefined);
+      void refreshDevices();
+    } catch {
+      showToast('Network error while pairing TV. Your TV continues working offline.');
+    } finally {
+      setTvBusy(false);
+    }
   };
 
   const cloudDegraded = isFirestoreDegraded();
@@ -573,29 +660,31 @@ export const LinkedDevicesPanel: React.FC = () => {
         </p>
       </BottomSheet>
 
-      {/* TV / Masjid Pairing BottomSheet (Phase 2 API Hook Ready) */}
+      {/* TV / Masjid Pairing BottomSheet */}
       <BottomSheet
         open={showTvWizard}
-        onClose={() => setShowTvWizard(false)}
+        onClose={() => {
+          if (!tvBusy) setShowTvWizard(false);
+        }}
         title="Pair a TV or Masjid Display"
         subtitle="TVs always run standalone offline; pairing optionally shares your City & Masjid Iqamah board"
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
-            <Button variant="secondary" onClick={() => setShowTvWizard(false)} className="min-h-[44px]">
+            <Button
+              variant="secondary"
+              onClick={() => setShowTvWizard(false)}
+              disabled={tvBusy}
+              className="min-h-[44px]"
+            >
               Close
             </Button>
             <Button
               variant="primary"
-              disabled={tvPairCode.trim().length < 6}
-              onClick={() => {
-                showToast(
-                  'TV pairing backend (/api/tv/pair) activates in Phase 2 — your TV works standalone offline right now!',
-                );
-                setShowTvWizard(false);
-              }}
+              disabled={tvBusy || tvPairCode.trim().length < 6 || !user}
+              onClick={() => void handleClaimTvPair()}
               className="min-h-[44px]"
             >
-              Continue
+              {tvBusy ? 'Pairing…' : 'Pair Display'}
             </Button>
           </div>
         }
@@ -605,6 +694,12 @@ export const LinkedDevicesPanel: React.FC = () => {
             Personal Salah logs, Hifz cards, reflection notes, and Zakat entries are{' '}
             <strong className="text-ink">never</strong> sent to shared TVs.
           </div>
+          {!user && (
+            <div className="p-3 rounded-[var(--ds-radius-inset)] bg-warning/10 border border-warning/30 text-xs text-warning">
+              Sign in with your verified account to pair a TV display. Standalone TV mode needs no
+              sign-in.
+            </div>
+          )}
           <div className="space-y-1.5">
             <label htmlFor="tv-pair-code-input" className="text-xs font-medium text-ink">
               6-Character TV Pairing Code
@@ -618,6 +713,56 @@ export const LinkedDevicesPanel: React.FC = () => {
               className="font-mono uppercase tracking-widest tabular-nums"
             />
           </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant={tvDisplayMode === 'household' ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => {
+                setTvDisplayMode('household');
+                if (tvDisplayTitle === 'Masjid Display') setTvDisplayTitle('Home Sanctuary');
+              }}
+              className="min-h-[44px]"
+            >
+              Household Mode
+            </Button>
+            <Button
+              variant={tvDisplayMode === 'masjid' ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => {
+                setTvDisplayMode('masjid');
+                if (tvDisplayTitle === 'Home Sanctuary') setTvDisplayTitle('Masjid Display');
+              }}
+              className="min-h-[44px]"
+            >
+              Masjid Board
+            </Button>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="tv-display-title-input" className="text-xs font-medium text-ink">
+              Display Name
+            </label>
+            <Input
+              id="tv-display-title-input"
+              value={tvDisplayTitle}
+              maxLength={80}
+              onChange={(e) => setTvDisplayTitle(e.target.value)}
+              placeholder={tvDisplayMode === 'masjid' ? 'Masjid Al-Noor' : 'Living Room TV'}
+            />
+          </div>
+          {tvDisplayMode === 'masjid' && (
+            <div className="space-y-1.5">
+              <label htmlFor="tv-masjid-notice-input" className="text-xs font-medium text-ink">
+                Optional Masjid Notice (plain text, max 240 chars)
+              </label>
+              <Input
+                id="tv-masjid-notice-input"
+                value={tvMasjidNotice}
+                maxLength={240}
+                onChange={(e) => setTvMasjidNotice(e.target.value)}
+                placeholder="Jumu'ah Khutbah at 1:15 PM · Please silence phones"
+              />
+            </div>
+          )}
         </div>
       </BottomSheet>
 

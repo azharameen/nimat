@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  SlidingWindowRateLimiter,
+  generateUnambiguousPairingCode,
+  parseTvChannelBearerToken,
+  sanitizeSharedDisplayScheduleInput,
+  toPublicSharedDisplaySchedule,
+} from '../server/tvPairing.ts';
+import {
+  mergeDhikrDeviceStats,
+  mergeHifzCardDeterministic,
+  mergeReflectionNoteDeterministic,
+} from '../src/utils/syncConflictMerge.ts';
+import {
   DEFAULT_THEME_ID,
   THEME_DEFINITIONS,
   getNextTheme,
@@ -983,4 +995,141 @@ test('watchSyncAdapter: normalizes Wear OS / watchOS phrases, epoch seconds, and
   const route = resolveLegacyRoute('hub', 'devices');
   assert.equal(route?.tab, 'hub');
   assert.equal(route?.hubTab, 'devices');
+});
+
+test('server/tvPairing: unambiguous codes, channel token parsing, ownerUid stripping, notice bounds, and rate limiter', () => {
+  const code = generateUnambiguousPairingCode(6);
+  assert.equal(code.length, 6);
+  assert.match(code, /^[A-Z2-9]{6}$/);
+  assert.doesNotMatch(code, /[01OIL]/);
+
+  assert.equal(parseTvChannelBearerToken('Bearer invalid'), null);
+  const parsed = parseTvChannelBearerToken('Bearer tvc_12345678.secretTokenValue1234567890');
+  assert.deepEqual(parsed, {
+    channelId: 'tvc_12345678',
+    secret: 'secretTokenValue1234567890',
+  });
+
+  const schedule = sanitizeSharedDisplayScheduleInput(
+    {
+      displayMode: 'masjid',
+      displayTitle: '<b>Masjid Al-Noor</b>',
+      masjidNotice: '<script>alert(1)</script> Jumuah at 1:15 PM   ',
+      hijriOffsetDays: 9,
+      iqamahOffsetsMinutes: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
+    },
+    'owner_uid_secret',
+    'sched_1',
+    2,
+  );
+  assert.equal(schedule.hijriOffsetDays, 2);
+  assert.equal(schedule.displayTitle, 'bMasjid Al-Noor/b');
+  assert.doesNotMatch(schedule.masjidNotice ?? '', /[<>]/);
+
+  const pub = toPublicSharedDisplaySchedule(schedule);
+  assert.equal('ownerUid' in pub, false);
+  assert.equal(pub.channelRevokedVersion, 2);
+
+  const limiter = new SlidingWindowRateLimiter(2, 1000);
+  assert.equal(limiter.check('ip1', 100), true);
+  assert.equal(limiter.check('ip1', 200), true);
+  assert.equal(limiter.check('ip1', 300), false);
+  assert.equal(limiter.check('ip1', 1200), true);
+});
+
+test('syncConflictMerge: per-device dhikr Pn-Counter merge, 8-device legacy folding, Hifz dominance, and Note LWW', () => {
+  const merged = mergeDhikrDeviceStats(
+    {
+      dateKey: '2026-12-22',
+      totalCount: 33,
+      countsByPreset: { subhanallah: 33 },
+      completedAdhkarIds: ['morning_1'],
+      countsByDeviceAndPreset: {
+        dev_phone: { subhanallah: 33 },
+      },
+    },
+    {
+      dateKey: '2026-12-22',
+      totalCount: 15,
+      countsByPreset: { subhanallah: 10, alhamdulillah: 5 },
+      completedAdhkarIds: ['evening_1'],
+      countsByDeviceAndPreset: {
+        dev_watch: { subhanallah: 10, alhamdulillah: 5 },
+      },
+    },
+    'dev_phone',
+  );
+  assert.equal(merged?.totalCount, 48);
+  assert.equal(merged?.countsByPreset.subhanallah, 43);
+  assert.equal(merged?.countsByPreset.alhamdulillah, 5);
+  assert.deepEqual(merged?.completedAdhkarIds.sort(), ['evening_1', 'morning_1']);
+
+  // 8-device limit folding preserves totalCount via 'legacy' bucket
+  const manyDevices: Record<string, Record<string, number>> = {};
+  for (let i = 1; i <= 10; i++) {
+    manyDevices[`dev_${i}`] = { subhanallah: 1 };
+  }
+  const folded = mergeDhikrDeviceStats(
+    {
+      dateKey: '2026-12-22',
+      totalCount: 10,
+      countsByPreset: { subhanallah: 10 },
+      completedAdhkarIds: [],
+      countsByDeviceAndPreset: manyDevices,
+    },
+    {
+      dateKey: '2026-12-22',
+      totalCount: 0,
+      countsByPreset: {},
+      completedAdhkarIds: [],
+      countsByDeviceAndPreset: { dev_1: { subhanallah: 1 } },
+    },
+    'dev_10',
+  );
+  assert.ok(Object.keys(folded?.countsByDeviceAndPreset ?? {}).length <= 8);
+  assert.equal(folded?.totalCount, 10);
+
+  // Hifz (lastReviewedAt, repetitions) dominance
+  const localCard = {
+    ...createInitialHifzCard({
+      id: 'c1',
+      type: 'quran',
+      referenceKey: '1:1',
+      title: 'Al-Fatihah 1',
+      arabic: 'بِسْمِ اللَّهِ',
+      translation: 'In the name of Allah',
+    }),
+    repetitions: 2,
+    lastReviewedAt: 2000,
+  };
+  const cloudCard = { ...localCard, repetitions: 3, lastReviewedAt: 1000 };
+  const hifzWin = mergeHifzCardDeterministic(localCard, cloudCard);
+  assert.equal(hifzWin.winner?.lastReviewedAt, 2000);
+  assert.equal(hifzWin.shouldWriteBackToCloud, true);
+
+  // Note updatedAt LWW
+  const noteWin = mergeReflectionNoteDeterministic(
+    { id: 'n1', referenceKey: '1:1', title: 'T', content: 'Local newer', createdAt: 100, updatedAt: 500 },
+    { id: 'n1', referenceKey: '1:1', title: 'T', content: 'Cloud older', createdAt: 100, updatedAt: 300 },
+  );
+  assert.equal(noteWin.winner?.content, 'Local newer');
+  assert.equal(noteWin.shouldWriteBackToCloud, true);
+});
+
+test('hijriCalendar & isWhiteDay: suppresses White Day and Mon/Thu on Eid al-Fitr and 10-13 Dhul Hijjah', () => {
+  assert.equal(isWhiteDay(13, 1), true);
+  assert.equal(isWhiteDay(13, 12), false); // 13 Dhul Hijjah is a Day of Tashreeq
+
+  const dhulHijjah = getHijriMonthCalendar(1447, 12, 0).days;
+  const day13 = dhulHijjah.find((d) => d.day === 13);
+  assert.ok(day13);
+  assert.equal(day13.isWhiteDay, false);
+  assert.equal(day13.isMonThu, false);
+  assert.ok(day13.specialEvents.includes('Days of Tashreeq (Fasting Prohibited)'));
+
+  const shawwal = getHijriMonthCalendar(1447, 10, 0).days;
+  const eidFitr = shawwal.find((d) => d.day === 1);
+  assert.ok(eidFitr);
+  assert.equal(eidFitr.isMonThu, false);
+  assert.equal(eidFitr.eidName, 'Eid al-Fitr');
 });
