@@ -1,5 +1,7 @@
 # Phase 4 Companion Apps Roadmap (Watches & TV)
 
+> **Full Multi-Device Plan**: See [`MULTI_DEVICE_ARCHITECTURE_AND_ROADMAP.md`](../architecture/MULTI_DEVICE_ARCHITECTURE_AND_ROADMAP.md) for the complete 8-tier capability matrix, Watch/TV linking & sync payload contracts, conflict-resolution rules, Linked Devices UI spec, and phased daily-life Deen companion roadmap.
+
 Because Capacitor 9 runs inside a WebView, Watch and TV platforms use lightweight **native companion targets** inside the `android/` and `ios/` directories (intentionally decoupled from the Capacitor phone build until opened in Android Studio / Xcode).
 
 ## 1. Wear OS (`android/wear/`) — Scaffold Created
