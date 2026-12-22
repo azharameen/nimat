@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,41 +35,34 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.OutlinedButton
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import com.ibdalabs.nimat.wear.sync.WearDataSyncManager
+import com.ibdalabs.nimat.wear.sync.WearPrayerState
+import kotlin.math.roundToInt
 
 private const val TASBEEH_TARGET = 33
 
-private data class PrayerTimeEntry(
-    val name: String,
-    val time: String,
-    val isNext: Boolean = false,
-)
-
 private data class DhikrPhrase(
+    val id: String,
     val transliteration: String,
     val arabic: String,
     val meaning: String,
 )
 
-private val placeholderPrayers = listOf(
-    PrayerTimeEntry(name = "Fajr", time = "05:12"),
-    PrayerTimeEntry(name = "Dhuhr", time = "12:28", isNext = true),
-    PrayerTimeEntry(name = "Asr", time = "15:46"),
-    PrayerTimeEntry(name = "Maghrib", time = "18:19"),
-    PrayerTimeEntry(name = "Isha", time = "19:38"),
-)
-
 private val dhikrPhrases = listOf(
     DhikrPhrase(
+        id = "subhanallah",
         transliteration = "SubhanAllah",
         arabic = "سُبْحَانَ اللَّهِ",
         meaning = "Glory be to Allah",
     ),
     DhikrPhrase(
+        id = "alhamdulillah",
         transliteration = "Alhamdulillah",
         arabic = "الْحَمْدُ لِلَّهِ",
         meaning = "All praise is due to Allah",
     ),
     DhikrPhrase(
+        id = "allahu_akbar",
         transliteration = "Allahu Akbar",
         arabic = "اللَّهُ أَكْبَرُ",
         meaning = "Allah is the Greatest",
@@ -76,8 +70,9 @@ private val dhikrPhrases = listOf(
 )
 
 @Composable
-fun WearHomeScreen() {
+fun WearHomeScreen(syncManager: WearDataSyncManager) {
     val listState = rememberScalingLazyListState()
+    val prayerState by syncManager.prayerState.collectAsState()
     var phraseIndex by rememberSaveable { mutableIntStateOf(0) }
     var count by rememberSaveable { mutableIntStateOf(0) }
     var completedRounds by rememberSaveable { mutableIntStateOf(0) }
@@ -108,16 +103,24 @@ fun WearHomeScreen() {
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Ad-free · Offline ready",
+                            text = if (prayerState.isSyncedFromPhone) {
+                                "Synced from Phone · ${prayerState.cityName}"
+                            } else {
+                                "Default Makkah Schedule"
+                            },
                             fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (prayerState.isSyncedFromPhone) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                 }
             }
 
             item {
-                PrayerSummaryCard()
+                PrayerSummaryCard(prayerState = prayerState)
             }
 
             item {
@@ -128,6 +131,7 @@ fun WearHomeScreen() {
                     completedRounds = completedRounds,
                     onIncrement = {
                         val nextCount = count + 1
+                        syncManager.sendTasbeehUpdate(activePhrase.id, nextCount)
                         if (nextCount >= TASBEEH_TARGET) {
                             count = 0
                             completedRounds += 1
@@ -146,22 +150,21 @@ fun WearHomeScreen() {
                     onReset = {
                         count = 0
                         completedRounds = 0
+                        syncManager.sendTasbeehUpdate(activePhrase.id, 0)
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                 )
             }
 
             item {
-                QiblaIndicatorCard()
+                QiblaIndicatorCard(prayerState = prayerState)
             }
         }
     }
 }
 
 @Composable
-private fun PrayerSummaryCard() {
-    val nextPrayer = placeholderPrayers.firstOrNull { it.isNext } ?: placeholderPrayers.first()
-
+private fun PrayerSummaryCard(prayerState: WearPrayerState) {
     Card(
         onClick = {},
         enabled = false,
@@ -182,13 +185,13 @@ private fun PrayerSummaryCard() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Next: ${nextPrayer.name}",
+                    text = "Next: ${prayerState.nextPrayerName}",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = nextPrayer.time,
+                    text = prayerState.nextPrayerTime,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.secondary,
@@ -196,14 +199,18 @@ private fun PrayerSummaryCard() {
             }
 
             Text(
-                text = "Local placeholder · sync via phone",
+                text = if (prayerState.isSyncedFromPhone) {
+                    "Synced from Phone · ${prayerState.cityName}"
+                } else {
+                    "Default Makkah Schedule"
+                },
                 fontSize = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            placeholderPrayers.forEach { prayer ->
+            prayerState.prayers.forEach { prayer ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -341,7 +348,11 @@ private fun TasbeehCounterCard(
 }
 
 @Composable
-private fun QiblaIndicatorCard() {
+private fun QiblaIndicatorCard(prayerState: WearPrayerState) {
+    val bearing = ((prayerState.qiblaBearingDegrees % 360.0) + 360.0) % 360.0
+    val roundedDegrees = bearing.roundToInt() % 360
+    val cardinal = compassDirectionLabel(bearing)
+
     Card(
         onClick = {},
         enabled = false,
@@ -363,17 +374,32 @@ private fun QiblaIndicatorCard() {
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "↗ 118° ESE",
+                text = "↗ ${roundedDegrees}° $cardinal",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,
             )
             Text(
-                text = "Placeholder · sync location from phone",
+                text = if (prayerState.isSyncedFromPhone) {
+                    "Synced from Phone · ${prayerState.cityName}"
+                } else {
+                    "Default Makkah Schedule"
+                },
                 fontSize = 9.sp,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
+
+private fun compassDirectionLabel(degrees: Double): String {
+    val directions = listOf(
+        "N", "NNE", "NE", "ENE",
+        "E", "ESE", "SE", "SSE",
+        "S", "SSW", "SW", "WSW",
+        "W", "WNW", "NW", "NNW",
+    )
+    val index = (((degrees + 11.25) % 360.0) / 22.5).toInt()
+    return directions[index.coerceIn(0, directions.lastIndex)]
 }

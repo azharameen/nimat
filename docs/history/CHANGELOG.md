@@ -2,6 +2,12 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Phase 4 Live Watch Sync & Offline TV Prayer Calculators
+- **Wear OS (`android/wear/`)**: Added `WearDataSyncManager.kt` (Wear Data Layer `/nimat/prayer-schedule`, `/nimat/qibla`, `/nimat/tasbeeh` + `computeMakkahBearing`) wired into `MainActivity.kt` and `WearHomeScreen.kt`.
+- **Android TV (`android/tv/`)**: Added pure-Kotlin `PrayerTimeCalculator.kt` (astronomical Fajr–Isha + Sunrise + 8 global city presets + `HH:mm:ss` Next Salah countdown) and D-pad-focusable `CitySwitcherBar` in `TvDashboardScreen.kt`.
+- **Apple Watch (`ios/WatchApp/`)**: Added `WatchSyncManager.swift` (`WCSession` / `WatchConnectivity` + `UserDefaults` cache + `computeMakkahBearing`) wired into `WatchContentView.swift`.
+- **Apple tvOS (`ios/TVApp/`)**: Added pure-Swift `TVPrayerCalculator.swift` (astronomical Fajr–Isha + 8 city presets + `HH:mm:ss` countdown) and Siri Remote focusable city picker (`@AppStorage`) in `TVDashboardView.swift`.
+
 ## 2026-12-22 — Standardize Platform Naming (`Nimat`) & Native Mobile/Desktop Features
 - Standardized launcher/installer product naming to **`Nimat`** (`src-tauri/tauri.conf.json` `productName` + `mainBinaryName: "nimat"`, Android `strings.xml` `app_name`, iOS `Info.plist` `CFBundleDisplayName`) while preserving `"Nimat - Live with Islam"` for full window/activity titles.
 - Added Desktop (Tauri v2) **System Tray** (`Open Nimat`, `Quit`, left-click restore), global quick-open shortcut (`CmdOrCtrl+Shift+N` via `tauri-plugin-global-shortcut`), and native OS notification dispatch (`dispatchDesktopNotification` in `src/services/nativePlatform.ts` & `src/services/messagingService.ts`).

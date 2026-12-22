@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +33,12 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.ibdalabs.nimat.tv.prayer.NextPrayerInfo
+import com.ibdalabs.nimat.tv.prayer.PrayerSlot
+import com.ibdalabs.nimat.tv.prayer.PrayerTimeCalculator
+import com.ibdalabs.nimat.tv.prayer.TvCityPreset
 import kotlinx.coroutines.delay
-import java.time.Duration
-import java.time.LocalDate
-import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,65 +51,31 @@ private val ParchmentInk = Color(0xFFF7EFDB)
 private val ParchmentMuted = Color(0xFFB8B2A1)
 private val CardBorderSubtle = Color(0xFF23382F)
 
-private data class SalahEntry(
-    val name: String,
-    val arabicName: String,
-    val time: LocalTime
-)
-
-private val DefaultDailyPrayers = listOf(
-    SalahEntry("Fajr", "الفجر", LocalTime.of(5, 15)),
-    SalahEntry("Dhuhr", "الظهر", LocalTime.of(12, 30)),
-    SalahEntry("Asr", "العصر", LocalTime.of(15, 45)),
-    SalahEntry("Maghrib", "المغرب", LocalTime.of(18, 20)),
-    SalahEntry("Isha", "العشاء", LocalTime.of(19, 45))
-)
-
-private fun resolveNextSalah(now: LocalTime, prayers: List<SalahEntry>): Pair<SalahEntry, Duration> {
-    val upcoming = prayers.firstOrNull { it.time.isAfter(now) }
-    return if (upcoming != null) {
-        upcoming to Duration.between(now, upcoming.time)
-    } else {
-        val tomorrowFajr = prayers.first()
-        val remaining = Duration.between(now, LocalTime.MAX)
-            .plusSeconds(1)
-            .plus(Duration.between(LocalTime.MIN, tomorrowFajr.time))
-        tomorrowFajr to remaining
-    }
-}
-
-private fun formatCountdown(duration: Duration): String {
-    val totalMinutes = duration.toMinutes().coerceAtLeast(0)
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return if (hours > 0) "${hours}h ${minutes}m remaining" else "${minutes}m remaining"
-}
-
 @Composable
 fun TvDashboardScreen(
     modifier: Modifier = Modifier
 ) {
-    var currentTime by remember { mutableStateOf(LocalTime.now()) }
-    var currentDate by remember { mutableStateOf(LocalDate.now()) }
+    val cities = remember { PrayerTimeCalculator.cityPresets }
+    var selectedCity by remember { mutableStateOf(cities.first()) }
+    var nowZoned by remember { mutableStateOf(ZonedDateTime.now(selectedCity.zoneId)) }
     var selectedPrayer by remember { mutableStateOf<String?>(null) }
 
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.getDefault()) }
-    val shortTimeFormatter = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()) }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.ENGLISH) }
     val gregorianFormatter = remember {
-        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault())
+        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
     }
     val hijriFormatter = remember {
         DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(selectedCity) {
         while (true) {
-            currentTime = LocalTime.now()
-            currentDate = LocalDate.now()
+            nowZoned = ZonedDateTime.now(selectedCity.zoneId)
             delay(1_000L)
         }
     }
 
+    val currentDate = nowZoned.toLocalDate()
     val hijriDateText = remember(currentDate) {
         val hijrah = HijrahDate.from(currentDate)
         "${hijriFormatter.format(hijrah)} AH"
@@ -114,8 +84,11 @@ fun TvDashboardScreen(
         gregorianFormatter.format(currentDate)
     }
 
-    val (nextSalah, remaining) = remember(currentTime) {
-        resolveNextSalah(currentTime, DefaultDailyPrayers)
+    val schedule = remember(selectedCity, currentDate) {
+        PrayerTimeCalculator.calculateDailyPrayers(selectedCity, currentDate)
+    }
+    val nextPrayer = remember(schedule, nowZoned) {
+        PrayerTimeCalculator.resolveNextPrayer(schedule, nowZoned)
     }
 
     Box(
@@ -126,64 +99,80 @@ fun TvDashboardScreen(
                     colors = listOf(SanctuaryBackground, Color(0xFF0E1814), SanctuaryBackground)
                 )
             )
-            .padding(horizontal = 56.dp, vertical = 36.dp)
+            .padding(horizontal = 56.dp, vertical = 30.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Header: brand identity, live clock, and Hijri / Gregorian date line.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Nimat - Live with Islam · Learn · Worship · Inspire",
-                        color = SanctuaryEmerald,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.4.sp
-                    )
-                    Text(
-                        text = "$hijriDateText  ·  $gregorianDateText",
-                        color = ParchmentMuted,
-                        fontSize = 16.sp
-                    )
+            // Top bar: brand identity, date line, live city clock, and D-pad city switcher.
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Nimat - Live with Islam · Learn · Worship · Inspire",
+                            color = SanctuaryEmerald,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp
+                        )
+                        Text(
+                            text = "$hijriDateText  ·  $gregorianDateText  ·  Sunrise ${schedule.sunriseFormatted}",
+                            color = ParchmentMuted,
+                            fontSize = 15.sp
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = timeFormatter.format(nowZoned),
+                            color = ParchmentInk,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "${selectedCity.name}, ${selectedCity.country}",
+                            color = ParchmentMuted,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
 
-                Text(
-                    text = timeFormatter.format(currentTime),
-                    color = ParchmentInk,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Light,
-                    letterSpacing = 1.sp
+                CitySwitcherBar(
+                    cities = cities,
+                    selectedCity = selectedCity,
+                    onSelectCity = { city ->
+                        selectedCity = city
+                        nowZoned = ZonedDateTime.now(city.zoneId)
+                    }
                 )
             }
 
             // Next Salah Hero Card + 5 Daily Prayer Cards.
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 NextSalahHeroCard(
-                    prayer = nextSalah,
-                    formattedTime = shortTimeFormatter.format(nextSalah.time),
-                    countdown = formatCountdown(remaining),
-                    onClick = { selectedPrayer = nextSalah.name }
+                    nextPrayer = nextPrayer,
+                    cityName = selectedCity.name,
+                    onClick = { selectedPrayer = nextPrayer.name }
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    DefaultDailyPrayers.forEach { entry ->
-                        val isNext = entry.name == nextSalah.name
+                    schedule.fardPrayers.forEach { entry ->
+                        val isNext = entry.name == nextPrayer.name
                         val isSelected = entry.name == selectedPrayer
                         PrayerTimeCard(
                             entry = entry,
-                            formattedTime = shortTimeFormatter.format(entry.time),
                             isNext = isNext,
                             isSelected = isSelected,
                             onClick = { selectedPrayer = entry.name },
@@ -193,23 +182,23 @@ fun TvDashboardScreen(
                 }
             }
 
-            // Calm daily ayah reflection footer (100% ad-free).
+            // Calm daily ayah reflection footer (100% ad-free, offline-first).
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = "“Verily, in the remembrance of Allah do hearts find rest.”",
                     color = ParchmentInk,
-                    fontSize = 20.sp,
+                    fontSize = 19.sp,
                     fontStyle = FontStyle.Italic,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     text = "Surah Ar-Ra'd 13:28",
                     color = ParchmentMuted,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     letterSpacing = 0.6.sp
                 )
             }
@@ -218,10 +207,58 @@ fun TvDashboardScreen(
 }
 
 @Composable
+private fun CitySwitcherBar(
+    cities: List<TvCityPreset>,
+    selectedCity: TvCityPreset,
+    onSelectCity: (TvCityPreset) -> Unit
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items(cities, key = { it.name }) { city ->
+            val isSelected = city.name == selectedCity.name
+            Surface(
+                onClick = { onSelectCity(city) },
+                shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(999.dp)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (isSelected) SanctuaryEmeraldDeep else SanctuaryCard,
+                    focusedContainerColor = Color(0xFF194B3A),
+                    contentColor = ParchmentInk,
+                    focusedContentColor = ParchmentInk
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) SanctuaryEmerald else CardBorderSubtle
+                        ),
+                        shape = RoundedCornerShape(999.dp)
+                    ),
+                    focusedBorder = Border(
+                        border = BorderStroke(2.5.dp, SanctuaryEmerald),
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f)
+            ) {
+                Text(
+                    text = city.name,
+                    color = if (isSelected) ParchmentInk else ParchmentMuted,
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun NextSalahHeroCard(
-    prayer: SalahEntry,
-    formattedTime: String,
-    countdown: String,
+    nextPrayer: NextPrayerInfo,
+    cityName: String,
     onClick: () -> Unit
 ) {
     Surface(
@@ -248,13 +285,13 @@ private fun NextSalahHeroCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 36.dp, vertical = 28.dp),
+                .padding(horizontal = 36.dp, vertical = 24.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "NEXT SALAH",
+                    text = "NEXT SALAH · $cityName".uppercase(Locale.ENGLISH),
                     color = ParchmentInk.copy(alpha = 0.78f),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -265,15 +302,15 @@ private fun NextSalahHeroCard(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Text(
-                        text = prayer.name,
+                        text = nextPrayer.name,
                         color = ParchmentInk,
-                        fontSize = 42.sp,
+                        fontSize = 40.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = prayer.arabicName,
+                        text = nextPrayer.arabicName,
                         color = ParchmentInk.copy(alpha = 0.88f),
-                        fontSize = 30.sp
+                        fontSize = 28.sp
                     )
                 }
             }
@@ -283,15 +320,17 @@ private fun NextSalahHeroCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = formattedTime,
+                    text = nextPrayer.formattedTime,
                     color = ParchmentInk,
-                    fontSize = 44.sp,
+                    fontSize = 42.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = countdown,
-                    color = ParchmentInk.copy(alpha = 0.85f),
-                    fontSize = 16.sp
+                    text = "Starts in ${nextPrayer.countdown}",
+                    color = ParchmentInk.copy(alpha = 0.90f),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.6.sp
                 )
             }
         }
@@ -300,8 +339,7 @@ private fun NextSalahHeroCard(
 
 @Composable
 private fun PrayerTimeCard(
-    entry: SalahEntry,
-    formattedTime: String,
+    entry: PrayerSlot,
     isNext: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -336,12 +374,12 @@ private fun PrayerTimeCard(
             )
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-        modifier = modifier.height(148.dp)
+        modifier = modifier.height(138.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.Start
         ) {
@@ -366,9 +404,9 @@ private fun PrayerTimeCard(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = formattedTime,
+                text = entry.formattedTime,
                 color = ParchmentInk,
-                fontSize = 26.sp,
+                fontSize = 25.sp,
                 fontWeight = FontWeight.Medium
             )
 

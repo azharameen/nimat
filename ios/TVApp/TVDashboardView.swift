@@ -25,19 +25,16 @@ struct TVPrayerItem: Identifiable, Hashable {
 // MARK: - Dashboard View
 
 struct TVDashboardView: View {
-    @FocusState private var focusedPrayerID: String?
+    private enum TVFocusTarget: Hashable {
+        case city(String)
+        case prayer(String)
+    }
 
-    /// Reference prayer schedule ready to be replaced by a live Masjid/location feed.
-    private let prayers: [TVPrayerItem] = [
-        TVPrayerItem(id: "fajr", name: "Fajr", arabicName: "الفجر", time: "05:18", isNext: false),
-        TVPrayerItem(id: "dhuhr", name: "Dhuhr", arabicName: "الظهر", time: "12:24", isNext: false),
-        TVPrayerItem(id: "asr", name: "Asr", arabicName: "العصر", time: "15:46", isNext: true),
-        TVPrayerItem(id: "maghrib", name: "Maghrib", arabicName: "المغرب", time: "18:19", isNext: false),
-        TVPrayerItem(id: "isha", name: "Isha", arabicName: "العشاء", time: "19:42", isNext: false)
-    ]
+    @AppStorage("nimat_tv_selected_city_id") private var selectedCityID: String = TVCityPreset.makkah.id
+    @FocusState private var focusedTarget: TVFocusTarget?
 
-    private var nextPrayer: TVPrayerItem {
-        prayers.first(where: { $0.isNext }) ?? prayers[0]
+    private var selectedCity: TVCityPreset {
+        TVCityPreset.byID(selectedCityID)
     }
 
     var body: some View {
@@ -49,81 +46,146 @@ struct TVDashboardView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 44) {
-                headerBar
+            TimelineView(.periodic(from: .now, by: 1.0)) { context in
+                let schedule = TVPrayerCalculator.resolveNextPrayer(for: selectedCity, at: context.date)
 
-                Spacer(minLength: 8)
+                VStack(spacing: 32) {
+                    headerBar(now: context.date, sunriseTime: schedule.sunriseTime)
 
-                nextSalahHero
+                    cityPickerBar
 
-                prayerRow
+                    Spacer(minLength: 4)
 
-                Spacer(minLength: 8)
+                    nextSalahHero(schedule: schedule)
 
-                reflectionFooter
+                    prayerRow(prayers: schedule.prayers)
+
+                    Spacer(minLength: 4)
+
+                    reflectionFooter
+                }
+                .padding(.horizontal, 80)
+                .padding(.vertical, 48)
             }
-            .padding(.horizontal, 88)
-            .padding(.vertical, 60)
         }
         .onAppear {
-            focusedPrayerID = nextPrayer.id
+            let initial = TVPrayerCalculator.resolveNextPrayer(for: selectedCity, at: Date())
+            focusedTarget = .prayer(initial.nextPrayer.id)
         }
     }
 
     // MARK: - Header & Live Clock
 
-    private var headerBar: some View {
+    private func headerBar(now: Date, sunriseTime: String) -> some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Nimat")
                     .font(.system(size: 40, weight: .semibold, design: .serif))
                     .foregroundStyle(NimatTVPalette.parchment)
-                Text("Live with Islam · Learn · Worship · Inspire")
+                Text("Live with Islam · \(selectedCity.name), \(selectedCity.country) · Sunrise \(sunriseTime)")
                     .font(.system(size: 20, weight: .regular, design: .rounded))
                     .foregroundStyle(NimatTVPalette.parchmentMuted)
             }
 
             Spacer()
 
-            TimelineView(.periodic(from: .now, by: 1.0)) { context in
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(context.date, style: .time)
-                        .font(.system(size: 56, weight: .light, design: .rounded).monospacedDigit())
-                        .foregroundStyle(NimatTVPalette.parchment)
-                    Text(context.date.formatted(date: .complete, time: .omitted))
-                        .font(.system(size: 22, weight: .regular, design: .rounded))
-                        .foregroundStyle(NimatTVPalette.parchmentMuted)
-                }
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(formatCityClock(now, timeZone: selectedCity.timeZone))
+                    .font(.system(size: 56, weight: .light, design: .rounded).monospacedDigit())
+                    .foregroundStyle(NimatTVPalette.parchment)
+                Text(formatCityDate(now, timeZone: selectedCity.timeZone))
+                    .font(.system(size: 22, weight: .regular, design: .rounded))
+                    .foregroundStyle(NimatTVPalette.parchmentMuted)
             }
         }
     }
 
+    // MARK: - Siri Remote Focusable City Picker
+
+    private var cityPickerBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(TVCityPreset.allCases) { city in
+                    let isSelected = city.id == selectedCity.id
+                    let isFocused = focusedTarget == .city(city.id)
+
+                    Button {
+                        selectedCityID = city.id
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(city.name)
+                                .font(.system(size: 20, weight: isSelected ? .semibold : .regular, design: .rounded))
+                            Text(city.arabicName)
+                                .font(.system(size: 18, weight: .regular))
+                                .foregroundStyle(isSelected ? NimatTVPalette.emeraldAccent : NimatTVPalette.parchmentMuted)
+                                .environment(\.layoutDirection, .rightToLeft)
+                        }
+                        .foregroundStyle(NimatTVPalette.parchment)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 20)
+                        .background(
+                            Capsule()
+                                .fill(
+                                    isSelected || isFocused
+                                        ? NimatTVPalette.surfaceElevated
+                                        : NimatTVPalette.surface.opacity(0.75)
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            isFocused
+                                                ? NimatTVPalette.parchment
+                                                : (isSelected ? NimatTVPalette.emeraldAccent : Color.clear),
+                                            lineWidth: isFocused ? 3 : 2
+                                        )
+                                )
+                        )
+                        .scaleEffect(isFocused ? 1.05 : 1.0)
+                        .animation(.easeOut(duration: 0.16), value: isFocused)
+                    }
+                    .buttonStyle(.plain)
+                    .focused($focusedTarget, equals: .city(city.id))
+                    .accessibilityLabel("\(city.name), \(city.country)\(isSelected ? ", selected" : "")")
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 4)
+        }
+        .focusSection()
+    }
+
     // MARK: - Next Salah Hero
 
-    private var nextSalahHero: some View {
-        VStack(spacing: 12) {
-            Text("NEXT SALAH")
+    private func nextSalahHero(schedule: TVResolvedPrayerSchedule) -> some View {
+        VStack(spacing: 10) {
+            Text("NEXT SALAH · \(selectedCity.name.uppercased())")
                 .font(.system(size: 20, weight: .semibold, design: .rounded))
                 .tracking(3)
                 .foregroundStyle(NimatTVPalette.emeraldAccent)
 
             HStack(spacing: 28) {
-                Text(nextPrayer.name)
-                    .font(.system(size: 76, weight: .medium, design: .serif))
+                Text(schedule.nextPrayer.name)
+                    .font(.system(size: 72, weight: .medium, design: .serif))
                     .foregroundStyle(NimatTVPalette.parchment)
 
-                Text(nextPrayer.arabicName)
-                    .font(.system(size: 64, weight: .regular))
+                Text(schedule.nextPrayer.arabicName)
+                    .font(.system(size: 60, weight: .regular))
                     .foregroundStyle(NimatTVPalette.parchmentMuted)
                     .environment(\.layoutDirection, .rightToLeft)
             }
 
-            Text(nextPrayer.time)
-                .font(.system(size: 64, weight: .light, design: .rounded).monospacedDigit())
-                .foregroundStyle(NimatTVPalette.emeraldAccent)
+            HStack(spacing: 36) {
+                Text(schedule.nextPrayer.time)
+                    .font(.system(size: 56, weight: .light, design: .rounded).monospacedDigit())
+                    .foregroundStyle(NimatTVPalette.emeraldAccent)
+
+                Text("in \(schedule.countdown)")
+                    .font(.system(size: 48, weight: .regular, design: .rounded).monospacedDigit())
+                    .foregroundStyle(NimatTVPalette.parchment)
+            }
         }
-        .padding(.vertical, 36)
-        .padding(.horizontal, 72)
+        .padding(.vertical, 30)
+        .padding(.horizontal, 68)
         .background(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(NimatTVPalette.surface.opacity(0.88))
@@ -133,39 +195,42 @@ struct TVDashboardView: View {
                 )
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Next prayer is \(nextPrayer.name) at \(nextPrayer.time)")
+        .accessibilityLabel(
+            "Next prayer for \(selectedCity.name) is \(schedule.nextPrayer.name) at \(schedule.nextPrayer.time), in \(schedule.countdown)"
+        )
     }
 
     // MARK: - Focusable 5-Prayer Row
 
-    private var prayerRow: some View {
+    private func prayerRow(prayers: [TVPrayerItem]) -> some View {
         HStack(spacing: 24) {
             ForEach(prayers) { prayer in
                 TVPrayerCard(
                     prayer: prayer,
-                    isFocused: focusedPrayerID == prayer.id
+                    isFocused: focusedTarget == .prayer(prayer.id)
                 )
-                .focused($focusedPrayerID, equals: prayer.id)
+                .focused($focusedTarget, equals: .prayer(prayer.id))
             }
         }
+        .focusSection()
     }
 
     // MARK: - Quranic Reflection Footer
 
     private var reflectionFooter: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Divider()
                 .background(NimatTVPalette.emeraldAccent.opacity(0.3))
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
 
             Text("أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ")
-                .font(.system(size: 36, weight: .regular))
+                .font(.system(size: 34, weight: .regular))
                 .foregroundStyle(NimatTVPalette.parchment)
                 .environment(\.layoutDirection, .rightToLeft)
                 .multilineTextAlignment(.center)
 
             Text("“Unquestionably, by the remembrance of Allah hearts are assured.”")
-                .font(.system(size: 24, weight: .regular, design: .serif))
+                .font(.system(size: 22, weight: .regular, design: .serif))
                 .italic()
                 .foregroundStyle(NimatTVPalette.parchmentMuted)
                 .multilineTextAlignment(.center)
@@ -178,6 +243,24 @@ struct TVDashboardView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Quranic reflection from Surah Ar-Ra'd chapter 13 verse 28: Unquestionably, by the remembrance of Allah hearts are assured.")
+    }
+
+    // MARK: - City Clock Formatters
+
+    private func formatCityClock(_ date: Date, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        return formatter.string(from: date)
+    }
+
+    private func formatCityDate(_ date: Date, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .full
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
     }
 }
 
@@ -206,7 +289,7 @@ private struct TVPrayerCard: View {
                     .foregroundStyle(prayer.isNext ? NimatTVPalette.emeraldAccent : NimatTVPalette.parchment)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 28)
+            .padding(.vertical, 26)
             .padding(.horizontal, 16)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)

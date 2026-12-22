@@ -5,21 +5,21 @@ Because Capacitor 9 runs inside a WebView, Watch and TV platforms use lightweigh
 ## 1. Wear OS (`android/wear/`) — Scaffold Created
 - **Stack**: Kotlin + Jetpack Compose for Wear OS + Horologist + `play-services-wearable`
 - **Package ID**: `com.ibdalabs.nimat.wear` (`versionName = "1.0.0"`)
-- **Features**: Next Salah & 5 prayers summary card, wrist-haptic Tasbeeh counter (33-count target + reset), Qibla indicator card.
-- **Data Sync (Planned)**: Android **Wear Data Layer** (`DataClient` / `MessageClient`) from `com.ibdalabs.nimat`.
+- **Features**: Next Salah & 5 prayers summary card, wrist-haptic Tasbeeh counter (33-count target + reset), Qibla bearing & cardinal indicator.
+- **Data Sync (Implemented)**: `WearDataSyncManager.kt` using Android **Wear Data Layer** (`/nimat/prayer-schedule`, `/nimat/qibla`, `/nimat/tasbeeh`) + `computeMakkahBearing`.
 
-## 2. Apple Watch (`ios/WatchApp/`) — Scaffold Created
+## 2. Apple Watch (`ios/WatchApp/`) — Scaffold + `WatchConnectivity` Sync
 - **Stack**: SwiftUI (WatchKit / watchOS)
 - **Bundle ID**: `com.ibdalabs.nimat.watchkitapp` (`1.0.0`)
-- **Features**: Prayer summary view, interactive Tasbeeh with phrase picker, 33-count progress ring, and `WKInterfaceDevice` haptics.
-- **Data Sync (Planned)**: `WatchConnectivity` (`WCSession`) from `com.ibdalabs.nimat`.
+- **Features**: Prayer summary view, Qibla bearing card, interactive Tasbeeh with phrase picker, 33-count progress ring, and `WKInterfaceDevice` haptics.
+- **Data Sync (Implemented)**: `WatchSyncManager.swift` using `WatchConnectivity` (`WCSession`) + `UserDefaults` offline cache + `computeMakkahBearing`.
 
-## 3. Android TV / Google TV (`android/tv/`) — Scaffold Created
+## 3. Android TV / Google TV (`android/tv/`) — Offline Prayer Calculator + Dashboard
 - **Stack**: Kotlin + Jetpack Compose for TV (`androidx.tv:tv-material`, `LEANBACK_LAUNCHER`)
 - **Package ID**: `com.ibdalabs.nimat.tv` (`versionName = "1.0.0"`)
-- **Features**: 10-foot living-room / Masjid dashboard (live clock, Hijri/Gregorian date, D-pad-focusable 5 daily prayer cards, Surah Ar-Ra'd 13:28 footer).
+- **Features**: `PrayerTimeCalculator.kt` (astronomical Fajr–Isha + Sunrise across 8 city presets), live `HH:mm:ss` Next Salah countdown, D-pad-focusable `CitySwitcherBar`, Hijri/Gregorian date, and Surah Ar-Ra'd 13:28 footer.
 
-## 4. Apple tvOS (`ios/TVApp/`) — Scaffold Created
+## 4. Apple tvOS (`ios/TVApp/`) — Offline Prayer Calculator + Dashboard
 - **Stack**: SwiftUI for tvOS
 - **Bundle ID**: `com.ibdalabs.nimat.tv` (`1.0.0`)
-- **Features**: 10-foot living-room / Masjid dashboard (`TimelineView` clock, focusable prayer row, Surah Ar-Ra'd 13:28 footer).
+- **Features**: `TVPrayerCalculator.swift` (astronomical Fajr–Isha + Sunrise across 8 city presets), live `HH:mm:ss` Next Salah countdown, Siri Remote focusable city picker, `TimelineView` clock, and Surah Ar-Ra'd 13:28 footer.

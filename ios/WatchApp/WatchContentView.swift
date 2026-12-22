@@ -15,7 +15,7 @@ private enum NimatWatchPalette {
 
 // MARK: - Models
 
-struct WatchPrayerItem: Identifiable {
+struct WatchPrayerItem: Identifiable, Equatable {
     let id: String
     let name: String
     let arabicName: String
@@ -56,10 +56,12 @@ enum DhikrPhrase: String, CaseIterable, Identifiable {
 // MARK: - Root Watch View
 
 struct WatchContentView: View {
+    @StateObject private var syncManager = WatchSyncManager()
+
     var body: some View {
         TabView {
-            PrayerSummaryView()
-            TasbeehView()
+            PrayerSummaryView(syncManager: syncManager)
+            TasbeehView(syncManager: syncManager)
         }
         .tabViewStyle(.page)
         .background(NimatWatchPalette.background)
@@ -69,23 +71,35 @@ struct WatchContentView: View {
 // MARK: - Prayer Summary View
 
 struct PrayerSummaryView: View {
-    /// Sample reference schedule. Replace with `WatchConnectivity` synced values
-    /// from the companion iOS app (`com.ibdalabs.nimat`).
-    private let prayers: [WatchPrayerItem] = [
-        WatchPrayerItem(id: "fajr", name: "Fajr", arabicName: "الفجر", time: "05:18", isNext: false),
-        WatchPrayerItem(id: "dhuhr", name: "Dhuhr", arabicName: "الظهر", time: "12:24", isNext: false),
-        WatchPrayerItem(id: "asr", name: "Asr", arabicName: "العصر", time: "15:46", isNext: true),
-        WatchPrayerItem(id: "maghrib", name: "Maghrib", arabicName: "المغرب", time: "18:19", isNext: false),
-        WatchPrayerItem(id: "isha", name: "Isha", arabicName: "العشاء", time: "19:42", isNext: false)
-    ]
+    @ObservedObject var syncManager: WatchSyncManager
 
     private var nextPrayer: WatchPrayerItem? {
-        prayers.first(where: { $0.isNext }) ?? prayers.first
+        syncManager.prayers.first(where: {
+            $0.name.caseInsensitiveCompare(syncManager.nextPrayerName) == .orderedSame || $0.isNext
+        }) ?? syncManager.prayers.first
+    }
+
+    private var cardinalDirection: String {
+        let directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let index = Int((syncManager.qiblaBearing + 22.5).truncatingRemainder(dividingBy: 360.0) / 45.0)
+        return directions[max(0, min(directions.count - 1, index))]
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: syncManager.isSyncedFromPhone ? "iphone.radiowaves.left.and.right" : "clock")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(NimatWatchPalette.emeraldAccent)
+                    Text(syncManager.cityLabel)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(NimatWatchPalette.parchmentMuted)
+                        .lineLimit(1)
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+
                 if let next = nextPrayer {
                     VStack(spacing: 2) {
                         Text("NEXT SALAH")
@@ -102,10 +116,12 @@ struct PrayerSummaryView: View {
                                 .foregroundStyle(NimatWatchPalette.parchment)
                         }
 
-                        Text(next.arabicName)
-                            .font(.footnote)
-                            .foregroundStyle(NimatWatchPalette.parchmentMuted)
-                            .environment(\.layoutDirection, .rightToLeft)
+                        if !next.arabicName.isEmpty {
+                            Text(next.arabicName)
+                                .font(.footnote)
+                                .foregroundStyle(NimatWatchPalette.parchmentMuted)
+                                .environment(\.layoutDirection, .rightToLeft)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -122,33 +138,68 @@ struct PrayerSummaryView: View {
                     .accessibilityLabel("Next prayer \(next.name) at \(next.time)")
                 }
 
+                // Qibla Bearing Card
+                HStack(spacing: 8) {
+                    Image(systemName: "location.north.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(NimatWatchPalette.emeraldAccent)
+                        .rotationEffect(.degrees(syncManager.qiblaBearing))
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("QIBLA")
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .tracking(0.7)
+                            .foregroundStyle(NimatWatchPalette.emeraldAccent)
+                        Text("\(Int(syncManager.qiblaBearing.rounded()))° \(cardinalDirection)")
+                            .font(.footnote.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(NimatWatchPalette.parchment)
+                    }
+
+                    Spacer()
+
+                    Text("القبلة")
+                        .font(.caption2)
+                        .foregroundStyle(NimatWatchPalette.parchmentMuted)
+                        .environment(\.layoutDirection, .rightToLeft)
+                }
+                .padding(.vertical, 7)
+                .padding(.horizontal, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(NimatWatchPalette.surface.opacity(0.85))
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Qibla bearing \(Int(syncManager.qiblaBearing.rounded())) degrees \(cardinalDirection)")
+
                 VStack(spacing: 4) {
-                    ForEach(prayers) { prayer in
+                    ForEach(syncManager.prayers) { prayer in
+                        let highlighted = prayer.isNext ||
+                            prayer.name.caseInsensitiveCompare(syncManager.nextPrayerName) == .orderedSame
                         HStack {
                             Text(prayer.name)
-                                .font(.footnote.weight(prayer.isNext ? .semibold : .regular))
+                                .font(.footnote.weight(highlighted ? .semibold : .regular))
                                 .foregroundStyle(
-                                    prayer.isNext ? NimatWatchPalette.emeraldAccent : NimatWatchPalette.parchment
+                                    highlighted ? NimatWatchPalette.emeraldAccent : NimatWatchPalette.parchment
                                 )
                             Spacer()
                             Text(prayer.time)
                                 .font(.footnote.monospacedDigit())
                                 .foregroundStyle(
-                                    prayer.isNext ? NimatWatchPalette.parchment : NimatWatchPalette.parchmentMuted
+                                    highlighted ? NimatWatchPalette.parchment : NimatWatchPalette.parchmentMuted
                                 )
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(prayer.isNext ? NimatWatchPalette.emeraldAccent.opacity(0.18) : Color.clear)
+                                .fill(highlighted ? NimatWatchPalette.emeraldAccent.opacity(0.18) : Color.clear)
                         )
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(prayer.name), \(prayer.time)\(prayer.isNext ? ", next prayer" : "")")
+                        .accessibilityLabel("\(prayer.name), \(prayer.time)\(highlighted ? ", next prayer" : "")")
                     }
                 }
 
-                Text("Ready for WatchConnectivity sync")
+                Text(syncManager.isSyncedFromPhone ? "Synced with iPhone" : "Offline schedule · Waiting for iPhone")
                     .font(.system(size: 10, design: .rounded))
                     .foregroundStyle(NimatWatchPalette.parchmentMuted.opacity(0.85))
                     .multilineTextAlignment(.center)
@@ -164,6 +215,8 @@ struct PrayerSummaryView: View {
 // MARK: - Interactive Tasbeeh View
 
 struct TasbeehView: View {
+    @ObservedObject var syncManager: WatchSyncManager
+
     private let targetCount = 33
 
     @State private var selectedPhrase: DhikrPhrase = .subhanAllah
@@ -182,9 +235,10 @@ struct TasbeehView: View {
             }
             .pickerStyle(.navigationLink)
             .tint(NimatWatchPalette.emeraldAccent)
-            .onChange(of: selectedPhrase) { _, _ in
+            .onChange(of: selectedPhrase) { _, newPhrase in
                 count = 0
                 playHaptic(.click)
+                syncManager.sendTasbeehUpdate(phrase: newPhrase.rawValue, count: 0)
             }
 
             Button(action: increment) {
@@ -247,11 +301,13 @@ struct TasbeehView: View {
         } else {
             playHaptic(.click)
         }
+        syncManager.sendTasbeehUpdate(phrase: selectedPhrase.rawValue, count: count)
     }
 
     private func reset() {
         count = 0
         playHaptic(.click)
+        syncManager.sendTasbeehUpdate(phrase: selectedPhrase.rawValue, count: 0)
     }
 
     private func playHaptic(_ type: HapticType) {

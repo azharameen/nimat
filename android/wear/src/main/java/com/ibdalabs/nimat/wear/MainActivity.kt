@@ -4,9 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import com.ibdalabs.nimat.wear.sync.WearDataSyncManager
 import com.ibdalabs.nimat.wear.ui.WearHomeScreen
 
 private val NimatEmerald = Color(0xFF0F5C45)
@@ -32,11 +34,22 @@ private val NimatWearColorScheme = ColorScheme(
 )
 
 class MainActivity : ComponentActivity() {
+
+    private val syncManager: WearDataSyncManager by lazy {
+        WearDataSyncManager(applicationContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            DisposableEffect(syncManager) {
+                syncManager.startListening()
+                onDispose {
+                    syncManager.stopListening()
+                }
+            }
             NimatWearTheme {
-                WearHomeScreen()
+                WearHomeScreen(syncManager = syncManager)
             }
         }
     }
