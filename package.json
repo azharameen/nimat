@@ -17,6 +17,7 @@
     "build:mobile:release": "tsx scripts/build-mobile-firebase.ts --mode=release"
   },
   "dependencies": {
+    "@capacitor-community/keep-awake": "^9.0.0",
     "@capacitor-firebase/authentication": "^9.0.0",
     "@capacitor-firebase/crashlytics": "^9.0.0",
     "@capacitor/android": "^9.2.0",
@@ -27,6 +28,7 @@
     "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/share": "^9.0.3",
     "@capacitor/status-bar": "^9.0.2",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^3.9.0",

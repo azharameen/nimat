@@ -13,7 +13,7 @@ import { CANONICAL_ISLAMIC_EVENTS } from '../data/islamicEvents';
 import type { PushRegistrationState, UserPreferences } from '../types/app';
 import { app, auth, db, getVapidKey, handleFirestoreError, OperationType } from './firebase';
 import { clampHijriOffset, getHijriDate } from './hijriCalendar';
-import { getRuntimePlatform, isNativeCapacitor } from './nativePlatform';
+import { dispatchDesktopNotification, getRuntimePlatform, isNativeCapacitor, isTauriDesktop } from './nativePlatform';
 import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './prayerService';
 import { getTodayDateKey } from './syncRepository';
 import {
@@ -73,6 +73,15 @@ export async function getPushSupportState(): Promise<PushRegistrationState> {
         tokenRegistered: false,
       };
     }
+  }
+
+  if (isTauriDesktop()) {
+    return {
+      supported: true,
+      vapidConfigured: false,
+      permission: 'granted',
+      tokenRegistered: false,
+    };
   }
 
   if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -223,6 +232,10 @@ export async function enableNotificationsAndPush(
         reason: 'Unable to request native notification permission.',
       };
     }
+  }
+
+  if (isTauriDesktop()) {
+    return { granted: true, fcmRegistered: false };
   }
 
   if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -388,6 +401,11 @@ function dispatchBrowserNotification(title: string, body: string): void {
     }).catch(() => {
       // Fallback handled by caller toast
     });
+    return;
+  }
+
+  if (isTauriDesktop()) {
+    void dispatchDesktopNotification(title, body);
     return;
   }
 

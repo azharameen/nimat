@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Standardize Platform Naming (`Nimat`) & Native Mobile/Desktop Features
+- Standardized launcher/installer product naming to **`Nimat`** (`src-tauri/tauri.conf.json` `productName` + `mainBinaryName: "nimat"`, Android `strings.xml` `app_name`, iOS `Info.plist` `CFBundleDisplayName`) while preserving `"Nimat - Live with Islam"` for full window/activity titles.
+- Added Desktop (Tauri v2) **System Tray** (`Open Nimat`, `Quit`, left-click restore), global quick-open shortcut (`CmdOrCtrl+Shift+N` via `tauri-plugin-global-shortcut`), and native OS notification dispatch (`dispatchDesktopNotification` in `src/services/nativePlatform.ts` & `src/services/messagingService.ts`).
+- Installed `@capacitor-community/keep-awake@9.0.0` (auto-keeps screen awake during Quran, Hifz, and Recitation Tutor sessions in `App.tsx`) and `@capacitor/share@9.0.3` (native Android/iOS Share Sheet in `ShareCardSheet.tsx`).
+
 ## 2026-12-22 — Free Rolling `dev-latest` Multi-Platform Pre-Release on `main`
 - Expanded `.github/workflows/ci-dev.yml` to publish **\$0-cost** development builds on every `main` push under a rolling **`dev-latest` GitHub Pre-release** (`prepare-dev-release`, `web-pwa-dev`, `android-debug-appdist` + `.apk` upload, and 3-OS `desktop-dev-release` for Windows/macOS/Linux via Tauri v2) — keeping Cloud Run / App Hosting strictly on `release` to avoid dev Cloud Build / Artifact Registry charges.
 

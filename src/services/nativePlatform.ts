@@ -1,4 +1,6 @@
+import { KeepAwake } from '@capacitor-community/keep-awake';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 export type RuntimePlatform = 'web' | 'android' | 'ios' | 'desktop';
@@ -96,4 +98,69 @@ export async function syncNativeStatusBar(isDark: boolean): Promise<void> {
   } catch {
     // Non-fatal on platforms without StatusBar control
   }
+}
+
+export async function dispatchDesktopNotification(title: string, body: string): Promise<boolean> {
+  if (!isTauriDesktop()) return false;
+  const win = getWindowRecord();
+  const internals = win?.__TAURI_INTERNALS__;
+  if (
+    typeof internals !== 'object' ||
+    internals === null ||
+    typeof (internals as { invoke?: unknown }).invoke !== 'function'
+  ) {
+    return false;
+  }
+  try {
+    const invoke = (internals as { invoke: (cmd: string, args?: unknown) => Promise<unknown> })
+      .invoke;
+    await invoke('plugin:notification|notify', {
+      options: { title, body },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function setScreenKeepAwake(enabled: boolean): Promise<void> {
+  if (!isNativeCapacitor()) return;
+  try {
+    if (enabled) {
+      await KeepAwake.keepAwake();
+    } else {
+      await KeepAwake.allowSleep();
+    }
+  } catch {
+    // Non-fatal if device/OS disallows wake lock
+  }
+}
+
+export async function shareNativeText(options: {
+  title: string;
+  text: string;
+  dialogTitle?: string;
+}): Promise<boolean> {
+  if (isNativeCapacitor()) {
+    try {
+      await Share.share({
+        title: options.title,
+        text: options.text,
+        dialogTitle: options.dialogTitle ?? 'Share from Nimat',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    await navigator.share({
+      title: options.title,
+      text: options.text,
+    });
+    return true;
+  }
+
+  return false;
 }

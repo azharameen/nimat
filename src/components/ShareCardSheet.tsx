@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, DownloadSimple, ShareNetwork } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
 import { THEME_MAP } from '../data/themes';
+import { isNativeCapacitor, shareNativeText } from '../services/nativePlatform';
 import type { ShareableScripture, ThemeMode } from '../types/app';
 import { BottomSheet } from './ui/BottomSheet';
 import { OpenBookSeal } from './ui/BrandMark';
@@ -284,7 +285,9 @@ export const ShareCardSheet: React.FC = () => {
   }, [activeShare, effectiveTheme]);
 
   const palette = (THEME_MAP[cardTheme] ?? THEME_MAP.mushaf).palette;
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const canNativeShare =
+    isNativeCapacitor() ||
+    (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
 
   const formatShareText = (item: ShareableScripture) => {
     const lines = [
@@ -338,6 +341,14 @@ export const ShareCardSheet: React.FC = () => {
     setExporting(true);
     try {
       const text = formatShareText(activeShare);
+      if (isNativeCapacitor()) {
+        await shareNativeText({
+          title: activeShare.citation,
+          text,
+          dialogTitle: 'Share Reflection from Nimat',
+        });
+        return;
+      }
       const blob = await renderShareCardBlob(activeShare, cardTheme);
       const file = new File([blob], 'nimat-reflection.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {

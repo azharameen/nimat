@@ -22,7 +22,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
-import { getRuntimePlatform, isNativeCapacitor, syncNativeStatusBar } from './services/nativePlatform';
+import { getRuntimePlatform, isNativeCapacitor, setScreenKeepAwake, syncNativeStatusBar } from './services/nativePlatform';
 import { parsePlatformVersionPolicy } from './services/remoteConfigService';
 import type { AppTab } from './types/app';
 import {
@@ -151,10 +151,24 @@ const SanctuaryRouter: React.FC = () => {
     }
   }, [setActiveTab]);
 
-  // Handle native Capacitor StatusBar theme sync, deep links (com.ibdalabs.nimat://), & Android back button
+  // Handle native Capacitor StatusBar theme sync, Keep-Awake during Quran/Hifz/Recitation, deep links, & back button
   useEffect(() => {
     void syncNativeStatusBar(isDarkTheme(state.preferences.theme));
   }, [state.preferences.theme]);
+
+  useEffect(() => {
+    const shouldKeepAwake =
+      activeTab === 'quran' ||
+      activeTab === 'read' ||
+      activeTab === 'hifz' ||
+      activeTab === 'recitation';
+    void setScreenKeepAwake(shouldKeepAwake);
+    return () => {
+      if (shouldKeepAwake) {
+        void setScreenKeepAwake(false);
+      }
+    };
+  }, [activeTab]);
 
   useEffect(() => {
     if (!isNativeCapacitor()) return;
