@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Bell } from '@phosphor-icons/react';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import type { ReminderCategoryPrefs } from '../../types/app';
 import {
   loadReminderCategoryPrefs,
@@ -36,7 +36,8 @@ const REMINDER_ITEMS: ReadonlyArray<{
 ];
 
 export const ReminderCategoriesCard: React.FC = () => {
-  const { state, showToast } = useApp();
+  const { preferences } = useAppPreferences();
+  const { showToast } = useAppActions();
   const [prefs, setPrefs] = useState<ReminderCategoryPrefs>(() => loadReminderCategoryPrefs());
 
   const handleToggle = (key: keyof ReminderCategoryPrefs) => {
@@ -44,7 +45,7 @@ export const ReminderCategoriesCard: React.FC = () => {
     setPrefs(next);
     saveReminderCategoryPrefs(next);
     showToast(
-      state.preferences.notificationsEnabled
+      preferences.notificationsEnabled
         ? 'Updated reminder category preference'
         : 'Saved locally — enable Notifications in Settings to receive alerts',
     );
@@ -82,10 +83,10 @@ export const ReminderCategoriesCard: React.FC = () => {
             >
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink">{item.title}</p>
-                <p className="text-[11px] text-ink-muted leading-snug mt-0.5">{item.description}</p>
+                <p className="type-micro leading-snug mt-0.5">{item.description}</p>
               </div>
               <span
-                className={`mt-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                className={`mt-0.5 type-micro text-inherit font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                   enabled ? 'bg-accent text-accent-ink' : 'bg-subtle text-ink-muted'
                 }`}
               >

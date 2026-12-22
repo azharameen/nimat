@@ -70,3 +70,8 @@ This log captures real defects discovered in **Noor al-Huda**, their root causes
 - **Fix**: Scoped the fail-fast `VITE_FIREBASE_APP_ID` error strictly to explicit `VITE_FIREBASE_APP_ENV=production` builds (App Hosting and `build:mobile:release`), allowing standalone same-project `VITE_FIREBASE_DATABASE_ID` overrides to boot cleanly while still reporting the active database and App ID suffix in Super Admin.
 - **Prevention Rule**: Gate strict missing-variable boot assertions on an explicit environment flag (`VITE_FIREBASE_APP_ENV=production`), not an inferred database name alone.
 
+## 12. Dev Server Startup Crash Under Express 5 (`PathError` on `/api/*` and `*`)
+- **Symptom**: Dev server refused to start with `PathError [TypeError]: Missing parameter name at index 6: /api/*`.
+- **Root Cause**: After upgrading `express` to `5.3.0`, `path-to-regexp` v8 rejected legacy bare wildcard routes (`app.all('/api/*', ...)` and `app.get('*', ...)`) synchronously during server registration.
+- **Fix**: Replaced `app.all('/api/*', ...)` with `app.use('/api', ...)` and replaced the production SPA fallback `app.get('*', ...)` with an `app.use` GET/HEAD middleware in `server.ts`, preserving full Express 4 and 5 compatibility.
+- **Prevention Rule**: Avoid bare `*` route strings in Express; prefer prefix/fallback `app.use(...)` middleware when handling 404 API boundaries and SPA fallbacks.

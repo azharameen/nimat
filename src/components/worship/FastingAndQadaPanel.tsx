@@ -9,7 +9,15 @@ import {
   getForbiddenFastingNotice,
   setPendingGuideTarget,
 } from '../../utils/islamicContentHelpers';
-import { Button, Input, SurfaceCard } from '../ui';
+import {
+  Button,
+  DatePicker,
+  FilterChip,
+  FormField,
+  Input,
+  NumberInput,
+  SurfaceCard,
+} from '../ui';
 
 const FASTING_CATEGORIES: ReadonlyArray<{ id: FastingCategory; label: string }> = [
   { id: 'ramadan', label: 'Ramadan' },
@@ -104,21 +112,31 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline">
-          <div>
-            <label className="block text-[11px] font-medium text-ink-muted mb-1">Date</label>
-            <Input
-              type="date"
+          <FormField label="Date">
+            <DatePicker
               surface="canvas"
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="tabular-nums"
+              onChange={(next) => {
+                if (next) setSelectedDate(next);
+              }}
+              clearable={false}
+              getMonthSubtitle={(year, month) => {
+                const info = getHijriDate(new Date(year, month, 15, 12), undefined, hijriOffset);
+                return `${info.monthName} ${info.year}`;
+              }}
+              getDaySubtitle={(year, month, day) =>
+                getHijriDate(new Date(year, month, day, 12), undefined, hijriOffset).day
+              }
+              formatSelectedDate={(date, greg) => {
+                const hijri = getHijriDate(date, undefined, hijriOffset);
+                return `${greg} · ${hijri.day} ${hijri.monthName}`;
+              }}
+              aria-label="Fast date"
             />
-          </div>
-          <div>
-            <label className="block text-[11px] font-medium text-ink-muted mb-1">
-              Optional Note
-            </label>
+          </FormField>
+          <FormField label="Optional Note" htmlFor="fast-note-input">
             <Input
+              id="fast-note-input"
               type="text"
               maxLength={120}
               surface="canvas"
@@ -126,29 +144,21 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
               onChange={(e) => setFastNote(e.target.value)}
               placeholder="e.g., Shawwal Day 1"
             />
-          </div>
+          </FormField>
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-ink-muted">Fast Type</p>
+          <p className="type-micro font-medium">Fast Type</p>
           <div className="flex flex-wrap gap-1.5">
-            {FASTING_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium border transition-colors ${
-                    active
-                      ? 'bg-accent text-accent-ink border-transparent'
-                      : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
+            {FASTING_CATEGORIES.map((cat) => (
+              <FilterChip
+                key={cat.id}
+                active={selectedCategory === cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+              >
+                {cat.label}
+              </FilterChip>
+            ))}
           </div>
         </div>
 
@@ -158,7 +168,7 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
             <div className="space-y-0.5 min-w-0">
               <p className="font-semibold text-danger">{selectedForbiddenNotice.title}</p>
               <p className="leading-relaxed">{selectedForbiddenNotice.reason}</p>
-              <p className="text-[11px] text-ink-muted">{selectedForbiddenNotice.source}</p>
+              <p className="type-micro">{selectedForbiddenNotice.source}</p>
             </div>
           </div>
         )}
@@ -201,7 +211,7 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
                         {entry.dateKey} · <span className="text-accent">{catLabel}</span>
                       </p>
                       {entry.note && (
-                        <p className="text-[11px] text-ink-muted truncate">{entry.note}</p>
+                        <p className="type-micro truncate">{entry.note}</p>
                       )}
                     </div>
                     <button
@@ -262,16 +272,17 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
                     <span>Made Up</span>
                   </button>
 
-                  <input
-                    type="number"
+                  <NumberInput
+                    size="sm"
+                    surface="canvas"
+                    hideSteppers
                     min={0}
                     max={50000}
+                    step={1}
                     value={count}
-                    onChange={(e) =>
-                      adjustQadaCount(item.key, Math.max(0, Number(e.target.value) || 0), 'set')
-                    }
+                    onValueChange={(next) => adjustQadaCount(item.key, next, 'set')}
                     aria-label={`${item.label} remaining count`}
-                    className="w-20 min-h-[44px] text-center rounded-[var(--ds-radius-control)] border border-hairline-strong bg-canvas px-2 py-1 text-sm font-semibold tabular-nums text-ink"
+                    className="w-20 [&_input]:text-center [&_input]:font-semibold"
                   />
 
                   <button
@@ -288,7 +299,7 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
           })}
         </div>
 
-        <p className="pt-2 border-t border-hairline text-[11px] text-ink-muted leading-relaxed">
+        <p className="pt-2 border-t border-hairline type-micro leading-relaxed">
           Tip: Making up one missed prayer alongside each daily obligatory prayer clears a full year of missed prayers in one year with calm consistency.
         </p>
       </SurfaceCard>

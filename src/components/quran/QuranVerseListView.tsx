@@ -291,9 +291,10 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
               <SurfaceCard
                 key={ayah.verseKey}
                 as="article"
+                tone={isPlayingThis ? 'custom' : 'default'}
                 padding="md"
                 className={`transition-colors ${
-                  isPlayingThis ? 'border-accent ring-1 ring-accent/25' : ''
+                  isPlayingThis ? 'bg-surface border border-accent ring-1 ring-accent/25' : ''
                 }`}
               >
                 <div data-verse-key={ayah.verseKey} className="scroll-mt-24">
@@ -371,11 +372,11 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                                 : word.arabicUthmani}
                             </p>
                             {word.transliteration && (
-                              <p dir="ltr" className="mt-1 text-[11px] font-medium text-accent">
+                              <p dir="ltr" className="mt-1 type-micro font-medium text-accent">
                                 {word.transliteration}
                               </p>
                             )}
-                            <p dir="ltr" className="mt-0.5 text-[11px] text-ink-muted">
+                            <p dir="ltr" className="mt-0.5 type-micro">
                               {word.translation}
                             </p>
                             {wordAudioEnabled && word.audioUrl && (

@@ -1,8 +1,8 @@
 import React from 'react';
-import { MagnifyingGlass, SidebarSimple, Sparkle, User as UserIcon } from '@phosphor-icons/react';
+import { MagnifyingGlass, SidebarSimple, Sparkle } from '@phosphor-icons/react';
 import type { User } from 'firebase/auth';
 import type { AppTab } from '../../types/app';
-import { BrandMark, Tooltip } from '../ui';
+import { Avatar, BrandMark, Kbd, Tooltip } from '../ui';
 import { TAB_TITLES } from './navConfig';
 
 export interface AppTopBarProps {
@@ -43,9 +43,9 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
     {!focusMode && (
       <header
         aria-label="Application header"
-        className={`hidden md:flex sticky top-0 z-[25] h-[var(--app-header-h)] px-[var(--ds-gutter-x)] items-center justify-between gap-3 bg-canvas/94 backdrop-blur-md border-b transition-[border-color,box-shadow] duration-150 shrink-0 ${
+        className={`hidden md:flex sticky top-0 z-[var(--ds-z-chrome)] h-[var(--app-header-h)] px-[var(--ds-gutter-x)] items-center justify-between gap-3 bg-canvas/94 backdrop-blur-md border-b transition-[border-color,box-shadow] duration-150 shrink-0 ${
           isScrolled
-            ? 'border-hairline-strong shadow-[0_6px_20px_-14px_rgba(0,0,0,0.32)]'
+            ? 'border-hairline-strong shadow-[var(--ds-shadow-topbar)]'
             : 'border-hairline'
         }`}
       >
@@ -97,9 +97,9 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
                   Search Quran, Hadith…
                 </span>
               </span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-subtle text-ink-muted border border-hairline shrink-0">
+              <Kbd size="sm" tone="subtle">
                 ⌘K
-              </kbd>
+              </Kbd>
             </button>
           </Tooltip>
 
@@ -134,31 +134,15 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
               type="button"
               onClick={onOpenProfile}
               aria-label={`Open account (${tierLabel}) and sync settings`}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-[0.96] shrink-0 ${
-                user && isPlusTier
-                  ? 'p-[2px] bg-gradient-to-br from-gold via-gold/45 to-gold shadow-[0_0_0_1px_rgba(214,174,94,0.3)] hover:shadow-[0_0_0_2px_rgba(214,174,94,0.45)]'
-                  : 'border border-hairline bg-surface hover:bg-subtle hover:border-hairline-strong'
-              }`}
+              className="rounded-full flex items-center justify-center transition-transform active:scale-[0.96] shrink-0"
             >
-              <span
-                className={`w-full h-full rounded-full overflow-hidden flex items-center justify-center ${
-                  user && isPlusTier ? 'bg-surface ring-1 ring-canvas' : ''
-                }`}
-              >
-                {user?.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName || 'Profile'}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full rounded-full object-cover"
-                  />
-                ) : (
-                  <UserIcon
-                    className={`w-4 h-4 ${user && isPlusTier ? 'text-gold' : 'text-accent'}`}
-                    weight="duotone"
-                  />
-                )}
-              </span>
+              <Avatar
+                src={user?.photoURL}
+                name={user?.displayName || undefined}
+                size="md"
+                ring={user && isPlusTier ? 'gold' : 'none'}
+                fallbackTone={user && isPlusTier ? 'gold' : 'accent'}
+              />
             </button>
           </Tooltip>
         </div>
@@ -167,7 +151,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
 
     {/* TIER 1 (MOBILE <md): Edge-to-Edge Safe-Area 3-Zone Top Bar */}
     <header
-      className={`md:hidden sticky top-0 z-30 pt-safe px-safe bg-canvas/94 backdrop-blur-md border-b transition-[transform,border-color,box-shadow] duration-200 will-change-transform ${
+      className={`md:hidden sticky top-0 z-[var(--ds-z-chrome)] pt-safe px-safe bg-canvas/94 backdrop-blur-md border-b transition-[transform,border-color,box-shadow] duration-200 will-change-transform ${
         isScrolled ? 'border-hairline-strong shadow-xs' : 'border-hairline'
       } ${chromeHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'}`}
     >
@@ -234,33 +218,13 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
             aria-label={`Account (${tierLabel}), reading theme, and cloud sync`}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center text-ink shrink-0 active:scale-[0.96] transition-transform"
           >
-            <span
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-                user && isPlusTier
-                  ? 'p-[2px] bg-gradient-to-br from-gold via-gold/45 to-gold shadow-[0_0_0_1px_rgba(214,174,94,0.3)]'
-                  : 'border border-hairline bg-surface hover:bg-subtle'
-              }`}
-            >
-              <span
-                className={`w-full h-full rounded-full overflow-hidden flex items-center justify-center ${
-                  user && isPlusTier ? 'bg-surface ring-1 ring-canvas' : ''
-                }`}
-              >
-                {user?.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName || 'Profile'}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full rounded-full object-cover"
-                  />
-                ) : (
-                  <UserIcon
-                    className={`w-4 h-4 ${user && isPlusTier ? 'text-gold' : 'text-accent'}`}
-                    weight="duotone"
-                  />
-                )}
-              </span>
-            </span>
+            <Avatar
+              src={user?.photoURL}
+              name={user?.displayName || undefined}
+              size="sm"
+              ring={user && isPlusTier ? 'gold' : 'none'}
+              fallbackTone={user && isPlusTier ? 'gold' : 'accent'}
+            />
           </button>
         </Tooltip>
       </div>

@@ -148,7 +148,7 @@ export const DailyLearningView: React.FC<{
                 className="flex flex-col justify-between space-y-3.5"
               >
                 <div>
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="type-micro">
                     {lesson.category} · {lesson.source}
                   </p>
                   <div className="mt-1.5 flex items-baseline justify-between gap-3">
@@ -165,7 +165,7 @@ export const DailyLearningView: React.FC<{
                 </div>
 
                 <div className="pt-3 border-t border-hairline">
-                  <p className="text-[11px] font-semibold text-accent">Today’s Practice</p>
+                  <p className="type-micro font-semibold text-accent">Today’s Practice</p>
                   <p className="mt-0.5 text-xs text-ink-muted leading-relaxed max-w-[65ch]">
                     {lesson.actionStep}
                   </p>
@@ -220,7 +220,7 @@ export const DailyLearningView: React.FC<{
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-accent">
+                        <p className="type-micro font-medium text-accent">
                           Quran · Hadith · Names of Allah
                         </p>
                         <h3 className="mt-0.5 type-heading font-semibold text-ink">
@@ -237,7 +237,7 @@ export const DailyLearningView: React.FC<{
 
                     {/* Linked Quran Verses */}
                     <div className="pt-2 border-t border-hairline space-y-1.5">
-                      <p className="text-[11px] font-semibold text-ink-muted">
+                      <p className="type-micro font-semibold">
                         Quranic References
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -264,7 +264,7 @@ export const DailyLearningView: React.FC<{
                     {/* Linked Hadiths & 99 Names */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-hairline text-xs">
                       <div className="space-y-1">
-                        <p className="text-[11px] font-semibold text-ink-muted">
+                        <p className="type-micro font-semibold">
                           Authentic Hadith Themes
                         </p>
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -283,7 +283,7 @@ export const DailyLearningView: React.FC<{
 
                       {linkedNames.length > 0 && (
                         <div className="space-y-1">
-                          <p className="text-[11px] font-semibold text-ink-muted">
+                          <p className="type-micro font-semibold">
                             Names of Allah
                           </p>
                           <div className="flex flex-wrap gap-2">

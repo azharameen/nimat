@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
+import { Kbd } from './DisplayPrimitives';
 
 export interface SearchBarProps {
   value: string;
@@ -47,7 +48,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     <div
       className={`relative flex items-center rounded-[var(--ds-radius-control)] border border-hairline-strong transition-colors focus-within:border-accent ${
         surface === 'canvas' ? 'bg-canvas' : 'bg-surface'
-      } ${size === 'sm' ? 'min-h-[40px]' : 'min-h-[44px]'} ${className}`}
+      } ${size === 'sm' ? 'min-h-[var(--ds-control-h-sm)]' : 'min-h-[var(--ds-control-h)]'} ${className}`}
     >
       <MagnifyingGlass
         className="w-4 h-4 text-ink-muted ml-3.5 shrink-0 pointer-events-none"
@@ -74,7 +75,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
       <div className="flex items-center gap-1 pr-2 shrink-0">
         {showCounts && (
-          <span className="text-[11px] text-ink-muted tabular-nums pr-1">
+          <span className="type-micro pr-1">
             {resultCount}/{totalCount}
           </span>
         )}
@@ -92,12 +93,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             <X className="w-3.5 h-3.5" />
           </button>
         ) : shortcutHint ? (
-          <kbd
-            aria-hidden="true"
-            className="hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-subtle text-ink-muted font-mono text-[10px]"
-          >
+          <Kbd aria-hidden="true" size="sm" tone="subtle" className="hidden sm:inline-flex border-0">
             {shortcutHint}
-          </kbd>
+          </Kbd>
         ) : null}
       </div>
     </div>

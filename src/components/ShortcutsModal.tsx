@@ -1,7 +1,7 @@
 import React from 'react';
 import { Keyboard } from '@phosphor-icons/react';
-import { useApp } from '../context/AppContext';
-import { BottomSheet, Button } from './ui';
+import { useModals } from '../context/AppContext';
+import { BottomSheet, Button, Kbd, SurfaceCard } from './ui';
 
 export interface ShortcutEntry {
   keys: string[];
@@ -66,7 +66,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 ];
 
 export const ShortcutsModal: React.FC = () => {
-  const { shortcutsModalOpen, setShortcutsModalOpen } = useApp();
+  const { shortcutsModalOpen, setShortcutsModalOpen } = useModals();
 
   return (
     <BottomSheet
@@ -90,7 +90,7 @@ export const ShortcutsModal: React.FC = () => {
         {SHORTCUT_GROUPS.map((group) => (
           <section key={group.title} aria-label={group.title}>
             <h3 className="text-xs font-semibold text-ink-muted mb-2">{group.title}</h3>
-            <div className="rounded-[var(--ds-radius-card)] border border-hairline bg-surface divide-y divide-hairline overflow-hidden">
+            <SurfaceCard padding="none" className="divide-y divide-hairline overflow-hidden">
               {group.items.map((entry) => (
                 <div
                   key={entry.label}
@@ -99,22 +99,19 @@ export const ShortcutsModal: React.FC = () => {
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-medium text-ink">{entry.label}</p>
                     {entry.note && (
-                      <p className="text-[11px] text-ink-muted mt-0.5">{entry.note}</p>
+                      <p className="type-micro mt-0.5">{entry.note}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {entry.keys.map((keycap) => (
-                      <kbd
-                        key={keycap}
-                        className="min-w-[26px] h-[26px] px-1.5 inline-flex items-center justify-center rounded-[var(--ds-radius-inset)] border border-hairline-strong bg-canvas text-[11px] font-mono font-semibold text-ink shadow-2xs"
-                      >
+                      <Kbd key={keycap} size="md" tone="surface">
                         {keycap}
-                      </kbd>
+                      </Kbd>
                     ))}
                   </div>
                 </div>
               ))}
-            </div>
+            </SurfaceCard>
           </section>
         ))}
       </div>

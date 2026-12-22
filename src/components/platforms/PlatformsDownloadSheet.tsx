@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowSquareOut,
   Desktop,
   DeviceMobile,
   Globe,
@@ -21,7 +20,7 @@ import {
 import { isValidHttpsUrl } from '../../services/subscriptionCatalogService';
 import { APP_VERSION, isDevVersion } from '../../utils/appVersion';
 import { PWAInstallButton } from '../PWAInstallButton';
-import { BottomSheet, Button, SurfaceCard } from '../ui';
+import { Badge, type BadgeTone, BottomSheet, Button, LinkButton, SurfaceCard } from '../ui';
 
 export interface PlatformsDownloadSheetProps {
   open: boolean;
@@ -37,23 +36,23 @@ const CATEGORY_ICONS: Readonly<Record<PlatformCategory, React.ElementType>> = {
 };
 
 const AVAILABILITY_META: Readonly<
-  Record<PlatformAvailability, { label: string; className: string }>
+  Record<PlatformAvailability, { label: string; tone: BadgeTone }>
 > = {
   install_pwa: {
     label: 'Install Now',
-    className: 'bg-accent/15 text-accent border border-accent/30',
+    tone: 'accent',
   },
   live: {
     label: 'Available',
-    className: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30',
+    tone: 'success',
   },
   beta: {
     label: 'Beta',
-    className: 'bg-gold/15 text-gold border border-gold/30',
+    tone: 'gold',
   },
   coming_soon: {
     label: 'Coming Soon',
-    className: 'bg-subtle text-ink-muted border border-hairline',
+    tone: 'neutral',
   },
 };
 
@@ -85,28 +84,28 @@ export const PlatformsDownloadSheet: React.FC<PlatformsDownloadSheetProps> = ({
               v{APP_VERSION}
             </span>
             {isDev && (
-              <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-gold/15 text-gold border border-gold/30">
+              <Badge tone="gold">
                 Dev
-              </span>
+              </Badge>
             )}
           </div>
           <Button
             variant="primary"
             size="md"
             onClick={onClose}
-            className="shrink-0 min-h-[44px] min-w-[96px] font-semibold"
+            className="shrink-0 min-w-[96px] font-semibold"
           >
             Done
           </Button>
         </div>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Detected device banner */}
-        <SurfaceCard padding="sm" className="bg-accent/8 border-accent/25">
+        <SurfaceCard tone="custom" padding="sm" className="bg-accent/8 border border-accent/25">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-accent">
+              <p className="type-micro font-semibold text-accent">
                 Current Device
               </p>
               <p className="mt-0.5 text-sm font-semibold text-ink truncate">
@@ -160,8 +159,9 @@ export const PlatformsDownloadSheet: React.FC<PlatformsDownloadSheetProps> = ({
                     return (
                       <SurfaceCard
                         key={item.id}
+                        tone="custom"
                         padding="sm"
-                        className="min-w-0 bg-canvas/60 border-hairline"
+                        className="min-w-0 bg-canvas/60 border border-hairline"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 min-w-0">
                           <div className="min-w-0 flex-1 space-y-1">
@@ -169,11 +169,7 @@ export const PlatformsDownloadSheet: React.FC<PlatformsDownloadSheetProps> = ({
                               <span className="text-sm font-semibold text-ink">
                                 {item.name}
                               </span>
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${status.className}`}
-                              >
-                                {status.label}
-                              </span>
+                              <Badge tone={status.tone}>{status.label}</Badge>
                             </div>
 
                             <p className="text-xs text-ink-muted leading-relaxed">
@@ -181,13 +177,13 @@ export const PlatformsDownloadSheet: React.FC<PlatformsDownloadSheetProps> = ({
                             </p>
 
                             {item.appId && (
-                              <p className="text-[11px] text-ink-muted font-mono break-all">
+                              <p className="type-micro font-mono break-all">
                                 {item.appId}
                               </p>
                             )}
 
                             {item.notes && (
-                              <p className="text-[11px] text-ink-muted/90 leading-relaxed">
+                              <p className="type-micro leading-relaxed">
                                 {item.notes}
                               </p>
                             )}
@@ -199,18 +195,16 @@ export const PlatformsDownloadSheet: React.FC<PlatformsDownloadSheetProps> = ({
                                 showFallbackGuide
                                 compact
                                 fullWidth={false}
-                                className="min-h-[44px]"
                               />
                             ) : hasValidDownload ? (
-                              <a
+                              <LinkButton
                                 href={item.downloadUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-[var(--ds-radius-control)] bg-accent text-white text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+                                variant="primary"
+                                size="sm"
+                                showExternalIcon
                               >
-                                <span>Get App</span>
-                                <ArrowSquareOut className="w-3.5 h-3.5 shrink-0" />
-                              </a>
+                                Get App
+                              </LinkButton>
                             ) : null}
                           </div>
                         </div>

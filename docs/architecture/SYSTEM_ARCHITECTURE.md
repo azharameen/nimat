@@ -24,8 +24,9 @@
 ┌──────────────────────────────────────────────────────────────────────┐
 │                    Express Full-Stack Server (server.ts)             │
 │  • Port 3000 (dev: Vite middleware · prod: dist/ static + SPA)       │
-│  • Security headers (iframe-safe) + JSON error middleware            │
-│  • Rate limiter + authorizeAiRoute + mapGeminiError                  │
+│  • Security headers & rate limiter (server/middleware/security.ts)   │
+│  • AI helpers & attempt plans (server/ai/geminiHelpers.ts)           │
+│  • Health & admin routes (server/routes/healthAndAdmin.ts)           │
 │  • server/entitlementGuard.ts (RS256 JWT + Firestore REST v1)        │
 │  • Server-side @google/genai client (GEMINI_API_KEY stays here)      │
 └──────────────────────────────────────────────────────────────────────┘
@@ -42,15 +43,22 @@
 | Context | File | Responsibility |
 | --- | --- | --- |
 | `RemoteConfigProvider` | `src/context/RemoteConfigContext.tsx` | Fetches Remote Config, `system_config/global`, and `system_config/subscriptions`; merges flags with `DEFAULT_SUBSCRIPTION_CATALOG`; persists dismissed banner IDs; memoized provider value |
-| `AppProvider` | `src/context/AppContext.tsx` | Owns `LocalAppState`, Firebase Auth state, cloud sync orchestration, toast queue, active tab/navigation deep-links, AI usage sync, bookmarks, Hifz, notes, Dhikr, fasting/Qada, Jumu'ah checklist |
-| `ChromeProvider` | `src/context/ChromeContext.tsx` | Shell chrome visibility, focus mode, collapsed sidebar state, floating audio bar & bottom dock presence |
+| `ToastProvider` | `src/context/ToastContext.tsx` | Owns transient toast queue (`showToast`, `dismissToast`), re-exported via `useToasts()` and `useApp()` |
+| `NavigationProvider` | `src/context/NavigationContext.tsx` | Owns `activeTab` routing state, re-exported via `useNavigation()` and `useApp()` |
+| `ModalProvider` | `src/context/ModalContext.tsx` | Owns global modal flags (membership, command palette, shortcuts, location picker), re-exported via `useModals()` and `useApp()` |
+| `AppProvider` | `src/context/AppContext.tsx` | Facade composing `ToastProvider`, `NavigationProvider`, `ModalProvider`, `AppActionsContext` (`useAppActions()` stable action dispatchers), `AppPreferencesContext` (`useAppPreferences()` focused preferences/theme reads), `useAppPreferencesSlice`, `useAppStudyLibrarySlice`, and `useAppWorshipAndProgressSlice`; owns `LocalAppState`, Firebase Auth state, cloud sync orchestration, deep-links, AI usage sync, and `useApp()` backward-compatible hook |
+| `ChromeProvider` | `src/context/ChromeContext.tsx` | Shell chrome visibility, focus mode, collapsed sidebar state, floating audio bar & bottom dock presence (subscribes narrowly to `useNavigation()`) |
 
-## 4. Service & Utility Boundaries
+## 4. Service, Types & Utility Boundaries
 
+- **Domain Type Modules (`src/types/`)**: Split by bounded context into `entitlements.ts`, `navigation.ts`, `platforms.ts`, `quran.ts`, and `worship.ts`, with `src/types/app.ts` preserved as a pure re-export barrel.
 - **Pure Domain / Math Modules (zero Firebase imports, directly unit-testable in Node)**:
+  - `src/shared/entitlementPolicy.ts` — Shared client/server pure entitlement constants & evaluator (zero IO/Firebase/Node)
   - `src/utils/navigationRoutes.ts` — Standalone Quran/Hadith 5-pillar Legacy Route Adapter, Hub 4-group mappers (`study`, `practice`, `library`, `alerts`), and `sessionStorage` jump helpers (`setPendingWorshipTarget`, `setPendingHubTab`)
   - `src/utils/unifiedSearchIndex.ts` — Offline Command Palette search across Guides, Duas, Adhkar, Topics, Lessons, and Hijri Events
+  - `src/utils/commandPaletteSearch.ts` — Pure zero-DOM Command Palette direct-jump parser and result builder (tested in `tests/commandPaletteSearch.test.ts`; rendered via `CommandPaletteRow.tsx`)
   - `src/utils/islamicEventSanitizers.ts` — Custom Islamic event & disabled reminder sanitization and cloud merge
+  - `src/utils/syncStateSanitizers.ts` — Pure state, preference, Salah/fasting/Qada, folder, pin, and location sanitizers + `toSafeFirestoreId`
   - `src/services/zakatCalculator.ts` — Gold/silver nisab and net zakatable wealth
   - `src/services/sm2.ts` — SM-2 spaced repetition algorithm
   - `src/services/quranTextParser.ts` — Safe Tajweed, footnote, HTML-stripping, and search highlight parsers

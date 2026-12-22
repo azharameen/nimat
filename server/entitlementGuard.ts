@@ -1,16 +1,27 @@
-import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import {
+  evaluateSharedFeaturePolicy,
+  getUtcDateKey,
+  SUPER_ADMIN_EMAIL,
+  type SharedPolicyEvaluationResult,
+} from '../src/shared/entitlementPolicy.ts';
 import { resolveFirebaseServerConfig } from '../src/utils/firebaseEnv.ts';
+import {
+  createFirebaseTokenVerifier,
+  type VerifiedFirebaseUser,
+} from './auth/firebaseTokenVerifier.ts';
+import {
+  createFirestoreDocReader,
+  summarizeFirestoreRestError,
+} from './entitlements/firestoreRestAdapter.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const SUPER_ADMIN_EMAIL = 'azharameen52@gmail.com';
-const GOOGLE_CERTS_URL =
-  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+export { getUtcDateKey, SUPER_ADMIN_EMAIL, type VerifiedFirebaseUser };
 
 interface FirebaseAppletConfig {
   projectId: string;
@@ -40,225 +51,12 @@ const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${encodeURI
 // Google SecureToken X.509 Certificate Cache & JWT Verification
 // ===============================================================
 const UPSTREAM_FETCH_TIMEOUT_MS = 8_000;
-let cachedCerts: Record<string, string> = {};
-let certsExpiresAt = 0;
-let certsFetchPromise: Promise<Record<string, string>> | null = null;
-
-async function getGoogleCerts(forceRefresh = false): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (!forceRefresh && certsExpiresAt > now && Object.keys(cachedCerts).length > 0) {
-    return cachedCerts;
-  }
-
-  if (certsFetchPromise) {
-    return certsFetchPromise;
-  }
-
-  certsFetchPromise = (async () => {
-    try {
-      const resp = await fetch(GOOGLE_CERTS_URL, {
-        signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
-      });
-      if (!resp.ok) {
-        if (Object.keys(cachedCerts).length > 0) {
-          return cachedCerts;
-        }
-        throw new Error(`Unable to fetch Firebase verification certificates (${resp.status}).`);
-      }
-
-      const cacheControl = resp.headers.get('cache-control') || '';
-      const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
-      const maxAgeSec = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) : 3600;
-
-      const certs = (await resp.json()) as Record<string, string>;
-      cachedCerts = certs;
-      certsExpiresAt = Date.now() + maxAgeSec * 1000;
-      return certs;
-    } finally {
-      certsFetchPromise = null;
-    }
-  })();
-
-  return certsFetchPromise;
-}
-
-function base64UrlToBuffer(input: string): Buffer {
-  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
-  const padLen = (4 - (padded.length % 4)) % 4;
-  return Buffer.from(padded + '='.repeat(padLen), 'base64');
-}
-
-export interface VerifiedFirebaseUser {
-  uid: string;
-  email: string | null;
-  emailVerified: boolean;
-  idToken: string;
-  isSuperAdmin: boolean;
-}
-
-export async function verifyFirebaseIdToken(
-  authHeader: string | undefined,
-): Promise<VerifiedFirebaseUser | null> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-  const idToken = authHeader.slice(7).trim();
-  if (!idToken || idToken.length > 8192) {
-    return null;
-  }
-
-  const parts = idToken.split('.');
-  if (parts.length !== 3) {
-    return null;
-  }
-
-  const [headerB64, payloadB64, sigB64] = parts;
-  let header: { alg?: string; kid?: string };
-  let payload: {
-    aud?: string;
-    iss?: string;
-    sub?: string;
-    exp?: number;
-    iat?: number;
-    auth_time?: number;
-    email?: string;
-    email_verified?: boolean;
-  };
-
-  try {
-    header = JSON.parse(base64UrlToBuffer(headerB64).toString('utf8')) as {
-      alg?: string;
-      kid?: string;
-    };
-    payload = JSON.parse(base64UrlToBuffer(payloadB64).toString('utf8')) as typeof payload;
-  } catch {
-    return null;
-  }
-
-  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
-    return null;
-  }
-
-  const nowSec = Math.floor(Date.now() / 1000);
-  const expectedIssuer = `https://securetoken.google.com/${FIREBASE_CFG.projectId}`;
-
-  if (
-    payload.aud !== FIREBASE_CFG.projectId ||
-    payload.iss !== expectedIssuer ||
-    typeof payload.sub !== 'string' ||
-    !/^[a-zA-Z0-9_-]{1,128}$/.test(payload.sub) ||
-    typeof payload.exp !== 'number' ||
-    payload.exp <= nowSec ||
-    typeof payload.iat !== 'number' ||
-    payload.iat > nowSec + 300
-  ) {
-    return null;
-  }
-
-  let certs = await getGoogleCerts(false);
-  let certPem = certs[header.kid];
-  if (!certPem) {
-    certs = await getGoogleCerts(true);
-    certPem = certs[header.kid];
-  }
-  if (!certPem) {
-    return null;
-  }
-
-  try {
-    const verifier = crypto.createVerify('RSA-SHA256');
-    verifier.update(`${headerB64}.${payloadB64}`);
-    verifier.end();
-
-    const signature = base64UrlToBuffer(sigB64);
-    if (!verifier.verify(certPem, signature)) {
-      return null;
-    }
-  } catch {
-    return null;
-  }
-
-  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : null;
-  const emailVerified = payload.email_verified === true;
-  const isSuperAdmin = emailVerified && email === SUPER_ADMIN_EMAIL;
-
-  return {
-    uid: payload.sub,
-    email,
-    emailVerified,
-    idToken,
-    isSuperAdmin,
-  };
-}
+export const verifyFirebaseIdToken = createFirebaseTokenVerifier(FIREBASE_CFG.projectId);
 
 // ===============================================================
 // Firestore REST API v1 Helpers (Rules-Enforced, Zero-IAM)
 // ===============================================================
-type FirestoreRestValue =
-  | { nullValue: null }
-  | { booleanValue: boolean }
-  | { integerValue: string }
-  | { doubleValue: number }
-  | { timestampValue: string }
-  | { stringValue: string }
-  | { arrayValue: { values?: FirestoreRestValue[] } }
-  | { mapValue: { fields?: Record<string, FirestoreRestValue> } };
-
-function decodeFirestoreValue(val: FirestoreRestValue | undefined): unknown {
-  if (!val || typeof val !== 'object') return null;
-  if ('nullValue' in val) return null;
-  if ('booleanValue' in val) return val.booleanValue;
-  if ('integerValue' in val) return Number(val.integerValue);
-  if ('doubleValue' in val) return Number(val.doubleValue);
-  if ('stringValue' in val) return val.stringValue;
-  if ('timestampValue' in val) return val.timestampValue;
-  if ('arrayValue' in val) {
-    const items = val.arrayValue?.values ?? [];
-    return items.map((item) => decodeFirestoreValue(item));
-  }
-  if ('mapValue' in val) {
-    const fields = val.mapValue?.fields ?? {};
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(fields)) {
-      out[k] = decodeFirestoreValue(v);
-    }
-    return out;
-  }
-  return null;
-}
-
-function decodeFirestoreDocument(docJson: {
-  fields?: Record<string, FirestoreRestValue>;
-}): Record<string, unknown> {
-  const fields = docJson.fields ?? {};
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(fields)) {
-    out[k] = decodeFirestoreValue(v);
-  }
-  return out;
-}
-
-async function getFirestoreDoc(
-  docPath: string,
-  idToken?: string,
-): Promise<Record<string, unknown> | null> {
-  const headers: Record<string, string> = {};
-  if (idToken) {
-    headers.Authorization = `Bearer ${idToken}`;
-  }
-  const resp = await fetch(`${FIRESTORE_BASE}/${docPath}`, {
-    headers,
-    signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
-  });
-  if (resp.status === 404) {
-    return null;
-  }
-  if (!resp.ok) {
-    throw new Error(`Firestore REST GET ${docPath} failed (${resp.status})`);
-  }
-  const json = (await resp.json()) as { fields?: Record<string, FirestoreRestValue> };
-  return decodeFirestoreDocument(json);
-}
+const getFirestoreDoc = createFirestoreDocReader(FIRESTORE_BASE);
 
 // ===============================================================
 // Server-Side Config, Catalog, Entitlements & Monotonic Usage
@@ -736,12 +534,7 @@ export async function resolveServerPlusStatus(
   };
 }
 
-export function getUtcDateKey(date: Date = new Date()): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+
 
 // In-memory floor protects against rapid concurrent bursts and transient Firestore hiccups
 const usageFloorCache = new Map<string, ServerDailyUsage>();
@@ -785,29 +578,6 @@ export async function getAuthoritativeDailyUsage(
   return merged;
 }
 
-function summarizeFirestoreRestError(status: number, body: string): string {
-  const trimmed = body.trim();
-  if (trimmed.startsWith('{')) {
-    try {
-      const parsed = JSON.parse(trimmed) as {
-        error?: { status?: unknown; message?: unknown };
-      };
-      if (parsed?.error) {
-        const errStatus = typeof parsed.error.status === 'string' ? parsed.error.status : '';
-        const errMsg =
-          typeof parsed.error.message === 'string'
-            ? parsed.error.message.replace(/\s+/g, ' ').trim()
-            : '';
-        const joined = [errStatus, errMsg].filter(Boolean).join(': ').slice(0, 220);
-        if (joined) return `HTTP ${status} ${joined}`;
-      }
-    } catch {
-      // Fall through to collapsed text
-    }
-  }
-  const flat = trimmed.replace(/\s+/g, ' ').slice(0, 220);
-  return flat ? `HTTP ${status} ${flat}` : `HTTP ${status}`;
-}
 
 export async function recordAuthoritativeDailyUsage(
   user: VerifiedFirebaseUser,
@@ -942,6 +712,67 @@ export interface ServerEntitlementDecision {
   recommendedPackId: 'plus_core' | ServerAddonId;
 }
 
+function formatServerPolicyMessage(
+  result: SharedPolicyEvaluationResult,
+  isPlus: boolean,
+): { statusCode: number; code: ServerEntitlementDecision['code']; errorMessage: string } {
+  switch (result.detailCode) {
+    case 'OK':
+      return { statusCode: 200, code: 'OK', errorMessage: '' };
+    case 'FEATURE_PAUSED':
+      return {
+        statusCode: 503,
+        code: 'FEATURE_DISABLED',
+        errorMessage: 'This AI feature is currently paused by the administrator.',
+      };
+    case 'VOICE_PAUSED':
+      return {
+        statusCode: 503,
+        code: 'FEATURE_DISABLED',
+        errorMessage: 'Teacher voice synthesis is currently paused by the administrator.',
+      };
+    case 'VOICE_COACH_REQUIRED':
+      return {
+        statusCode: 403,
+        code: 'PLUS_REQUIRED',
+        errorMessage: 'Spoken AI Teacher Voice is part of the modular Voice Coach Add-On.',
+      };
+    case 'PERSONAS_ADDON_REQUIRED':
+      return {
+        statusCode: 403,
+        code: 'PLUS_REQUIRED',
+        errorMessage: 'All 5 teacher voice personas are included in the Voice Coach Add-On.',
+      };
+    case 'BILINGUAL_REQUIRED':
+      return {
+        statusCode: 403,
+        code: 'PLUS_REQUIRED',
+        errorMessage:
+          'Arabic and Bilingual recitation coaching requires Plus Core or the Voice Coach Add-On.',
+      };
+    case 'PLUS_OR_ADDON_REQUIRED':
+      return {
+        statusCode: 403,
+        code: 'PLUS_REQUIRED',
+        errorMessage: 'This AI feature requires Nimat Plus Core or a matching Add-On.',
+      };
+    case 'VOICE_QUOTA_REACHED':
+      return {
+        statusCode: 429,
+        code: 'QUOTA_REACHED',
+        errorMessage: `You have used today's ${result.dailyLimit} spoken Voice Coach replies. Written coaching remains available and voice replies reset at 00:00 UTC.`,
+      };
+    case 'DAILY_QUOTA_REACHED':
+      return {
+        statusCode: 429,
+        code: 'QUOTA_REACHED',
+        errorMessage: isPlus
+          ? `You have reached today's allowance (${result.dailyLimit}/day). Add an Extra Quota Boost or Deep Scholar pack for higher daily volume, or continue at 00:00 UTC.`
+          : `You have reached today's free limit (${result.dailyLimit}/day). Upgrade to Plus Core or add a modular pack for higher daily quotas.`,
+      };
+  }
+}
+
 export function checkFeatureAccessServer(
   featureKey: ServerFeatureKey,
   catalog: ServerCatalogPolicy,
@@ -963,17 +794,6 @@ export function checkFeatureAccessServer(
     .map((id) => catalog.addons[id])
     .filter((pack): pack is ServerAddonRule => Boolean(pack && pack.enabled));
 
-  const recommendedPackId: 'plus_core' | ServerAddonId =
-    featureKey === 'ai_recitation_voice' || featureKey === 'ai_recitation_personas'
-      ? 'voice_coach'
-      : featureKey === 'ai_scholar_qa'
-        ? isPlus
-          ? 'deep_scholar'
-          : 'plus_core'
-        : isPlus
-          ? 'extra_quota'
-          : 'plus_core';
-
   const rule = catalog.features[featureKey];
   const usedToday =
     featureKey === 'ai_recitation_tutor'
@@ -984,205 +804,28 @@ export function checkFeatureAccessServer(
           ? usage.scholarCount
           : 0;
 
-  if (!rule.enabled) {
-    return {
-      allowed: false,
-      statusCode: 503,
-      code: 'FEATURE_DISABLED',
-      errorMessage: 'This AI feature is currently paused by the administrator.',
-      remainingToday: 0,
-      dailyLimit: 0,
-      usedToday,
-      recommendedPackId,
-    };
-  }
+  const policy = evaluateSharedFeaturePolicy({
+    featureId: featureKey,
+    premiumMembershipEnabled: catalog.premiumMembershipEnabled,
+    feature: rule,
+    voiceFeatureEnabled: catalog.features.ai_recitation_voice.enabled,
+    activeAddonRules: activeAddons,
+    defaultVoiceDailyQuota: 20,
+    hasPlusCore: isPlus,
+    isSuperAdminBypass: resolution.isSuperAdminBypass,
+    usedToday,
+  });
 
-  if (featureKey === 'ai_recitation_personas' && !catalog.features.ai_recitation_voice.enabled) {
-    return {
-      allowed: false,
-      statusCode: 503,
-      code: 'FEATURE_DISABLED',
-      errorMessage: 'Teacher voice synthesis is currently paused by the administrator.',
-      remainingToday: 0,
-      dailyLimit: 0,
-      usedToday: 0,
-      recommendedPackId: 'voice_coach',
-    };
-  }
-
-  if (
-    !catalog.premiumMembershipEnabled ||
-    resolution.isSuperAdminBypass ||
-    rule.accessMode === 'free_unlimited'
-  ) {
-    return {
-      allowed: true,
-      statusCode: 200,
-      code: 'OK',
-      errorMessage: '',
-      remainingToday: 999,
-      dailyLimit: 999,
-      usedToday,
-      recommendedPackId,
-    };
-  }
-
-  // Spoken TTS & Personas strictly require Voice Coach Add-On
-  if (featureKey === 'ai_recitation_voice' || featureKey === 'ai_recitation_personas') {
-    const unlockedByAddon = activeAddons.some((pack) =>
-      pack.unlockedFeatures.includes(featureKey),
-    );
-    if (!unlockedByAddon) {
-      return {
-        allowed: false,
-        statusCode: 403,
-        code: 'PLUS_REQUIRED',
-        errorMessage:
-          featureKey === 'ai_recitation_voice'
-            ? 'Spoken AI Teacher Voice is part of the modular Voice Coach Add-On.'
-            : 'All 5 teacher voice personas are included in the Voice Coach Add-On.',
-        remainingToday: 0,
-        dailyLimit: 0,
-        usedToday,
-        recommendedPackId: 'voice_coach',
-      };
-    }
-
-    const dailyLimit =
-      featureKey === 'ai_recitation_personas'
-        ? 999
-        : Math.max(
-            1,
-            activeAddons.reduce((s, p) => s + Math.max(0, Math.round(p.voiceDailyQuota || 0)), 0) ||
-              20,
-          );
-    if (dailyLimit >= 999) {
-      return {
-        allowed: true,
-        statusCode: 200,
-        code: 'OK',
-        errorMessage: '',
-        remainingToday: 999,
-        dailyLimit: 999,
-        usedToday,
-        recommendedPackId: 'voice_coach',
-      };
-    }
-    const remainingToday = Math.max(0, dailyLimit - usedToday);
-    if (remainingToday <= 0) {
-      return {
-        allowed: false,
-        statusCode: 429,
-        code: 'QUOTA_REACHED',
-        errorMessage: `You have used today's ${dailyLimit} spoken Voice Coach replies. Written coaching remains available and voice replies reset at 00:00 UTC.`,
-        remainingToday: 0,
-        dailyLimit,
-        usedToday,
-        recommendedPackId: 'voice_coach',
-      };
-    }
-    return {
-      allowed: true,
-      statusCode: 200,
-      code: 'OK',
-      errorMessage: '',
-      remainingToday,
-      dailyLimit,
-      usedToday,
-      recommendedPackId: 'voice_coach',
-    };
-  }
-
-  // Arabic/Bilingual coaching unlocked by Plus Core OR Voice Coach Add-On
-  if (featureKey === 'ai_recitation_bilingual') {
-    const unlocked = isPlus || activeAddons.some((p) => p.unlockedFeatures.includes(featureKey));
-    if (!unlocked) {
-      return {
-        allowed: false,
-        statusCode: 403,
-        code: 'PLUS_REQUIRED',
-        errorMessage:
-          'Arabic and Bilingual recitation coaching requires Plus Core or the Voice Coach Add-On.',
-        remainingToday: 0,
-        dailyLimit: 0,
-        usedToday,
-        recommendedPackId: 'plus_core',
-      };
-    }
-    return {
-      allowed: true,
-      statusCode: 200,
-      code: 'OK',
-      errorMessage: '',
-      remainingToday: 999,
-      dailyLimit: 999,
-      usedToday,
-      recommendedPackId: 'plus_core',
-    };
-  }
-
-  // Metered AI Recitation Tutor & AI Scholar Q&A (Base Tier + Active Add-On Deltas)
-  const baseLimit = isPlus
-    ? Math.max(1, Math.round(rule.plusDailyQuota || rule.freeDailyQuota))
-    : Math.max(0, Math.round(rule.freeDailyQuota));
-  const addonBonus =
-    featureKey === 'ai_recitation_tutor'
-      ? activeAddons.reduce((s, p) => s + Math.max(0, Math.round(p.recitationDailyBonus || 0)), 0)
-      : featureKey === 'ai_scholar_qa'
-        ? activeAddons.reduce((s, p) => s + Math.max(0, Math.round(p.scholarDailyBonus || 0)), 0)
-        : 0;
-  const dailyLimit = baseLimit + addonBonus;
-
-  if (dailyLimit <= 0) {
-    return {
-      allowed: false,
-      statusCode: 403,
-      code: 'PLUS_REQUIRED',
-      errorMessage: 'This AI feature requires Nimat Plus Core or a matching Add-On.',
-      remainingToday: 0,
-      dailyLimit: 0,
-      usedToday,
-      recommendedPackId,
-    };
-  }
-
-  if (dailyLimit >= 999) {
-    return {
-      allowed: true,
-      statusCode: 200,
-      code: 'OK',
-      errorMessage: '',
-      remainingToday: 999,
-      dailyLimit: 999,
-      usedToday,
-      recommendedPackId,
-    };
-  }
-
-  const remainingToday = Math.max(0, dailyLimit - usedToday);
-  if (remainingToday <= 0) {
-    return {
-      allowed: false,
-      statusCode: 429,
-      code: 'QUOTA_REACHED',
-      errorMessage: isPlus
-        ? `You have reached today's allowance (${dailyLimit}/day). Add an Extra Quota Boost or Deep Scholar pack for higher daily volume, or continue at 00:00 UTC.`
-        : `You have reached today's free limit (${dailyLimit}/day). Upgrade to Plus Core or add a modular pack for higher daily quotas.`,
-      remainingToday: 0,
-      dailyLimit,
-      usedToday,
-      recommendedPackId,
-    };
-  }
+  const { statusCode, code, errorMessage } = formatServerPolicyMessage(policy, isPlus);
 
   return {
-    allowed: true,
-    statusCode: 200,
-    code: 'OK',
-    errorMessage: '',
-    remainingToday,
-    dailyLimit,
-    usedToday,
-    recommendedPackId,
+    allowed: policy.allowed,
+    statusCode,
+    code,
+    errorMessage,
+    remainingToday: policy.remainingToday,
+    dailyLimit: policy.dailyLimit,
+    usedToday: policy.usedToday,
+    recommendedPackId: policy.recommendedPackId,
   };
 }

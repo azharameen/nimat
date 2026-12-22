@@ -21,7 +21,7 @@ const UPSTREAM_FETCH_TIMEOUT_MS = 8_000;
 const PAIRING_TTL_MS = 300_000; // 5 minutes
 const POLL_GRACE_MS = 30_000; // 30s idempotent retry window
 const MAX_FAILED_ATTEMPTS = 5;
-const UNAMBIGUOUS_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const UNAMBIGUOUS_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 // ===============================================================
 // Pure Helpers (Unit-Testable)

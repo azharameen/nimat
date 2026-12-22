@@ -2,18 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
-  Books,
   Brain,
   Compass,
   Flame,
-  GraduationCap,
   Heart,
-  ShareNetwork,
   SignIn,
-  Sparkle,
   X,
 } from '@phosphor-icons/react';
-import sanctuaryHeroArchImg from '../assets/images/sanctuary_hero_arch_1797237567454.webp';
 import { DAILY_HADITHS } from '../data/hadithBooks';
 import {
   ASMA_UL_HUSNA,
@@ -27,11 +22,13 @@ import { useLocalStorageState } from '../hooks/useReusableLogic';
 import { getHijriDate } from '../services/hijriCalendar';
 import {
   computeDailyPrayerSchedule,
-  getCardinalDirection,
   getCityDateKey,
   resolveLocationTimeZone,
   resolvePrayerSnapshot,
 } from '../services/prayerService';
+import { HomeHeroSection } from './home/HomeHeroSection';
+import { HomeDailyReflectionSection } from './home/HomeDailyReflectionSection';
+import { HomeStudyTrioSection } from './home/HomeStudyTrioSection';
 import { computeDailyGoalProgress } from '../services/readingHelpers';
 import { getTodayDateKey } from '../services/syncRepository';
 import {
@@ -40,6 +37,8 @@ import {
 } from '../utils/companionModes';
 import {
   Button,
+  FilterChip,
+  IconButton,
   ProgressTrack,
   SectionContainer,
   SurfaceCard,
@@ -56,38 +55,33 @@ function getHeroAtmosphere(currentPrayerLabel: string): HeroAtmosphere {
     case 'Fajr':
       return {
         periodName: 'Fajr Dawn',
-        veilGradient:
-          'linear-gradient(180deg, rgba(24, 38, 62, 0.42) 0%, rgba(19, 32, 46, 0.62) 48%, rgba(11, 18, 16, 0.94) 100%)',
-        accentTint: 'radial-gradient(ellipse 65% 50% at 80% 15%, rgba(214, 174, 94, 0.24), transparent 70%)',
+        veilGradient: 'var(--ds-hero-veil-fajr)',
+        accentTint: 'var(--ds-hero-tint-fajr)',
       };
     case 'Sunrise':
     case 'Dhuhr':
       return {
         periodName: 'Dhuhr Daylight',
-        veilGradient:
-          'linear-gradient(180deg, rgba(16, 48, 38, 0.22) 0%, rgba(12, 26, 22, 0.56) 50%, rgba(11, 18, 16, 0.92) 100%)',
-        accentTint: 'radial-gradient(ellipse 60% 45% at 75% 18%, rgba(250, 247, 242, 0.16), transparent 70%)',
+        veilGradient: 'var(--ds-hero-veil-day)',
+        accentTint: 'var(--ds-hero-tint-day)',
       };
     case 'Asr':
       return {
         periodName: 'Asr Golden Hour',
-        veilGradient:
-          'linear-gradient(180deg, rgba(78, 52, 22, 0.30) 0%, rgba(32, 26, 18, 0.62) 52%, rgba(11, 18, 16, 0.94) 100%)',
-        accentTint: 'radial-gradient(ellipse 68% 50% at 82% 20%, rgba(214, 162, 72, 0.30), transparent 72%)',
+        veilGradient: 'var(--ds-hero-veil-asr)',
+        accentTint: 'var(--ds-hero-tint-asr)',
       };
     case 'Maghrib':
       return {
         periodName: 'Maghrib Dusk',
-        veilGradient:
-          'linear-gradient(180deg, rgba(72, 30, 32, 0.44) 0%, rgba(28, 22, 30, 0.68) 50%, rgba(11, 18, 16, 0.95) 100%)',
-        accentTint: 'radial-gradient(ellipse 65% 48% at 78% 18%, rgba(217, 134, 82, 0.26), transparent 72%)',
+        veilGradient: 'var(--ds-hero-veil-maghrib)',
+        accentTint: 'var(--ds-hero-tint-maghrib)',
       };
     default:
       return {
         periodName: 'Isha & Tahajjud Night',
-        veilGradient:
-          'linear-gradient(180deg, rgba(9, 17, 24, 0.58) 0%, rgba(10, 20, 18, 0.76) 52%, rgba(7, 13, 11, 0.96) 100%)',
-        accentTint: 'radial-gradient(ellipse 60% 45% at 80% 15%, rgba(47, 166, 125, 0.20), transparent 70%)',
+        veilGradient: 'var(--ds-hero-veil-night)',
+        accentTint: 'var(--ds-hero-tint-night)',
       };
   }
 }
@@ -270,75 +264,27 @@ export const HomeDashboard: React.FC<{
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* TIER 1 — DOMINANT FOCAL HERO (Dynamic Fajr-to-Isha Atmospheric Lighting) */}
-      <section className="relative rounded-[var(--ds-radius-card)] sm:rounded-[var(--ds-radius-sheet)] overflow-hidden border border-hairline bg-[#131E1A] min-h-[208px] sm:min-h-[228px] lg:min-h-[244px] flex flex-col justify-end">
-        <img
-          src={sanctuaryHeroArchImg}
-          alt="Sunlit courtyard archway"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-        <div
-          className="absolute inset-0 transition-opacity duration-700"
-          style={{ background: heroMood.veilGradient }}
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: heroMood.accentTint }}
-          aria-hidden="true"
-        />
-
-        <div className="relative z-10 p-[var(--ds-card-pad-lg)] flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-5">
-          <div className="max-w-2xl">
-            <p className="text-[11px] sm:text-xs text-[#F3EFE6]/82">
-              {heroMood.periodName} · {hijriToday.formatted}
-              {hijriToday.specialEvents[0] ? ` (${hijriToday.specialEvents[0]})` : ''} ·{' '}
-              {state.preferences.location.name} · {prayerData.timeZoneLabel}
-            </p>
-            <h1 className="mt-1 type-display font-semibold text-[#FAF7F2]">
-              As-salamu alaykum{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}
-            </h1>
-            <p className="mt-1.5 text-sm text-[#F3EFE6]/88 leading-relaxed max-w-xl">
-              Next prayer is <strong className="text-[#D6AE5E]">{prayerData.nextPrayer.label}</strong> at{' '}
-              <span className="tabular-nums font-medium">{prayerData.nextPrayer.formattedTime}</span> — in{' '}
-              <span className="tabular-nums font-semibold">{prayerData.nextPrayer.countdownText}</span>.
-            </p>
-
-            <div className="mt-3.5 flex flex-col sm:flex-row items-stretch sm:items-center">
-              <button
-                type="button"
-                onClick={() =>
-                  openSurahAtAyah(state.progress.lastSurahNumber, state.progress.lastAyahNumber)
-                }
-                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-[var(--ds-radius-control)] bg-[#FAF7F2] text-[#0F5C45] text-sm font-semibold hover:bg-white transition-all active:scale-[0.98] whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4 shrink-0" weight="duotone" />
-                <span className="truncate">
-                  Continue {lastSurah.englishName} ({state.progress.lastSurahNumber}:
-                  {state.progress.lastAyahNumber})
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between lg:block lg:text-right pt-3 border-t border-white/15 lg:border-0 lg:pt-0 shrink-0">
-            <div>
-              <p className="text-[11px] text-[#F3EFE6]/75">Qibla Bearing</p>
-              <p className="mt-0.5 font-display text-xl sm:text-2xl font-semibold tabular-nums text-[#D6AE5E]">
-                {prayerData.qiblaDegrees.toFixed(1)}° {getCardinalDirection(prayerData.qiblaDegrees)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenWorshipSection('qibla')}
-              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 text-xs font-medium text-[#FAF7F2]/92 hover:text-white underline underline-offset-4"
-            >
-              <span>Open Compass</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </section>
+      <HomeHeroSection
+        periodName={heroMood.periodName}
+        veilGradient={heroMood.veilGradient}
+        accentTint={heroMood.accentTint}
+        hijriFormatted={hijriToday.formatted}
+        specialEvent={hijriToday.specialEvents[0]}
+        locationName={state.preferences.location.name}
+        timeZoneLabel={prayerData.timeZoneLabel}
+        displayName={user?.displayName}
+        nextPrayerLabel={prayerData.nextPrayer.label}
+        nextPrayerTime={prayerData.nextPrayer.formattedTime}
+        nextPrayerCountdown={prayerData.nextPrayer.countdownText}
+        lastSurahName={lastSurah.englishName}
+        lastSurahNumber={state.progress.lastSurahNumber}
+        lastAyahNumber={state.progress.lastAyahNumber}
+        qiblaDegrees={prayerData.qiblaDegrees}
+        onContinueReading={() =>
+          openSurahAtAyah(state.progress.lastSurahNumber, state.progress.lastAyahNumber)
+        }
+        onOpenCompass={() => onOpenWorshipSection('qibla')}
+      />
 
       {/* REMOTE CONFIG SEASONAL / ANNOUNCEMENT BANNERS (Editorial, Zero Left Accent Border) */}
       {activeBanners.map((banner) => (
@@ -350,7 +296,7 @@ export const HomeDashboard: React.FC<{
           className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-accent">
+            <p className="type-micro font-medium text-accent">
               {banner.kind === 'seasonal' ? 'Seasonal Reflection' : 'Announcement'}
             </p>
             <h2 className="mt-0.5 text-sm font-semibold text-ink">
@@ -377,14 +323,13 @@ export const HomeDashboard: React.FC<{
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             )}
-            <button
-              type="button"
-              onClick={() => dismissBanner(banner.id)}
+            <IconButton
               aria-label={`Dismiss ${banner.title}`}
-              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-[var(--ds-radius-control)] text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center justify-center transition-colors"
+              onClick={() => dismissBanner(banner.id)}
+              className="text-ink-muted hover:text-ink hover:bg-subtle"
             >
               <X className="w-4 h-4" />
-            </button>
+            </IconButton>
           </div>
         </SurfaceCard>
       ))}
@@ -392,29 +337,26 @@ export const HomeDashboard: React.FC<{
       {/* TIER 2 — UNIFIED OPERATIONAL SALAH & DAILY RHYTHM RIBBON (Zero Nested Boxes) */}
       <SurfaceCard as="section" padding="none" className="overflow-hidden">
         {/* Upper Band: Salah Schedule */}
-        <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <div className="min-w-0">
-            <h2 className="type-heading font-semibold text-ink truncate">Today’s Prayer Times</h2>
-            <p className="mt-0.5 text-[11px] text-ink-muted truncate">
+            <h2 className="type-heading font-semibold text-ink">Today’s Prayer Times</h2>
+            <p className="mt-0.5 type-micro">
               {state.preferences.location.name}, {state.preferences.location.country} ·{' '}
               {prayerData.timeZoneLabel}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => openLocationPicker()}
-              className="min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap"
-            >
+          <div className="flex items-center gap-1 shrink-0">
+            <Button variant="ghost" size="sm" onClick={() => openLocationPicker()}>
               Change City
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-accent hover:text-accent hover:underline"
               onClick={() => onOpenWorshipSection('prayer')}
-              className="min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-semibold text-accent hover:underline whitespace-nowrap"
             >
               All Times
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -467,8 +409,8 @@ export const HomeDashboard: React.FC<{
                 }`}
               >
                 <p
-                  className={`text-[11px] font-medium ${
-                    isNext ? 'text-accent-ink/85' : 'text-ink-muted'
+                  className={`type-micro font-medium ${
+                    isNext ? 'text-accent-ink/85' : ''
                   }`}
                 >
                   {item.label}
@@ -490,14 +432,15 @@ export const HomeDashboard: React.FC<{
               /5 Fard logged
             </span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onOpenWorshipSection('prayer')}
-            className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-[var(--ds-radius-inset)] border border-hairline-strong bg-surface text-[11px] font-semibold text-accent hover:border-accent/50 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+            className="text-accent hover:border-accent/50 shrink-0"
           >
             <span>Log Salah</span>
             <ArrowRight className="w-3 h-3" />
-          </button>
+          </Button>
         </div>
 
         {(ramadanInfo || dislikedWindow.active) && (
@@ -518,7 +461,7 @@ export const HomeDashboard: React.FC<{
               </div>
             )}
             {dislikedWindow.active && (
-              <div className="text-[11px] text-warning leading-snug">
+              <div className="type-micro text-warning leading-snug">
                 <strong className="font-semibold">{dislikedWindow.title}:</strong>{' '}
                 {dislikedWindow.guidance}
               </div>
@@ -545,10 +488,10 @@ export const HomeDashboard: React.FC<{
                 {state.progress.currentStreak}{' '}
                 {state.progress.currentStreak === 1 ? 'Day' : 'Days'}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+              <p className="mt-0.5 type-micro">
                 Best {bestStreak}d · {(state.progress.totalHasanatEstimate || 0).toLocaleString()} Hasanat est.
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+              <p className="mt-0.5 type-micro">
                 {dailyGoal.percent >= 100 ? (
                   <span className="font-medium text-accent">Goal met today</span>
                 ) : (
@@ -569,36 +512,33 @@ export const HomeDashboard: React.FC<{
                   state.preferences.dailyGoalUnit === preset.unit &&
                   state.preferences.dailyGoalTarget === preset.target;
                 return (
-                  <button
+                  <FilterChip
                     key={preset.label}
-                    type="button"
+                    size="sm"
+                    active={active}
                     onClick={() =>
                       updatePreferences({
                         dailyGoalUnit: preset.unit,
                         dailyGoalTarget: preset.target,
                       })
                     }
-                    className={`min-h-[44px] sm:min-h-[28px] px-2.5 sm:px-1.5 rounded-[var(--ds-radius-inset)] border text-xs sm:text-[10px] font-medium tabular-nums transition-colors ${
-                      active
-                        ? 'bg-accent text-accent-ink border-transparent'
-                        : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                    }`}
+                    className="tabular-nums"
                   >
                     {preset.label}
-                  </button>
+                  </FilterChip>
                 );
               })}
               {!(state.progress.graceDates ?? []).includes(dayKey) &&
                 dailyGoal.percent < 100 && (
-                  <button
-                    type="button"
+                  <FilterChip
+                    size="sm"
+                    active={false}
                     onClick={useGraceDayForToday}
                     title="Mark a merciful rest day so your consistency stays intact"
-                    className="min-h-[44px] sm:min-h-[28px] px-2.5 sm:px-1.5 rounded-[var(--ds-radius-inset)] border border-hairline text-xs sm:text-[10px] font-medium text-ink-muted hover:text-accent hover:border-accent/45 inline-flex items-center gap-1 transition-colors"
+                    icon={<Heart className="w-3 h-3 sm:w-2.5 sm:h-2.5 text-accent" weight="fill" />}
                   >
-                    <Heart className="w-3 h-3 sm:w-2.5 sm:h-2.5 text-accent" weight="fill" />
-                    <span>Rest Day</span>
-                  </button>
+                    Rest Day
+                  </FilterChip>
                 )}
             </div>
 
@@ -615,7 +555,7 @@ export const HomeDashboard: React.FC<{
                     }`}
                   />
                   <span
-                    className={`text-[9px] leading-none tabular-nums ${
+                    className={`type-micro leading-none ${
                       day.isToday ? 'font-semibold text-ink' : 'text-ink-muted/75'
                     }`}
                   >
@@ -638,7 +578,7 @@ export const HomeDashboard: React.FC<{
             <p className="mt-1 font-display text-xl sm:text-2xl font-semibold tabular-nums text-ink leading-tight">
               {state.progress.completedJuz.length} / 30
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+            <p className="mt-0.5 type-micro">
               Juz done · {state.bookmarks.length} bookmarks
             </p>
             <ProgressTrack
@@ -659,7 +599,7 @@ export const HomeDashboard: React.FC<{
             <p className="mt-1 font-display text-xl sm:text-2xl font-semibold tabular-nums text-ink leading-tight">
               {dueHifzCount} Due
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+            <p className="mt-0.5 type-micro">
               {state.hifzCards.length} cards in deck
             </p>
           </button>
@@ -676,7 +616,7 @@ export const HomeDashboard: React.FC<{
             <p className="mt-1 font-display text-xl sm:text-2xl font-semibold tabular-nums text-ink leading-tight">
               {todayDhikr.totalCount}
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+            <p className="mt-0.5 type-micro">
               {todayDhikr.completedAdhkarIds.length} Adhkar completed
             </p>
           </button>
@@ -707,14 +647,13 @@ export const HomeDashboard: React.FC<{
             <Button variant="secondary" size="sm" onClick={() => openMembershipModal()}>
               <span>See Benefits</span>
             </Button>
-            <button
-              type="button"
-              onClick={() => setGuestNudgeDismissed(true)}
+            <IconButton
               aria-label="Dismiss backup reminder"
-              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-[var(--ds-radius-control)] text-ink-muted hover:text-ink hover:bg-surface inline-flex items-center justify-center transition-colors"
+              onClick={() => setGuestNudgeDismissed(true)}
+              className="text-ink-muted hover:text-ink hover:bg-surface"
             >
               <X className="w-4 h-4" />
-            </button>
+            </IconButton>
           </div>
         </SurfaceCard>
       )}
@@ -729,34 +668,38 @@ export const HomeDashboard: React.FC<{
         }
         action={
           <div className="flex items-center gap-2 flex-wrap xl:justify-end min-w-0 max-w-full">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onOpenWorshipSection('fasting')}
-              className="min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 rounded-[var(--ds-radius-inset)] border border-hairline bg-surface text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               Fasting &amp; Qada
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onOpenWorshipSection('zakat')}
-              className="min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 rounded-[var(--ds-radius-inset)] border border-hairline bg-surface text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               Zakat
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onOpenLearnSection('guides')}
-              className="min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 rounded-[var(--ds-radius-inset)] border border-hairline bg-surface text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               Wudu &amp; Umrah
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onOpenLearnSection('insights')}
-              className="min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 rounded-[var(--ds-radius-inset)] border border-hairline bg-surface text-xs font-medium text-accent hover:underline whitespace-nowrap"
+              className="whitespace-nowrap text-accent hover:text-accent hover:underline"
             >
               Ibadah Insights
-            </button>
+            </Button>
           </div>
         }
       >
@@ -776,7 +719,7 @@ export const HomeDashboard: React.FC<{
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 min-w-0">
                   <span
-                    className={`text-[10px] font-semibold leading-tight ${
+                    className={`type-micro font-semibold leading-tight ${
                       highlightFriday ? 'text-accent' : 'text-gold'
                     }`}
                   >
@@ -788,7 +731,7 @@ export const HomeDashboard: React.FC<{
                 </div>
                 <div className="mt-2 min-w-0">
                   <p className="text-xs font-semibold text-ink truncate">{item.title}</p>
-                  <p className="text-[11px] text-ink-muted tabular-nums">
+                  <p className="type-micro">
                     {item.surahNumber}:{item.ayahNumber}
                   </p>
                 </div>
@@ -799,251 +742,24 @@ export const HomeDashboard: React.FC<{
       </SectionContainer>
 
       {/* TIER 3A — EDITORIAL DAILY SCRIPTURE SPREAD */}
-      <SectionContainer
-        title="Daily Reflection"
-        subtitle="Curated Quranic verse and authentic Prophetic narration for contemplation"
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-          <SurfaceCard
-            as="article"
-            padding="md"
-            className="lg:col-span-7 flex flex-col justify-between"
-          >
-            <div>
-              <p className="text-xs text-ink-muted tabular-nums">
-                Daily Verse · Surah {dailyVerse.surahName} ({dailyVerse.surahNumber}:
-                {dailyVerse.ayahNumber})
-              </p>
-              <p
-                dir="rtl"
-                className="mt-3 text-right font-uthmani elder-arabic text-2xl sm:text-[28px] leading-[2.15] text-ink"
-              >
-                {dailyVerse.arabic}
-              </p>
-              <p className="mt-3 font-display elder-body text-base sm:text-[17px] text-ink leading-relaxed max-w-[65ch]">
-                “{dailyVerse.translation}”
-              </p>
-              <p className="mt-2 text-xs sm:text-sm elder-body text-ink-muted leading-relaxed max-w-[65ch]">
-                {dailyVerse.reflection}
-              </p>
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-hairline flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => openSurahAtAyah(dailyVerse.surahNumber, dailyVerse.ayahNumber)}
-                className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
-              >
-                <span>Read in Context</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-hairline-strong" aria-hidden="true">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  askScholarWithContext(
-                    `Share deeper tafsir and practical guidance for Surah ${dailyVerse.surahName} (${dailyVerse.surahNumber}:${dailyVerse.ayahNumber}).`,
-                    `${dailyVerse.arabic}\n${dailyVerse.translation}`,
-                    `Surah ${dailyVerse.surahName} ${dailyVerse.surahNumber}:${dailyVerse.ayahNumber}`,
-                  )
-                }
-                className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-              >
-                <Sparkle className="w-3.5 h-3.5" weight="duotone" />
-                <span>Ask AI Scholar</span>
-              </button>
-              <span className="text-hairline-strong" aria-hidden="true">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  openShareCard({
-                    kind: 'quran',
-                    arabic: dailyVerse.arabic,
-                    translation: dailyVerse.translation,
-                    citation: `Surah ${dailyVerse.surahName} (${dailyVerse.surahNumber}:${dailyVerse.ayahNumber})`,
-                    subtitle: 'Noble Quran · Daily Verse',
-                  })
-                }
-                className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-              >
-                <ShareNetwork className="w-3.5 h-3.5" />
-                <span>Share</span>
-              </button>
-            </div>
-          </SurfaceCard>
-
-          <SurfaceCard
-            as="article"
-            padding="md"
-            className="lg:col-span-5 flex flex-col justify-between"
-          >
-            <div>
-              <p className="text-xs text-ink-muted">
-                Daily Hadith · {dailyHadith.bookName} #{dailyHadith.hadithNumber} ·{' '}
-                <span className="text-gold font-medium">{dailyHadith.grade}</span>
-              </p>
-              <p
-                dir="rtl"
-                className="mt-3 text-right font-uthmani elder-arabic text-xl sm:text-2xl leading-[2.1] text-ink"
-              >
-                {dailyHadith.arabic}
-              </p>
-              <p className="mt-3 text-sm sm:text-[15px] elder-body text-ink leading-relaxed max-w-[60ch]">
-                “{dailyHadith.english}”
-              </p>
-              {dailyHadith.narrator && (
-                <p className="mt-2 text-xs text-ink-muted">Narrated by {dailyHadith.narrator}</p>
-              )}
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-hairline flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setActiveTab('hadith')}
-                className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
-              >
-                <Books className="w-3.5 h-3.5" weight="duotone" />
-                <span>Browse Hadith</span>
-              </button>
-              <span className="text-hairline-strong" aria-hidden="true">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  addToHifz({
-                    id: `hadith_${dailyHadith.id}`,
-                    type: 'hadith',
-                    referenceKey: dailyHadith.id,
-                    title: `${dailyHadith.bookName} · #${dailyHadith.hadithNumber}`,
-                    arabic: dailyHadith.arabic,
-                    translation: dailyHadith.english,
-                  })
-                }
-                className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-              >
-                <Brain className="w-3.5 h-3.5" />
-                <span>Add to Hifz</span>
-              </button>
-              <span className="text-hairline-strong" aria-hidden="true">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  openShareCard({
-                    kind: 'hadith',
-                    arabic: dailyHadith.arabic,
-                    translation: dailyHadith.english,
-                    citation: `${dailyHadith.bookName} #${dailyHadith.hadithNumber}`,
-                    subtitle: dailyHadith.narrator
-                      ? `Narrated by ${dailyHadith.narrator} · ${dailyHadith.grade}`
-                      : dailyHadith.grade,
-                  })
-                }
-                className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-              >
-                <ShareNetwork className="w-3.5 h-3.5" />
-                <span>Share</span>
-              </button>
-            </div>
-          </SurfaceCard>
-        </div>
-      </SectionContainer>
+      <HomeDailyReflectionSection
+        dailyVerse={dailyVerse}
+        dailyHadith={dailyHadith}
+        onOpenSurahAtAyah={openSurahAtAyah}
+        onAskScholarWithContext={askScholarWithContext}
+        onOpenShareCard={openShareCard}
+        onBrowseHadith={() => setActiveTab('hadith')}
+        onAddToHifz={addToHifz}
+      />
 
       {/* TIER 3B — KNOWLEDGE & COMPANION TRIO */}
-      <SectionContainer
-        title="Study & Spiritual Growth"
-        subtitle="Names of Allah, classical learning notes, and source-cited research"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 items-stretch">
-        <SurfaceCard as="article" padding="md" className="flex flex-col justify-between">
-          <div>
-            <p className="text-xs text-ink-muted tabular-nums">
-              Asma ul Husna · Name #{dailyName.number} of 99
-            </p>
-            <p dir="rtl" className="mt-3 text-right font-uthmani elder-arabic text-3xl text-accent">
-              {dailyName.arabic}
-            </p>
-            <h3 className="mt-2 type-heading font-semibold text-ink">
-              {dailyName.transliteration}
-            </h3>
-            <p className="text-sm font-medium text-gold">{dailyName.meaning}</p>
-            <p className="mt-2 text-xs elder-body text-ink-muted leading-relaxed">{dailyName.reflection}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenLearnSection('names')}
-            className="mt-4 min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
-          >
-            <span>Explore All 99 Names ({state.progress.masteredNameIds.length}/99)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </SurfaceCard>
-
-        <SurfaceCard as="article" padding="md" className="flex flex-col justify-between">
-          <div>
-            <p className="text-xs text-ink-muted">Daily Lesson · {dailyLesson.category}</p>
-            <h3 className="mt-2 type-heading font-semibold text-ink">{dailyLesson.title}</h3>
-            {dailyLesson.arabicTerm && (
-              <p dir="rtl" className="mt-1.5 font-uthmani text-xl text-accent text-right">
-                {dailyLesson.arabicTerm}
-              </p>
-            )}
-            <p className="mt-2 text-xs text-ink-muted leading-relaxed">{dailyLesson.summary}</p>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onOpenLearnSection('lessons')}
-              className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
-            >
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Read Lesson &amp; Practice</span>
-            </button>
-            <span className="text-hairline-strong" aria-hidden="true">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={() => onOpenLearnSection('topics')}
-              className="min-h-[40px] inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-accent"
-            >
-              <span>Life Topics</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          </div>
-        </SurfaceCard>
-
-        <SurfaceCard
-          as="article"
-          tone="subtle"
-          padding="md"
-          className="md:col-span-2 lg:col-span-1 flex flex-col justify-between"
-        >
-          <div>
-            <p className="text-xs text-accent font-medium">Source-Cited Guidance</p>
-            <h3 className="mt-2 type-heading font-semibold text-ink">AI Scholar</h3>
-            <p className="mt-2 text-xs text-ink-muted leading-relaxed">
-              Ask questions grounded in the Holy Quran, authentic Hadith collections, and classical tafsir — with clear Surah and Hadith citations.
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            fullWidth
-            className="mt-5"
-            onClick={() => setActiveTab('scholar')}
-          >
-            <Sparkle className="w-4 h-4" weight="duotone" />
-            <span>Open AI Scholar</span>
-          </Button>
-        </SurfaceCard>
-        </div>
-      </SectionContainer>
+      <HomeStudyTrioSection
+        dailyName={dailyName}
+        masteredNamesCount={state.progress.masteredNameIds.length}
+        dailyLesson={dailyLesson}
+        onOpenLearnSection={onOpenLearnSection}
+        onOpenScholar={() => setActiveTab('scholar')}
+      />
     </div>
   );
 };

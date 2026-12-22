@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowSquareOut,
   Check,
   Clock,
   Copy,
@@ -16,7 +15,6 @@ import {
   RECITATION_VOICE_OPTIONS,
 } from '../../services/recitationService';
 import {
-  COMPETITOR_BENCHMARKS,
   DEFAULT_SUBSCRIPTION_ADDONS,
   calculateAnnualSavings,
   formatPlanPrice,
@@ -35,8 +33,10 @@ import type {
   SubscriptionCatalog,
   SubscriptionFeatureItem,
 } from '../../types/app';
-import { Button, SegmentedTabs } from '../ui';
+import { Button, FilterChip, LinkButton, SegmentedTabs, SurfaceCard } from '../ui';
 import { SignInBenefitsCard } from './SignInBenefitsCard';
+import { SubscriptionAddonBuilder } from './SubscriptionAddonBuilder';
+import { SubscriptionComparisonTables } from './SubscriptionComparisonTables';
 
 export interface SubscriptionPlansViewProps {
   catalog: SubscriptionCatalog;
@@ -364,13 +364,13 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
   if (!catalog.premiumMembershipEnabled) {
     return (
       <div className="space-y-4">
-        <div className="p-5 rounded-[var(--ds-radius-card)] bg-surface border border-hairline space-y-2">
+        <SurfaceCard padding="md" className="space-y-2">
           <p className="text-sm font-semibold text-ink">Open Free Access Enabled</p>
           <p className="text-xs text-ink-muted leading-relaxed">
             {catalog.sacredCommitmentText} Plus membership gates are currently turned off by the
             administrator, so all enabled study tools are freely accessible.
           </p>
-        </div>
+        </SurfaceCard>
         <SignInBenefitsCard
           catalog={catalog}
           isSignedIn={isSignedIn}
@@ -390,7 +390,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
     <div className="space-y-6">
       {/* Contextual Feature or Add-On Bridge Banner */}
       {(focusedAddon || (focusedFeature && focusedFeatureLabels)) && (
-        <div className="px-4 py-3.5 rounded-[var(--ds-radius-card)] border border-accent/35 bg-accent-soft/60 text-xs text-ink flex items-start gap-2.5">
+        <SurfaceCard tone="custom" padding="none" className="px-4 py-3.5 border border-accent/35 bg-accent-soft/60 text-xs text-ink flex items-start gap-2.5">
           <Sparkle className="w-4 h-4 text-accent shrink-0 mt-0.5" weight="fill" />
           <div className="min-w-0 flex-1 space-y-1">
             {focusedAddon ? (
@@ -409,7 +409,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                   </span>
                 </p>
                 <p className="text-ink-muted leading-relaxed">{focusedAddon.description}</p>
-                <p className="pt-0.5 text-[11px] font-medium text-ink tabular-nums">
+                <p className="pt-0.5 type-micro font-medium text-ink">
                   Stackable on {catalog.freePlanTitle} or {catalog.plusPlanTitle} ·{' '}
                   {getAddonQuotaSummary(focusedAddon)}
                 </p>
@@ -418,7 +418,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
               <>
                 <p className="font-semibold text-ink">{focusedFeature.title}</p>
                 <p className="text-ink-muted leading-relaxed">{focusedFeature.description}</p>
-                <p className="pt-0.5 text-[11px] font-medium text-ink tabular-nums">
+                <p className="pt-0.5 type-micro font-medium text-ink">
                   {catalog.freePlanTitle}:{' '}
                   <span className="text-ink-muted">{focusedFeatureLabels.freeLabel}</span>
                   <span className="mx-1.5 text-ink-muted" aria-hidden="true">
@@ -430,7 +430,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
               </>
             ) : null}
           </div>
-        </div>
+        </SurfaceCard>
       )}
 
       {/* Optional Promo Notice from Admin */}
@@ -442,14 +442,14 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
 
       {/* Account & Verified Membership Status Strip */}
       {!isAdminPreview && (
-        <div className="p-4 rounded-[var(--ds-radius-card)] bg-surface border border-hairline flex flex-wrap items-center justify-between gap-3">
+        <SurfaceCard padding="none" className="p-4 flex flex-wrap items-center justify-between gap-3">
           {!isSignedIn ? (
             <>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink">
                   Sign in to activate Plus, Add-Ons, or track daily free AI checks
                 </p>
-                <p className="text-[11px] text-ink-muted mt-0.5 leading-relaxed">
+                <p className="type-micro mt-0.5 leading-relaxed">
                   Quran, Hadith, Tafsir, Salah Log, and Tajweed Mistake Drills remain open without an account.
                 </p>
               </div>
@@ -483,7 +483,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                             : `${catalog.freePlanTitle} Account`}
                   {activeAddonTitles.length > 0 && ` · + ${activeAddonTitles.join(', ')}`}
                 </p>
-                <p className="text-[11px] text-ink-muted truncate tabular-nums">
+                <p className="type-micro truncate">
                   {userEmail ? `${userEmail} · ` : ''}Account ID:{' '}
                   <span className="font-mono text-ink">{userUid}</span>
                 </p>
@@ -507,12 +507,12 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
               )}
             </>
           )}
-        </div>
+        </SurfaceCard>
       )}
 
       {/* Active Studio & Live Daily Allowances Hub */}
       {showActiveStudioHub && (
-        <div className="p-5 rounded-[var(--ds-radius-card)] bg-surface border border-accent/35 space-y-4">
+        <SurfaceCard tone="custom" padding="none" className="p-5 bg-surface border border-accent/35 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-accent flex items-center gap-1.5">
@@ -559,7 +559,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                   <span>Teacher Voice Personas (Gemini TTS)</span>
                 </span>
                 {!hasVoiceUnlocked && (
-                  <span className="text-[11px] font-medium text-ink-muted flex items-center gap-1">
+                  <span className="type-micro font-medium flex items-center gap-1">
                     <Lock className="w-3 h-3" />
                     <span>Requires Voice Coach Add-On</span>
                   </span>
@@ -575,7 +575,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                       disabled={!hasVoiceUnlocked}
                       onClick={() => hasVoiceUnlocked && onChangeRecitationVoice(opt.id)}
                       aria-pressed={selected}
-                      className={`min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-[var(--ds-radius-control)] border text-left text-xs transition-colors flex items-center justify-between gap-2 ${
+                      className={`min-h-[var(--ds-row-h)] px-3 py-2 rounded-[var(--ds-radius-control)] border text-left text-xs transition-colors flex items-center justify-between gap-2 ${
                         !hasVoiceUnlocked
                           ? 'bg-subtle/40 border-hairline text-ink-muted opacity-60 cursor-not-allowed'
                           : selected
@@ -585,8 +585,8 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                     >
                       <span className="font-semibold truncate">{opt.label}</span>
                       <span
-                        className={`text-[11px] truncate ${
-                          selected && hasVoiceUnlocked ? 'text-accent-ink/85' : 'text-ink-muted'
+                        className={`type-micro truncate ${
+                          selected && hasVoiceUnlocked ? 'text-accent-ink/85' : ''
                         }`}
                       >
                         {opt.descriptor}
@@ -602,32 +602,25 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
             <div className="pt-3 border-t border-hairline space-y-2">
               <p className="text-xs font-semibold text-ink">Coaching Languages</p>
               <div className="flex flex-wrap gap-2">
-                {RECITATION_LANGUAGE_OPTIONS.map((opt) => {
-                  const selected = recitationFeedbackLanguage === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onChangeRecitationLanguage(opt.id)}
-                      aria-pressed={selected}
-                      className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] border text-xs font-medium whitespace-nowrap transition-colors ${
-                        selected
-                          ? 'bg-accent text-accent-ink border-transparent'
-                          : 'bg-canvas border-hairline hover:border-accent/45 text-ink'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+                {RECITATION_LANGUAGE_OPTIONS.map((opt) => (
+                  <FilterChip
+                    key={opt.id}
+                    size="sm"
+                    active={recitationFeedbackLanguage === opt.id}
+                    onClick={() => onChangeRecitationLanguage(opt.id)}
+                    className="whitespace-nowrap"
+                  >
+                    {opt.label}
+                  </FilterChip>
+                ))}
               </div>
             </div>
           )}
-        </div>
+        </SurfaceCard>
       )}
 
       {/* Sacred Knowledge & Privacy Commitment */}
-      <div className="p-4 rounded-[var(--ds-radius-card)] bg-subtle border border-hairline flex items-start gap-3">
+      <SurfaceCard tone="subtle" padding="none" className="p-4 flex items-start gap-3">
         <ShieldCheck className="w-5 h-5 text-accent shrink-0 mt-0.5" weight="duotone" />
         <div className="text-xs text-ink-muted leading-relaxed">
           <p className="font-semibold text-ink text-sm">
@@ -635,7 +628,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
           </p>
           <p className="mt-1">{catalog.sacredCommitmentText}</p>
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Free Google Account Benefits */}
       {(!isPlus || isAdminPreview) && (
@@ -651,7 +644,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-ink">Billing Cycle</p>
-          <p className="text-[11px] text-ink-muted">
+          <p className="type-micro">
             Switch between monthly flexibility and annual value savings
           </p>
         </div>
@@ -674,9 +667,11 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
       {/* Base Plans Side-by-Side: Free Forever & Plus Core */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Free Forever Plan */}
-        <div
-          className={`p-5 rounded-[var(--ds-radius-card)] border flex flex-col justify-between gap-5 ${
-            !isPlus ? 'border-accent bg-surface' : 'border-hairline bg-surface'
+        <SurfaceCard
+          tone="custom"
+          padding="none"
+          className={`p-5 bg-surface border flex flex-col justify-between gap-5 ${
+            !isPlus ? 'border-accent' : 'border-hairline'
           }`}
         >
           <div className="space-y-4">
@@ -698,7 +693,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
             </div>
 
             {(recitationRemainingLabel || scholarRemainingLabel) && !isPlus && (
-              <div className="pt-3 border-t border-hairline space-y-1 text-[11px] text-ink-muted tabular-nums">
+              <div className="pt-3 border-t border-hairline space-y-1 type-micro">
                 {recitationRemainingLabel && <p>{recitationRemainingLabel}</p>}
                 {scholarRemainingLabel && <p>{scholarRemainingLabel}</p>}
               </div>
@@ -732,12 +727,14 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                   ? 'Return to Free Forever'
                   : 'Included in Your Plus Core'}
           </Button>
-        </div>
+        </SurfaceCard>
 
         {/* Nimat Plus Core */}
-        <div
-          className={`p-5 rounded-[var(--ds-radius-card)] border flex flex-col justify-between gap-5 ${
-            isPlus ? 'border-accent bg-surface' : 'border-gold/55 bg-surface'
+        <SurfaceCard
+          tone="custom"
+          padding="none"
+          className={`p-5 bg-surface border flex flex-col justify-between gap-5 ${
+            isPlus ? 'border-accent' : 'border-gold/55'
           }`}
         >
           <div className="space-y-4">
@@ -748,7 +745,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                   <span>Usage-Based Base Upgrade</span>
                 </p>
                 {billingCycle === 'annual' && savings.hasDiscount && (
-                  <span className="text-[11px] font-semibold text-accent tabular-nums">
+                  <span className="type-micro font-semibold text-accent">
                     Save {savings.percent}%
                   </span>
                 )}
@@ -767,7 +764,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
               <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted">
                 <span className="leading-relaxed">{catalog.plusPlanTagline}</span>
                 {billingCycle === 'annual' && catalog.annualPrice > 0 && (
-                  <span className="shrink-0 text-[11px] tabular-nums">
+                  <span className="shrink-0 type-micro">
                     {effectiveMonthlyPrice}/mo
                   </span>
                 )}
@@ -811,22 +808,16 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
             )}
 
             {hasCheckoutUrl && !isPlus && (
-              <a
+              <LinkButton
                 href={selectedCheckoutUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`w-full min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-[var(--ds-radius-control)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                  canStartTrial
-                    ? 'border border-hairline-strong bg-surface text-ink hover:bg-subtle'
-                    : 'bg-accent text-accent-ink hover:opacity-95'
-                }`}
+                variant={canStartTrial ? 'secondary' : 'primary'}
+                size="md"
+                fullWidth
+                showExternalIcon
               >
-                <span>
-                  Get Plus Core {billingCycle === 'annual' ? 'Annually' : 'Monthly'} ·{' '}
-                  {displayedPrice}
-                </span>
-                <ArrowSquareOut className="w-3.5 h-3.5" />
-              </a>
+                Get Plus Core {billingCycle === 'annual' ? 'Annually' : 'Monthly'} ·{' '}
+                {displayedPrice}
+              </LinkButton>
             )}
 
             {catalog.interactivePreviewEnabled && !isPlus && isSignedIn && (
@@ -873,388 +864,44 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
               </Button>
             )}
 
-            <p className="text-[11px] text-ink-muted text-center leading-snug">
+            <p className="type-micro text-center leading-snug">
               {hasCheckoutUrl
                 ? `Billed in ${catalog.currencyCode}. After checkout, your Account ID unlocks Plus Core.`
                 : `Pay only for the AI capacity you use (${catalog.currencyCode}). Add-Ons below can stack onto Free Forever or Plus Core.`}
             </p>
           </div>
-        </div>
+        </SurfaceCard>
       </div>
 
       {/* Modular Add-Ons & Live Bundle Builder */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold text-accent">
-              Modular Add-On Packs
-            </p>
-            <h4 className="font-display text-lg font-semibold text-ink">
-              Pay Only for the Features You Actually Use
-            </h4>
-            <p className="text-xs text-ink-muted">
-              Each monthly or yearly Add-On stacks directly onto Free Forever or Plus Core.
-            </p>
-          </div>
-        </div>
+      <SubscriptionAddonBuilder
+        catalog={catalog}
+        addonsList={addonsList}
+        billingCycle={billingCycle}
+        activeAddonIds={activeAddonIds}
+        focusedAddonId={focusedAddon?.id ?? null}
+        builderIncludePlusCore={builderIncludePlusCore}
+        builderSelectedAddons={builderSelectedAddons}
+        builderTotals={builderTotals}
+        displayedPrice={displayedPrice}
+        isAdminPreview={isAdminPreview}
+        isSignedIn={isSignedIn}
+        copiedUid={copiedUid}
+        onToggleBuilderAddon={toggleBuilderAddon}
+        onToggleIncludePlusCore={() => setBuilderIncludePlusCore((v) => !v)}
+        onSignIn={onSignIn}
+        onCopyUid={() => void handleCopyUid()}
+        getAddonQuotaSummary={getAddonQuotaSummary}
+      />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {addonsList.map((pack) => {
-            const packPrice =
-              billingCycle === 'annual' ? pack.annualPrice : pack.monthlyPrice;
-            const formattedPackPrice = formatPlanPrice(
-              catalog.currencySymbol,
-              packPrice,
-              catalog.currencyCode,
-            );
-            const packSavings = calculateAnnualSavings(pack.monthlyPrice, pack.annualPrice);
-            const isActiveOnAccount = activeAddonIds.includes(pack.id);
-            const isSelectedInBuilder = builderSelectedAddons.includes(pack.id);
-            const isFocused = focusedAddon?.id === pack.id;
-            const addonUrl =
-              billingCycle === 'annual' ? pack.annualCheckoutUrl : pack.monthlyCheckoutUrl;
-            const hasAddonUrl = isValidHttpsUrl(addonUrl);
-
-            return (
-              <div
-                key={pack.id}
-                className={`p-4 rounded-[var(--ds-radius-card)] border flex flex-col justify-between gap-3.5 ${
-                  !pack.enabled
-                    ? 'border-hairline bg-subtle/40 opacity-70'
-                    : isActiveOnAccount || isFocused
-                      ? 'border-accent bg-surface'
-                      : isSelectedInBuilder
-                        ? 'border-accent/60 bg-surface'
-                        : 'border-hairline bg-surface'
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-ink">{pack.title}</p>
-                      <p className="text-[11px] text-ink-muted mt-0.5 leading-snug">
-                        {!pack.enabled
-                          ? 'Currently paused'
-                          : isActiveOnAccount
-                            ? 'Active on your account · Stackable'
-                            : 'Works on Free or Plus Core'}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0 tabular-nums">
-                      <span className="text-sm font-semibold text-ink">{formattedPackPrice}</span>
-                      <span className="text-[11px] text-ink-muted">
-                        {billingCycle === 'annual' ? '/yr' : '/mo'}
-                      </span>
-                      {billingCycle === 'annual' && packSavings.hasDiscount && (
-                        <p className="text-[10px] text-accent font-medium">
-                          Save {packSavings.percent}%
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] font-medium text-accent tabular-nums">
-                    {getAddonQuotaSummary(pack)}
-                  </p>
-                  <p className="text-xs text-ink-muted leading-relaxed">{pack.description}</p>
-                </div>
-
-                <div className="pt-3 border-t border-hairline flex flex-col gap-2">
-                  {hasAddonUrl && pack.enabled && !isActiveOnAccount && (
-                    <a
-                      href={addonUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity"
-                    >
-                      <span>
-                        Get Pack · {formattedPackPrice}
-                        {billingCycle === 'annual' ? '/yr' : '/mo'}
-                      </span>
-                      <ArrowSquareOut className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={!pack.enabled}
-                    onClick={() => toggleBuilderAddon(pack.id)}
-                    aria-pressed={isSelectedInBuilder}
-                    className={`w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
-                      !pack.enabled
-                        ? 'border-hairline text-ink-muted cursor-not-allowed'
-                        : isSelectedInBuilder
-                          ? 'bg-accent-soft/80 border-accent text-accent font-semibold'
-                          : 'bg-canvas border-hairline-strong text-ink hover:border-accent/50'
-                    }`}
-                  >
-                    <Check
-                      className={`w-3.5 h-3.5 ${isSelectedInBuilder ? 'text-accent' : 'text-ink-muted'}`}
-                      weight={isSelectedInBuilder ? 'bold' : 'regular'}
-                    />
-                    <span>
-                      {isActiveOnAccount
-                        ? 'Active · Compare in Builder'
-                        : isSelectedInBuilder
-                          ? 'Selected in Bundle'
-                          : 'Add to Plan Calculator'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Interactive Modular Plan Calculator Summary */}
-        <div className="p-4 rounded-[var(--ds-radius-card)] border border-hairline-strong bg-subtle/45 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-ink">Custom Plan Calculator:</span>
-              <button
-                type="button"
-                onClick={() => setBuilderIncludePlusCore((v) => !v)}
-                aria-pressed={builderIncludePlusCore}
-                className={`min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1 rounded-[var(--ds-radius-inset)] border text-xs sm:text-[11px] font-medium transition-colors whitespace-nowrap ${
-                  builderIncludePlusCore
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-surface border-hairline-strong text-ink'
-                }`}
-              >
-                {builderIncludePlusCore
-                  ? `Base: ${catalog.plusPlanTitle} (${displayedPrice})`
-                  : `Base: ${catalog.freePlanTitle} (${catalog.currencySymbol}0)`}
-              </button>
-            </div>
-            <p className="text-xs text-ink-muted tabular-nums">
-              Combined Allowance:{' '}
-              <strong className="text-ink font-semibold">
-                {builderTotals.totalRecitation} Recitations/day
-              </strong>{' '}
-              ·{' '}
-              <strong className="text-ink font-semibold">
-                {builderTotals.totalScholar} Scholar Q&amp;As/day
-              </strong>{' '}
-              ·{' '}
-              <strong className="text-ink font-semibold">
-                {builderTotals.totalVoice > 0
-                  ? `${builderTotals.totalVoice} Spoken TTS/day`
-                  : 'Written coaching'}
-              </strong>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="text-right tabular-nums">
-              <p className="text-[11px] text-ink-muted">Estimated Total</p>
-              <p className="text-base font-semibold text-ink">
-                {formatPlanPrice(
-                  catalog.currencySymbol,
-                  builderTotals.totalPrice,
-                  catalog.currencyCode,
-                )}
-                <span className="text-xs font-normal text-ink-muted">
-                  {billingCycle === 'annual' ? '/yr' : '/mo'}
-                </span>
-              </p>
-            </div>
-
-            {!isAdminPreview && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  if (!isSignedIn && onSignIn) {
-                    onSignIn();
-                  } else {
-                    void handleCopyUid();
-                  }
-                }}
-              >
-                {!isSignedIn
-                  ? 'Sign In to Activate'
-                  : copiedUid
-                    ? 'Account ID Copied'
-                    : 'Copy Account ID'}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Honest Competitor Benchmarking & Privacy Charter */}
-      <div className="rounded-[var(--ds-radius-card)] border border-hairline bg-surface overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 border-b border-hairline bg-subtle/50 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-semibold text-ink">
-              Transparent Market Comparison &amp; Privacy Charter
-            </h4>
-            <p className="text-[11px] text-ink-muted mt-0.5">
-              Zero Ads Forever · Zero GPS Data Sale · Built for India-first accessibility
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-hairline text-xs font-semibold text-ink-muted bg-subtle/25">
-                <th className="py-2.5 px-4 sm:px-5">App / Service</th>
-                <th className="py-2.5 px-3 sm:px-4 whitespace-nowrap">Typical Price</th>
-                <th className="py-2.5 px-3 sm:px-4">What Nimat Solves Better</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline text-xs">
-              {COMPETITOR_BENCHMARKS.map((row, index) => (
-                <tr key={row.provider} className={index === 0 ? 'bg-accent-soft/45' : undefined}>
-                  <td className="py-2.5 px-4 sm:px-5 align-top font-semibold text-ink whitespace-nowrap">
-                    {row.provider}
-                  </td>
-                  <td className="py-2.5 px-3 sm:px-4 align-top font-medium text-ink tabular-nums">
-                    {row.priceIndia}
-                  </td>
-                  <td className="py-2.5 px-3 sm:px-4 align-top text-ink-muted leading-relaxed">
-                    <span className="text-ink font-medium">{row.model}.</span> {row.painSolvedHere}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Dynamic Feature & Daily Quota Matrix */}
-      <div className="rounded-[var(--ds-radius-card)] border border-hairline bg-surface overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 border-b border-hairline bg-subtle/50 flex items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-semibold text-ink">
-              Plan &amp; Quota Comparison Chart
-            </h4>
-            <p className="text-[11px] text-ink-muted mt-0.5">
-              Generated directly from active entitlements and server-enforced daily quotas
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-hairline text-xs font-semibold text-ink-muted bg-subtle/25">
-                <th className="py-2.5 px-4 sm:px-5">Feature</th>
-                <th className="py-2.5 px-3 sm:px-4 w-32 sm:w-40">{catalog.freePlanTitle}</th>
-                <th className="py-2.5 px-3 sm:px-4 w-32 sm:w-44 text-accent">
-                  {catalog.plusPlanTitle} / Add-On
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline text-xs">
-              {comparisonGroups.sacredRows.length > 0 && (
-                <>
-                  <tr className="bg-subtle/40">
-                    <td
-                      colSpan={3}
-                      className="py-2 px-4 sm:px-5 text-xs font-semibold text-accent"
-                    >
-                      Sacred Texts, Salah Log &amp; Mistake Drills — Always Free Forever
-                    </td>
-                  </tr>
-                  {comparisonGroups.sacredRows.map((item) => {
-                    const labels = resolveFeatureComparisonLabels(item, catalog, voiceFeature);
-                    const isFocused = focusFeatureId === item.id;
-                    return (
-                      <tr
-                        key={item.id}
-                        className={isFocused ? 'bg-accent-soft/45' : undefined}
-                      >
-                        <td className="py-3 px-4 sm:px-5 align-top">
-                          <p className="font-medium text-ink">{item.title}</p>
-                          {item.description && (
-                            <p className="text-[11px] text-ink-muted mt-0.5 leading-relaxed">
-                              {item.description}
-                            </p>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 sm:px-4 align-top font-medium text-ink tabular-nums">
-                          {labels.freeLabel}
-                        </td>
-                        <td className="py-3 px-3 sm:px-4 align-top font-medium text-ink tabular-nums">
-                          {labels.plusLabel}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </>
-              )}
-
-              {comparisonGroups.aiRows.length > 0 && (
-                <>
-                  <tr className="bg-subtle/40">
-                    <td
-                      colSpan={3}
-                      className="py-2 px-4 sm:px-5 text-xs font-semibold text-ink-muted"
-                    >
-                      Usage-Based AI Tutoring, Voice &amp; Scholarly Studio
-                    </td>
-                  </tr>
-                  {comparisonGroups.aiRows.map((item) => {
-                    const labels = resolveFeatureComparisonLabels(item, catalog, voiceFeature);
-                    const isFocused = focusFeatureId === item.id;
-                    const isPlusOnly =
-                      !labels.isPaused &&
-                      (labels.freeLabel === 'Plus only' ||
-                        labels.freeLabel === 'Locked' ||
-                        (item.accessMode === 'plus_only' && !item.freeSummaryOverride));
-
-                    return (
-                      <tr
-                        key={item.id}
-                        className={isFocused ? 'bg-accent-soft/45' : undefined}
-                      >
-                        <td className="py-3 px-4 sm:px-5 align-top">
-                          <div className="flex items-center gap-1.5">
-                            <p className="font-medium text-ink">{item.title}</p>
-                            {isFocused && (
-                              <span className="text-[11px] font-semibold text-accent">
-                                · Highlighted
-                              </span>
-                            )}
-                          </div>
-                          {item.description && (
-                            <p className="text-[11px] text-ink-muted mt-0.5 leading-relaxed">
-                              {item.description}
-                            </p>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 sm:px-4 align-top tabular-nums">
-                          {labels.isPaused ? (
-                            <span className="text-ink-muted">{labels.freeLabel}</span>
-                          ) : isPlusOnly ? (
-                            <span className="inline-flex items-center gap-1 text-ink-muted">
-                              <Lock className="w-3 h-3" />
-                              <span>{labels.freeLabel}</span>
-                            </span>
-                          ) : (
-                            <span className="font-medium text-ink">{labels.freeLabel}</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 sm:px-4 align-top tabular-nums">
-                          <span
-                            className={`font-semibold ${
-                              labels.isPaused ? 'text-ink-muted font-normal' : 'text-accent'
-                            }`}
-                          >
-                            {labels.plusLabel}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Benchmarking & Dynamic Quota Matrix */}
+      <SubscriptionComparisonTables
+        catalog={catalog}
+        voiceFeature={voiceFeature}
+        sacredRows={comparisonGroups.sacredRows}
+        aiRows={comparisonGroups.aiRows}
+        focusFeatureId={focusFeatureId}
+      />
     </div>
   );
 };

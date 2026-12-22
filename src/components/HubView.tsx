@@ -7,7 +7,6 @@ import {
   BookmarkSimple,
   BookOpen,
   Brain,
-  CaretRight,
   ChartBar,
   Compass,
   DeviceMobile,
@@ -21,43 +20,36 @@ import {
   NotePencil,
   PencilSimple,
   Sparkle,
-  SpeakerHigh,
   Trash,
 } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
 import { computeIbadahInsights } from '../services/ibadahInsights';
-import {
-  disableNotificationsAndPush,
-  enableNotificationsAndPush,
-  getPushSupportState,
-} from '../services/messagingService';
-import {
-  computeDailyGoalProgress,
-  DAILY_GOAL_UNIT_OPTIONS,
-  getDailyGoalPresets,
-  getDefaultDailyGoalTarget,
-} from '../services/readingHelpers';
+import { getPushSupportState } from '../services/messagingService';
+import { computeDailyGoalProgress } from '../services/readingHelpers';
 import type { BookmarkFolder, PushRegistrationState } from '../types/app';
 import {
   consumePendingHubTab,
   type HubSubTab,
 } from '../utils/navigationRoutes';
-import { ReminderCategoriesCard } from './worship/ReminderCategoriesCard';
 import { LinkedDevicesPanel } from './platforms/LinkedDevicesPanel';
 import { PlatformsDownloadSheet } from './platforms/PlatformsDownloadSheet';
+import { HubGoalsSection } from './hub/HubGoalsSection';
+import { HubRemindersSection } from './hub/HubRemindersSection';
+import { HubStatsSection } from './hub/HubStatsSection';
 import {
   Button,
+  FilterChip,
   IconButton,
   Input,
+  InteractiveRow,
   ListContainer,
   ListItem,
   PageHeader,
   ProgressTrack,
   ScrollArea,
   SegmentedTabs,
-  SettingToggleRow,
+  Select,
   SurfaceCard,
-  Switch,
   Tooltip,
 } from './ui';
 
@@ -88,7 +80,7 @@ const SortableBookmarkFolderItem: React.FC<{
       >
         <FolderSimple className="w-4 h-4 shrink-0" weight={active ? 'fill' : 'regular'} />
         <span className="truncate">{folder.name}</span>
-        <span className="text-[11px] opacity-75 tabular-nums shrink-0">({count})</span>
+        <span className="type-micro text-inherit opacity-75 tabular-nums shrink-0">({count})</span>
       </button>
       <Tooltip content="Drag to reorder folder" side="left">
         <button
@@ -280,14 +272,15 @@ export const HubView: React.FC<HubViewProps> = ({
         actions={
           section === 'overview' ? undefined : (
             <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => setSection('overview')}
-                className="min-h-[40px] px-3 rounded-[var(--ds-radius-control)] border border-hairline bg-surface text-xs font-medium text-ink-muted hover:text-ink hover:border-hairline-strong inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]"
+                className="min-h-[40px] px-3 whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>Hub</span>
-              </button>
+              </Button>
               {isLibraryView && (
                 <SegmentedTabs
                   ariaLabel="Library sections"
@@ -316,7 +309,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-accent">
                   {dueHifzCount}
                 </p>
-                <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+                <p className="mt-0.5 type-micro">
                   {state.hifzCards.length} total · Q + H
                 </p>
               </button>
@@ -329,7 +322,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
                   {state.progress.currentStreak}d
                 </p>
-                <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+                <p className="mt-0.5 type-micro">
                   {dailyGoal.current}/{dailyGoal.target} {dailyGoal.unit} today
                 </p>
               </button>
@@ -342,7 +335,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
                   {khatamPercent}%
                 </p>
-                <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+                <p className="mt-0.5 type-micro">
                   {completedJuzCount}/30 Juz complete
                 </p>
               </button>
@@ -355,7 +348,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 <p className="mt-1 font-display text-2xl font-semibold text-ink">
                   {state.preferences.notificationsEnabled ? 'Active' : 'Paused'}
                 </p>
-                <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+                <p className="mt-0.5 type-micro">
                   {alertSummaryText}
                 </p>
               </button>
@@ -401,25 +394,16 @@ export const HubView: React.FC<HubViewProps> = ({
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
-                    <button
+                    <InteractiveRow
                       key={item.title}
-                      type="button"
+                      variant="flush"
+                      showChevron
                       onClick={item.onClick}
-                      className="w-full min-h-[54px] py-2.5 flex items-center justify-between gap-3 text-left hover:text-accent transition-colors group"
-                    >
-                      <span className="flex items-center gap-3 min-w-0">
-                        <Icon className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                            {item.title}
-                          </span>
-                          <span className="block text-[11px] text-ink-muted truncate tabular-nums">
-                            {item.meta}
-                          </span>
-                        </span>
-                      </span>
-                      <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                    </button>
+                      leading={<Icon className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                      title={item.title}
+                      subtitle={item.meta}
+                      className="min-h-[54px]"
+                    />
                   );
                 })}
               </div>
@@ -434,62 +418,37 @@ export const HubView: React.FC<HubViewProps> = ({
                 </p>
               </div>
               <div className="divide-y divide-hairline mt-1 flex-1">
-                <button
-                  type="button"
+                <InteractiveRow
+                  variant="flush"
+                  showChevron
                   onClick={() => setActiveTab('hifz')}
-                  className="w-full min-h-[60px] py-3 flex items-center justify-between gap-3 text-left group"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <Brain className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                        Hifz Studio
-                      </span>
-                      <span className="block text-[11px] text-ink-muted truncate tabular-nums">
-                        {dueHifzCount} due · {state.hifzCards.length} Quran &amp; Hadith cards
-                      </span>
-                    </span>
-                  </span>
-                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                </button>
-                <button
-                  type="button"
+                  leading={<Brain className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                  title="Hifz Studio"
+                  subtitle={`${dueHifzCount} due · ${state.hifzCards.length} Quran & Hadith cards`}
+                  className="min-h-[60px] py-3"
+                />
+                <InteractiveRow
+                  variant="flush"
+                  showChevron
                   onClick={() => setActiveTab('recitation')}
-                  className="w-full min-h-[60px] py-3 flex items-center justify-between gap-3 text-left group"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <Microphone className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                        AI Recitation Tutor
-                      </span>
-                      <span className="block text-[11px] text-ink-muted truncate tabular-nums">
-                        {mistakeCount > 0
-                          ? `Tajweed & Makharij · ${mistakeCount} notes logged`
-                          : 'Tajweed, Makharij & voice feedback'}
-                      </span>
-                    </span>
-                  </span>
-                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                </button>
-                <button
-                  type="button"
+                  leading={<Microphone className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                  title="AI Recitation Tutor"
+                  subtitle={
+                    mistakeCount > 0
+                      ? `Tajweed & Makharij · ${mistakeCount} notes logged`
+                      : 'Tajweed, Makharij & voice feedback'
+                  }
+                  className="min-h-[60px] py-3"
+                />
+                <InteractiveRow
+                  variant="flush"
+                  showChevron
                   onClick={() => setSection('devices')}
-                  className="w-full min-h-[54px] py-2.5 border-t border-hairline flex items-center justify-between gap-3 text-left group"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <LinkSimple className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                        Linked Devices &amp; Sync
-                      </span>
-                      <span className="block text-[11px] text-ink-muted truncate">
-                        Primary hubs, Watch bridges &amp; TV Masjid pairing
-                      </span>
-                    </span>
-                  </span>
-                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                </button>
+                  leading={<LinkSimple className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                  title="Linked Devices & Sync"
+                  subtitle="Primary hubs, Watch bridges & TV Masjid pairing"
+                  className="min-h-[54px]"
+                />
               </div>
             </SurfaceCard>
 
@@ -524,25 +483,16 @@ export const HubView: React.FC<HubViewProps> = ({
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
-                    <button
+                    <InteractiveRow
                       key={item.title}
-                      type="button"
+                      variant="flush"
+                      showChevron
                       onClick={() => setSection(item.target)}
-                      className="w-full min-h-[54px] py-2.5 flex items-center justify-between gap-3 text-left group"
-                    >
-                      <span className="flex items-center gap-3 min-w-0">
-                        <Icon className="w-[18px] h-[18px] text-gold shrink-0" weight="duotone" />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                            {item.title}
-                          </span>
-                          <span className="block text-[11px] text-ink-muted truncate tabular-nums">
-                            {item.meta}
-                          </span>
-                        </span>
-                      </span>
-                      <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                    </button>
+                      leading={<Icon className="w-[18px] h-[18px] text-gold" weight="duotone" />}
+                      title={item.title}
+                      subtitle={item.meta}
+                      className="min-h-[54px]"
+                    />
                   );
                 })}
               </div>
@@ -557,68 +507,43 @@ export const HubView: React.FC<HubViewProps> = ({
                     Single control center for every prayer, study, and calendar alert.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSection('reminders')}
-                  className="w-full min-h-[60px] py-3 mt-1 flex items-center justify-between gap-3 text-left group"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <Bell className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                        Reminders &amp; Alerts
-                      </span>
-                      <span className="block text-[11px] text-ink-muted truncate tabular-nums">
-                        {alertSummaryText} · Prayer, Hifz, Fasting &amp; Events
-                      </span>
-                    </span>
-                  </span>
-                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSection('devices')}
-                  className="w-full min-h-[54px] py-2.5 border-t border-hairline flex items-center justify-between gap-3 text-left group"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <LinkSimple className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                        Linked Devices &amp; Sync
-                      </span>
-                      <span className="block text-[11px] text-ink-muted truncate">
-                        Primary hubs, Watch bridges &amp; TV Masjid pairing
-                      </span>
-                    </span>
-                  </span>
-                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-                </button>
+                <div className="divide-y divide-hairline mt-1">
+                  <InteractiveRow
+                    variant="flush"
+                    showChevron
+                    onClick={() => setSection('reminders')}
+                    leading={<Bell className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                    title="Reminders & Alerts"
+                    subtitle={`${alertSummaryText} · Prayer, Hifz, Fasting & Events`}
+                    className="min-h-[60px] py-3"
+                  />
+                  <InteractiveRow
+                    variant="flush"
+                    showChevron
+                    onClick={() => setSection('devices')}
+                    leading={<LinkSimple className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                    title="Linked Devices & Sync"
+                    subtitle="Primary hubs, Watch bridges & TV Masjid pairing"
+                    className="min-h-[54px]"
+                  />
+                </div>
               </div>
-              <p className="pt-3 mt-3 border-t border-hairline text-[11px] text-ink-muted leading-relaxed">
+              <p className="pt-3 mt-3 border-t border-hairline type-micro leading-relaxed">
                 Optional categories include White Days (13–15), Friday Surah Al-Kahf, Daily Adhkar, and historical milestones.
               </p>
             </SurfaceCard>
           </div>
 
           <SurfaceCard padding="sm" className="min-w-0">
-            <button
-              type="button"
+            <InteractiveRow
+              variant="flush"
+              showChevron
               onClick={() => setShowPlatformsSheet(true)}
-              className="w-full min-h-[48px] flex items-center justify-between gap-3 text-left group cursor-pointer"
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <DeviceMobile className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
-                    Get Nimat on All Devices
-                  </span>
-                  <span className="block text-[11px] text-ink-muted truncate">
-                    Web PWA · Android, iOS, Desktop, Watch &amp; TV
-                  </span>
-                </span>
-              </span>
-              <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
-            </button>
+              leading={<DeviceMobile className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+              title="Get Nimat on All Devices"
+              subtitle="Web PWA · Android, iOS, Desktop, Watch & TV"
+              className="min-h-[48px] py-1 cursor-pointer"
+            />
           </SurfaceCard>
         </div>
       )}
@@ -686,7 +611,7 @@ export const HubView: React.FC<HubViewProps> = ({
 
             {reorderingFolders && folders.length > 1 ? (
               <div className="space-y-2 rounded-[var(--ds-radius-control)] bg-subtle/40 p-2.5 border border-hairline">
-                <p className="text-[11px] text-ink-muted px-1">
+                <p className="type-micro px-1">
                   Drag the grip handle on the right to reorder your folders:
                 </p>
                 <Reorder.Group
@@ -715,38 +640,32 @@ export const HubView: React.FC<HubViewProps> = ({
             ) : (
               <ScrollArea orientation="horizontal" hideScrollbar fadeSize={14}>
                 <div className="flex items-center gap-1.5 pb-0.5">
-                  <button
-                    type="button"
+                  <FilterChip
+                    size="sm"
+                    active={activeFolderId === 'all'}
                     onClick={() => setActiveFolderId('all')}
-                    className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-[var(--ds-radius-control)] text-xs font-medium border whitespace-nowrap shrink-0 transition-colors tabular-nums ${
-                      activeFolderId === 'all'
-                        ? 'bg-accent text-accent-ink border-transparent'
-                        : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                    }`}
+                    className="whitespace-nowrap shrink-0 tabular-nums"
                   >
                     All ({state.bookmarks.length})
-                  </button>
+                  </FilterChip>
                   {folders.map((folder) => {
                     const count = state.bookmarks.filter((b) =>
                       folder.bookmarkIds.includes(b.id),
                     ).length;
                     const active = activeFolderId === folder.id;
                     return (
-                      <button
+                      <FilterChip
                         key={folder.id}
-                        type="button"
+                        size="sm"
+                        active={active}
                         onClick={() => setActiveFolderId(folder.id)}
-                        className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-[var(--ds-radius-control)] text-xs font-medium border whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors tabular-nums ${
-                          active
-                            ? 'bg-accent text-accent-ink border-transparent'
-                            : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                        }`}
+                        className="whitespace-nowrap shrink-0 tabular-nums"
                       >
                         <FolderSimple className="w-3.5 h-3.5" weight={active ? 'fill' : 'regular'} />
                         <span>
                           {folder.name} ({count})
                         </span>
-                      </button>
+                      </FilterChip>
                     );
                   })}
                 </div>
@@ -842,21 +761,20 @@ export const HubView: React.FC<HubViewProps> = ({
                             onClick={(e) => e.stopPropagation()}
                           >
                             <FolderSimple className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                            <select
+                            <Select
                               aria-label={`Assign folder for ${b.title}`}
+                              size="sm"
+                              sheetTitle="Assign folder"
                               value={getBookmarkFolderId(b.id)}
                               onChange={(e) =>
                                 assignBookmarkToFolder(b.id, e.target.value || null)
                               }
-                              className="h-8 rounded-[var(--ds-radius-inset)] border border-hairline bg-surface px-2 text-[11px] text-ink"
-                            >
-                              <option value="">No folder</option>
-                              {folders.map((f) => (
-                                <option key={f.id} value={f.id}>
-                                  {f.name}
-                                </option>
-                              ))}
-                            </select>
+                              options={[
+                                { value: '', label: 'No folder' },
+                                ...folders.map((f) => ({ value: f.id, label: f.name })),
+                              ]}
+                              className="w-auto max-w-[200px]"
+                            />
                           </div>
                         )}
                       </div>
@@ -995,416 +913,43 @@ export const HubView: React.FC<HubViewProps> = ({
 
       {/* SECTION 2: KHATAM 30-JUZ PLANNER & DAILY READING GOAL */}
       {section === 'goals' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <SurfaceCard padding="md" className="lg:col-span-5 space-y-3.5 min-w-0">
-            <div className="space-y-2.5">
-              <div>
-                <p className="text-[11px] text-ink-muted">Daily Reading Goal</p>
-                <h2 className="mt-0.5 type-heading font-semibold text-ink tabular-nums">
-                  {dailyGoal.current} / {dailyGoal.target} {dailyGoal.unit} today ({dailyGoal.percent}%)
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  Track daily verses read, Madani Mushaf pages, or quiet reading minutes.
-                </p>
-              </div>
-              <SegmentedTabs
-                ariaLabel="Daily reading goal unit"
-                options={DAILY_GOAL_UNIT_OPTIONS}
-                value={dailyGoal.unit}
-                onChange={(unit) => {
-                  updatePreferences({
-                    dailyGoalUnit: unit,
-                    dailyGoalTarget: getDefaultDailyGoalTarget(unit),
-                  });
-                }}
-              />
-            </div>
-
-            <ProgressTrack value={dailyGoal.percent} className="h-2" />
-
-            <div className="flex items-center flex-wrap gap-1.5">
-              <span className="text-xs text-ink-muted mr-1">Daily Target:</span>
-              {getDailyGoalPresets(dailyGoal.unit).map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => updatePreferences({ dailyGoalTarget: val })}
-                  className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-[var(--ds-radius-control)] text-xs font-semibold tabular-nums border transition-colors ${
-                    dailyGoal.target === val
-                      ? 'bg-accent text-accent-ink border-transparent'
-                      : 'border-hairline-strong text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {val} {dailyGoal.unit}
-                </button>
-              ))}
-            </div>
-          </SurfaceCard>
-
-          <SurfaceCard padding="md" className="lg:col-span-7 space-y-3.5 min-w-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] text-ink-muted">
-                  Quran Completion Goal (30 Juz · 604 Pages)
-                </p>
-                <h2 className="mt-0.5 type-heading font-semibold text-ink tabular-nums">
-                  {completedJuzCount} of 30 Juz Complete ({khatamPercent}%)
-                </h2>
-                <p className="mt-0.5 text-xs sm:text-sm text-ink-muted tabular-nums">
-                  {remainingJuz === 0 ? (
-                    <strong className="text-accent">
-                      Alhamdulillah — All 30 Juz completed! Tap any Juz to start your next Khatam cycle.
-                    </strong>
-                  ) : (
-                    <>
-                      Recommended pace:{' '}
-                      <strong className="text-accent">
-                        {pagesPerDay} {pagesPerDay === 1 ? 'page' : 'pages'}/day
-                      </strong>{' '}
-                      (≈ {Math.ceil(pagesPerDay / 5)} after each Salah)
-                    </>
-                  )}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                <span className="text-xs text-ink-muted mr-0.5">Target:</span>
-                {[30, 60, 90, 180].map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => updatePreferences({ khatamTargetDays: d })}
-                    className={`min-w-[46px] min-h-[44px] sm:min-h-[38px] px-2.5 rounded-[var(--ds-radius-control)] text-xs font-semibold tabular-nums border transition-colors ${
-                      state.preferences.khatamTargetDays === d
-                        ? 'bg-accent text-accent-ink border-transparent'
-                        : 'border-hairline-strong text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {d}d
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <ProgressTrack value={khatamPercent} className="h-2" />
-
-            <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 pt-1">
-              {Array.from({ length: 30 }, (_, idx) => idx + 1).map((juz) => {
-                const done = state.progress.completedJuz.includes(juz);
-                return (
-                  <button
-                    key={juz}
-                    type="button"
-                    onClick={() => toggleJuzComplete(juz)}
-                    className={`min-h-[54px] p-2.5 rounded-[var(--ds-radius-control)] border text-center transition-all active:scale-[0.97] ${
-                      done
-                        ? 'bg-accent text-accent-ink border-transparent'
-                        : 'bg-canvas border-hairline hover:border-accent/40'
-                    }`}
-                  >
-                    <p className="text-xs font-semibold tabular-nums">Juz {juz}</p>
-                    <p
-                      className={`mt-0.5 text-[10px] ${
-                        done ? 'text-accent-ink/82' : 'text-ink-muted'
-                      }`}
-                    >
-                      {done ? 'Completed' : 'Mark done'}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </SurfaceCard>
-        </div>
+        <HubGoalsSection
+          dailyGoal={dailyGoal}
+          completedJuz={state.progress.completedJuz}
+          khatamTargetDays={state.preferences.khatamTargetDays}
+          khatamPercent={khatamPercent}
+          remainingJuz={remainingJuz}
+          pagesPerDay={pagesPerDay}
+          onUpdatePreferences={updatePreferences}
+          onToggleJuzComplete={toggleJuzComplete}
+        />
       )}
 
       {/* SECTION 3: UNIFIED 7d/30d IBADAH STATS & RECITATION SUMMARY */}
       {section === 'stats' && (
-        <div className="space-y-4">
-          <SurfaceCard
-            padding="md"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Private Worship &amp; Study Insights</h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Summarized privately from your Salah logs, fasting ledger, Quran reading, Dhikr, Hifz (Quran &amp; Hadith), and recitation practice.
-                {loadingDhikr30 ? ' Syncing 30-day Dhikr history…' : ''}
-              </p>
-            </div>
-            <SegmentedTabs
-              ariaLabel="Insights time window"
-              options={[
-                { id: '7', label: '7 Days' },
-                { id: '30', label: '30 Days' },
-              ]}
-              value={String(insightsWindow)}
-              onChange={(val) => setInsightsWindow(val === '30' ? 30 : 7)}
-            />
-          </SurfaceCard>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <SurfaceCard padding="md">
-              <p className="text-xs text-ink-muted">Salah Consistency</p>
-              <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-accent">
-                {ibadahInsights.salahCompletionPercent}%
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                {ibadahInsights.prayersCompleted}/{ibadahInsights.prayersPossible} Fard ·{' '}
-                {ibadahInsights.totalSunnahPrayers} Sunnah
-              </p>
-            </SurfaceCard>
-
-            <SurfaceCard padding="md">
-              <p className="text-xs text-ink-muted">Quran &amp; Streak</p>
-              <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
-                {ibadahInsights.currentStreak}d
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                {ibadahInsights.todayVersesRead}v today ·{' '}
-                {ibadahInsights.totalHasanatEstimate.toLocaleString()} Hasanat est.
-              </p>
-            </SurfaceCard>
-
-            <SurfaceCard padding="md">
-              <p className="text-xs text-ink-muted">Fasting &amp; Dhikr</p>
-              <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
-                {ibadahInsights.fastingDaysCount}{' '}
-                <span className="text-sm font-normal text-ink-muted">fasts</span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                {ibadahInsights.totalDhikrCount.toLocaleString()} Dhikr in {insightsWindow}d
-              </p>
-            </SurfaceCard>
-
-            <SurfaceCard padding="md">
-              <p className="text-xs text-ink-muted">Hifz Retention</p>
-              <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
-                {ibadahInsights.hifzRetentionPercent}%
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                {ibadahInsights.hifzCardCount} cards · {ibadahInsights.hifzDueCount} due now
-              </p>
-            </SurfaceCard>
-          </div>
-
-          <SurfaceCard padding="md" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ChartBar className="w-[18px] h-[18px] text-accent" weight="duotone" />
-                <h3 className="text-sm font-semibold text-ink">
-                  Daily Salah &amp; Remembrance ({insightsWindow}-Day View)
-                </h3>
-              </div>
-              <div className="flex items-center gap-3 text-[11px] text-ink-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-accent" />
-                  Prayers (0–5)
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-gold" />
-                  Fasted
-                </span>
-              </div>
-            </div>
-
-            <div
-              className={`grid gap-1.5 items-end pt-2 ${
-                insightsWindow === 7 ? 'grid-cols-7' : 'grid-cols-15 sm:grid-cols-30'
-              }`}
-            >
-              {ibadahInsights.dailyPoints.map((pt) => {
-                const heightPct = Math.max(8, Math.round((pt.prayersLogged / 5) * 100));
-                return (
-                  <div
-                    key={pt.dateKey}
-                    title={`${pt.dateKey}: ${pt.prayersLogged}/5 Salah · ${pt.dhikrCount} Dhikr${
-                      pt.fasted ? ' · Fasted' : ''
-                    }`}
-                    className="flex flex-col items-center gap-1.5"
-                  >
-                    <div className="w-full h-24 rounded-[var(--ds-radius-inset)] bg-subtle/50 flex items-end overflow-hidden p-0.5">
-                      <div
-                        className={`w-full rounded-xs transition-all ${
-                          pt.prayersLogged === 5
-                            ? 'bg-accent'
-                            : pt.prayersLogged > 0
-                              ? 'bg-accent/65'
-                              : 'bg-hairline'
-                        }`}
-                        style={{ height: `${heightPct}%` }}
-                      />
-                    </div>
-                    <div className="flex flex-col items-center gap-0.5 min-h-[24px]">
-                      {pt.fasted && <span className="w-1.5 h-1.5 rounded-full bg-gold" />}
-                      {insightsWindow === 7 && (
-                        <span className="text-[10px] font-medium text-ink-muted tabular-nums">
-                          {pt.label}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs">
-              <button
-                type="button"
-                onClick={() => openWorshipSection('prayer')}
-                className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline min-h-[44px] sm:min-h-[36px]"
-              >
-                <Compass className="w-3.5 h-3.5" weight="duotone" />
-                <span>Log Prayers, Fasting &amp; Duas</span>
-              </button>
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('recitation')}
-                  className="inline-flex items-center gap-1.5 font-medium text-ink-muted hover:text-ink min-h-[44px] sm:min-h-[36px]"
-                >
-                  <Microphone className="w-3.5 h-3.5" weight="duotone" />
-                  <span>Recitation log ({mistakeCount})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('hifz')}
-                  className="inline-flex items-center gap-1.5 font-medium text-ink-muted hover:text-ink min-h-[44px] sm:min-h-[36px]"
-                >
-                  <span>Open Hifz (Quran &amp; Hadith)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </SurfaceCard>
-        </div>
+        <HubStatsSection
+          insightsWindow={insightsWindow}
+          onWindowChange={setInsightsWindow}
+          ibadahInsights={ibadahInsights}
+          mistakeCount={mistakeCount}
+          loadingDhikr30={loadingDhikr30}
+          onOpenWorshipSection={openWorshipSection}
+          onSetActiveTab={setActiveTab}
+        />
       )}
 
       {/* SECTION 4: UNIFIED REMINDERS & NOTIFICATIONS CENTER */}
       {section === 'reminders' && (
-        <div className="space-y-4">
-          <SurfaceCard padding="md" className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Master Alert Controls</h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Single source of truth for Prayer alerts, Hifz review reminders, chimes, and optional Islamic categories.
-              </p>
-            </div>
-
-            <SettingToggleRow
-              leading={<Bell className="w-4 h-4 text-accent" weight="duotone" />}
-              label="Prayer & Hifz Notifications"
-              description={
-                pushState?.permission === 'denied'
-                  ? 'Browser notifications are blocked in your device or site settings.'
-                  : pushState?.vapidConfigured
-                    ? 'Push & local reminders before prayer and daily Hifz review.'
-                    : 'Local reminders before prayer and daily Hifz review.'
-              }
-              checked={state.preferences.notificationsEnabled}
-              disabled={reminderBusy || pushState?.supported === false}
-              onToggle={async () => {
-                setReminderBusy(true);
-                try {
-                  if (!state.preferences.notificationsEnabled) {
-                    const res = await enableNotificationsAndPush(
-                      user?.uid ?? null,
-                      state.preferences,
-                      (title, body) =>
-                        showToast({ title, description: body, variant: 'info', durationMs: 6000 }),
-                    );
-                    if (!res.granted) {
-                      updatePreferences({ notificationsEnabled: false });
-                      showToast({
-                        title: 'Notifications not enabled',
-                        description:
-                          res.reason ?? 'Allow notifications in your browser site settings.',
-                        variant: 'warning',
-                      });
-                    } else {
-                      updatePreferences({ notificationsEnabled: true });
-                      showToast({
-                        title: res.fcmRegistered
-                          ? 'Push & local reminders enabled'
-                          : 'Local prayer & Hifz reminders enabled',
-                        variant: 'success',
-                      });
-                    }
-                  } else {
-                    await disableNotificationsAndPush(user?.uid ?? null);
-                    updatePreferences({ notificationsEnabled: false });
-                    showToast('Reminders paused');
-                  }
-                  const refreshed = await getPushSupportState();
-                  setPushState(refreshed);
-                } finally {
-                  setReminderBusy(false);
-                }
-              }}
-            />
-
-            <div className="pt-2 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-ink-muted">Prayer reminder lead time</span>
-              <div className="flex items-center gap-1.5">
-                {([0, 10, 15] as const).map((mins) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => updatePreferences({ prayerReminderMinutes: mins })}
-                    className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-[var(--ds-radius-inset)] text-xs font-medium border transition-colors whitespace-nowrap ${
-                      state.preferences.prayerReminderMinutes === mins
-                        ? 'bg-accent text-accent-ink border-transparent'
-                        : 'bg-canvas border-hairline-strong text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {mins === 0 ? 'At time' : `${mins}m early`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-hairline flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-ink">Daily Hifz review reminder</p>
-                <p className="text-[11px] text-ink-muted">
-                  Gentle nudge after 9:00 AM when Quran or Hadith cards are due.
-                </p>
-              </div>
-              <Switch
-                checked={state.preferences.hifzReminderEnabled}
-                ariaLabel="Toggle daily Hifz review reminder"
-                onChange={() =>
-                  updatePreferences({
-                    hifzReminderEnabled: !state.preferences.hifzReminderEnabled,
-                  })
-                }
-              />
-            </div>
-
-            <div className="pt-2 border-t border-hairline flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <SpeakerHigh className="w-4 h-4 text-accent shrink-0" weight="duotone" />
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-ink">Gentle prayer entry chime</p>
-                  <p className="text-[11px] text-ink-muted">
-                    Plays a soft two-tone chime while the app is open at prayer time.
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={Boolean(state.preferences.prayerChimeEnabled)}
-                ariaLabel="Toggle gentle prayer entry chime"
-                onChange={() =>
-                  updatePreferences({
-                    prayerChimeEnabled: !state.preferences.prayerChimeEnabled,
-                  })
-                }
-              />
-            </div>
-          </SurfaceCard>
-
-          <ReminderCategoriesCard />
-        </div>
+        <HubRemindersSection
+          userUid={user?.uid ?? null}
+          preferences={state.preferences}
+          pushState={pushState}
+          reminderBusy={reminderBusy}
+          onSetReminderBusy={setReminderBusy}
+          onSetPushState={setPushState}
+          onUpdatePreferences={updatePreferences}
+          onShowToast={showToast}
+        />
       )}
 
       {section === 'devices' && (

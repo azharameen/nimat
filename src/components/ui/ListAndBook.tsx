@@ -67,7 +67,7 @@ export const ListItem: React.FC<ListItemProps> = ({
             {title}
           </div>
           {subtitle && (
-            <div className="mt-0.5 text-[11px] text-ink-muted truncate tabular-nums">
+            <div className="mt-0.5 type-micro truncate">
               {subtitle}
             </div>
           )}
@@ -103,11 +103,11 @@ export const ListItem: React.FC<ListItemProps> = ({
   const padClass =
     variant === 'flat'
       ? compact
-        ? 'min-h-[44px] py-2 px-1'
-        : 'min-h-[48px] py-2.5 px-1'
+        ? 'min-h-[var(--ds-row-h)] py-[var(--ds-row-py)] px-1'
+        : 'min-h-[var(--ds-row-h)] py-2.5 px-1'
       : compact
-        ? 'min-h-[44px] px-3 py-2'
-        : 'min-h-[52px] px-3.5 py-2.5';
+        ? 'min-h-[var(--ds-row-h)] px-3 py-[var(--ds-row-py)]'
+        : 'min-h-[var(--ds-control-h-lg)] px-3.5 py-2.5';
 
   if (secondaryAction) {
     return (
@@ -120,9 +120,7 @@ export const ListItem: React.FC<ListItemProps> = ({
           <button
             type="button"
             onClick={onClick}
-            className={`flex-1 min-w-0 flex items-center justify-between gap-3 text-left ${
-              compact ? 'min-h-[44px] sm:min-h-[38px]' : 'min-h-[44px]'
-            } active:scale-[0.99] transition-transform`}
+            className="flex-1 min-w-0 flex items-center justify-between gap-3 text-left min-h-[var(--ds-row-h)] active:scale-[0.99] transition-transform"
           >
             {rowContent}
           </button>
@@ -201,7 +199,7 @@ export const BookCard: React.FC<BookCardProps> = ({
     <div className="flex items-center gap-2.5 min-w-0 flex-1">
       {indexLabel !== undefined && (
         <span
-          className={`w-7 h-7 rounded-[var(--ds-radius-inset)] text-[11px] font-semibold tabular-nums flex items-center justify-center shrink-0 ${
+          className={`w-7 h-7 rounded-[var(--ds-radius-inset)] type-micro font-semibold flex items-center justify-center shrink-0 ${
             active
               ? 'bg-accent-ink/15 text-accent-ink'
               : 'bg-surface border border-hairline text-accent'
@@ -213,8 +211,8 @@ export const BookCard: React.FC<BookCardProps> = ({
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold truncate">{title}</p>
         <p
-          className={`mt-0.5 text-[11px] tabular-nums truncate ${
-            active ? 'text-accent-ink/82' : 'text-ink-muted'
+          className={`mt-0.5 type-micro truncate ${
+            active ? 'text-accent-ink/82' : ''
           }`}
         >
           {meta}

@@ -53,7 +53,7 @@ export const TabletNavRail: React.FC<TabletNavRailProps> = ({
   return (
   <aside
     aria-label="Tablet navigation rail"
-    className="hidden md:flex lg:hidden md:flex-col md:w-[var(--ds-sidebar-collapsed-w)] md:fixed md:inset-y-0 border-r border-hairline bg-canvas z-30 items-center justify-between"
+    className="hidden md:flex lg:hidden md:flex-col md:w-[var(--ds-sidebar-collapsed-w)] md:fixed md:inset-y-0 border-r border-hairline bg-canvas z-[var(--ds-z-chrome)] items-center justify-between"
   >
     <div className="h-[var(--app-header-h)] w-full border-b border-hairline flex items-center justify-center shrink-0">
       <Tooltip content="Nimat - Live with Islam" shortcut="1" side="right">

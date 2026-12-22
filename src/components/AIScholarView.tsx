@@ -22,7 +22,7 @@ import {
 import { splitVerseCitations } from '../services/readingHelpers';
 import { getApiUrl } from '../utils/apiUrl';
 import type { AiDailyUsageRecord, ScholarMessage } from '../types/app';
-import { Button, EmptyState, SkeletonCard, Tooltip } from './ui';
+import { Button, EmptyState, SkeletonCard, SurfaceCard, Tooltip } from './ui';
 import { SignInBenefitsCard } from './recitation/SignInBenefitsCard';
 
 const STARTER_TOPICS = [
@@ -540,7 +540,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
   const headerBar = (
     <header
       aria-label="AI Scholar header"
-      className="shrink-0 pt-safe bg-canvas/95 backdrop-blur-md border-b border-hairline z-20"
+      className="shrink-0 pt-safe bg-canvas/95 backdrop-blur-md border-b border-hairline z-[var(--ds-z-bar)]"
     >
       <div className="h-[var(--app-header-h)] max-w-[1180px] mx-auto px-[var(--ds-gutter-x)] flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -580,7 +580,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                 className="whitespace-nowrap"
               >
                 <Sparkle className="w-3.5 h-3.5 text-accent" weight="fill" />
-                <span className="tabular-nums text-[11px] sm:text-xs">
+                <span className="tabular-nums type-micro text-inherit sm:text-xs">
                   {!isSignedIn
                     ? 'Sign In'
                     : scholar.isUnlimited
@@ -688,9 +688,11 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                 const isLatestAssistant = msg.role === 'assistant' && msg.id === lastAssistantId;
                 const isCopied = copiedId === msg.id;
                 return (
-                  <div
+                  <SurfaceCard
                     key={msg.id}
-                    className={`rounded-[var(--ds-radius-card)] p-4 sm:p-5 border ${
+                    tone="custom"
+                    padding="none"
+                    className={`border p-4 sm:p-5 ${
                       msg.role === 'user'
                         ? 'bg-accent/10 border-accent/25 ml-auto max-w-[88%] sm:max-w-xl'
                         : 'bg-surface border-hairline w-full'
@@ -759,7 +761,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                         )}
                       </div>
                     )}
-                  </div>
+                  </SurfaceCard>
                 );
               })}
 
@@ -823,7 +825,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
           )}
 
           {!scholar.canUse && (
-            <div className="rounded-[var(--ds-radius-card)] border border-accent/30 bg-surface p-3 sm:p-3.5">
+            <SurfaceCard tone="custom" padding="none" className="border border-accent/30 bg-surface p-3 sm:p-3.5">
               {scholar.reason === 'auth_required' ? (
                 <SignInBenefitsCard
                   catalog={catalog}
@@ -851,7 +853,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                         ? `AI Scholar is part of ${catalog.plusPlanTitle}`
                         : `You used today's ${scholar.dailyLimit} free AI Scholar questions`}
                     </p>
-                    <p className="text-[11px] sm:text-xs text-ink-muted mt-0.5">
+                    <p className="type-micro sm:text-xs text-ink-muted mt-0.5">
                       {scholar.reason === 'plus_required'
                         ? 'Quran, Hadith, Explanation (Tafsir), and Memorization (Hifz) remain free forever.'
                         : 'Your daily free allowance resets at 00:00 UTC, or unlock unlimited Q&A with Plus.'}
@@ -869,7 +871,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                   )}
                 </div>
               )}
-            </div>
+            </SurfaceCard>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
@@ -912,7 +914,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                 </span>
               </button>
             </Tooltip>
-            <span className="hidden sm:inline text-[11px] text-ink-muted">
+            <span className="hidden sm:inline type-micro">
               Educational study aid — consult a qualified scholar for legal verdicts (fatwa).
             </span>
           </div>

@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { useApp } from '../context/AppContext';
+import { useAppActions } from '../context/AppContext';
 
 export const PWAUpdatePrompt: React.FC = () => {
-  const { showToast } = useApp();
+  const { showToast } = useAppActions();
   const promptedRef = useRef(false);
 
   const {

@@ -140,7 +140,7 @@ export const IlluminatedSurahBanner: React.FC<{
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex flex-col items-center">
+      <div className="relative z-[var(--ds-z-sticky)] flex flex-col items-center">
         {/* Top flanking hairline with Surah number rosette */}
         <div className="flex items-center justify-center gap-3 w-full max-w-xs">
           <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/45" aria-hidden="true" />

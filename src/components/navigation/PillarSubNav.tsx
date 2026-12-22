@@ -16,6 +16,9 @@ export type HubPracticeTab = 'hifz' | 'tutor';
 const BACK_BUTTON_CLASS =
   'min-h-[40px] px-2.5 sm:px-3 rounded-[var(--ds-radius-control)] border border-hairline bg-canvas text-xs font-medium text-ink-muted hover:text-ink hover:border-hairline-strong flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]';
 
+const SUBNAV_BAR_CLASS =
+  'mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0';
+
 export interface HubStudyBarProps {
   active: HubStudyTab;
   onBackToHub: () => void;
@@ -62,7 +65,7 @@ export const HubStudyBar: React.FC<HubStudyBarProps> = ({
   <div
     role="tablist"
     aria-label="Hub Study sections"
-    className="mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0"
+    className={SUBNAV_BAR_CLASS}
   >
     <Tooltip content="Back to Hub overview" side="bottom">
       <button
@@ -137,7 +140,7 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
   <div
     role="tablist"
     aria-label="Hub Practice sections"
-    className="mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0"
+    className={SUBNAV_BAR_CLASS}
   >
     <Tooltip content="Back to Hub overview" side="bottom">
       <button
@@ -175,7 +178,7 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
             <span>{item.label}</span>
             {item.id === 'hifz' && dueHifzCount > 0 && (
               <span
-                className={`text-[10px] font-semibold tabular-nums ${
+                className={`type-micro text-inherit font-semibold tabular-nums ${
                   isActive ? 'text-accent-ink/90' : 'text-accent'
                 }`}
               >

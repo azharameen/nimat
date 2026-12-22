@@ -125,7 +125,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className={`fixed inset-0 z-50 flex bg-black/50 backdrop-blur-sm ${backdropPositionClass}`}
+          className={`fixed inset-0 z-[var(--ds-z-sheet)] flex bg-[var(--ds-scrim)] backdrop-blur-sm ${backdropPositionClass}`}
         >
           <motion.div
             initial={initialMotion}

@@ -26,7 +26,9 @@ Mapped via `@theme inline` in `src/index.css`:
 - Text: `text-ink`, `text-ink-body`, `text-ink-muted`
 - Accents: `bg-accent`, `text-accent`, `text-accent-ink`, `text-gold`
 - Borders: `border-hairline`, `border-hairline-strong`
-- Status: `text-danger`/`border-danger`, `text-warning`/`border-warning`
+- Status: `text-danger`/`border-danger`, `text-warning`/`border-warning`, `text-success`/`border-success`, `text-info`/`border-info`
+- Fixed Hero & Qibla Compass accents: `--ds-hero-bg`, `--ds-hero-ink`, `--ds-hero-ink-muted`, `--ds-hero-gold`, `--ds-hero-cta-bg`, `--ds-hero-cta-ink` (`bg-hero-bg`, `text-hero-ink`, `text-hero-ink-muted`, `text-hero-gold`, `bg-hero-cta-bg`, `text-hero-cta-ink`), `--ds-compass-brass`, `--ds-compass-kaaba`
+- Semantic z-index layers: `--ds-z-sticky` (10), `--ds-z-bar` (20), `--ds-z-chrome` (30), `--ds-z-dock` (35), `--ds-z-overlay` (40), `--ds-z-sheet` (50), `--ds-z-popover` (70), `--ds-z-toast` (100)
 - Tajweed colors: `--tj-ghunnah`, `--tj-ikhfa`, `--tj-idgham`, `--tj-qalqalah`, `--tj-madd`, `--tj-iqlab`, `--tj-silent`
 - Radii: `--ds-radius-sheet` (24px), `--ds-radius-overlay` (16px), `--ds-radius-card` (16px), `--ds-radius-control` (12px), `--ds-radius-inset` (8px)
 
@@ -36,23 +38,39 @@ Mapped via `@theme inline` in `src/index.css`:
 - UI / Body: `--ds-font-sans` (`Plus Jakarta Sans`, system-ui)
 - Uthmani Quranic Arabic: `--ds-font-uthmani` (`Amiri Quran`, `Scheherazade New`)
 - IndoPak Arabic: `--ds-font-indopak` (`Noto Nastaliq Urdu`, `Scheherazade New`)
-- **Rule**: Always set `dir="rtl"` on Arabic text blocks and use `tabular-nums` on timers, prayer times, dates, quotas, and counters.
+- **Semantic Typography Scale (`@layer components` in `src/index.css`)**: `.type-title` (`--ds-text-title`), `.type-body`, `.type-meta` (`--ds-text-meta`, muted ink), and `.type-micro` (`--ds-text-micro` `12px` baseline with `tabular-nums`; scales up under `.elder-comfort`). Raw `text-[9|10|11px]` classes are disallowed across `src/` outside the 5 allowlisted geometric widgets (`IslamicOrnaments`, `DatePicker`, `HijriAndJumuahSection`, `TabletNavRail`, `MobileBottomNav`).
+- **Rule**: Always set `dir="rtl"` on Arabic text blocks and use `tabular-nums` on timers, prayer times, dates, quotas, and counters. When pairing `.type-micro` with colored backgrounds or active tabs, include an explicit Tailwind utility ink color (e.g. `text-inherit` or `text-accent`).
+
+## 4b. Adaptive Compact Density
+
+- Controls, compact rows, and table cells scale via adaptive tokens in `src/index.css`: `--ds-control-h`, `--ds-control-h-sm`, `--ds-row-h`, `--ds-row-py`, and `--ds-table-cell-py`.
+- **Mobile & Touch (`< 768px` or coarse pointer)**: Enforces comfortable `>= 44px` (`2.75rem`) minimum targets across interactive controls and rows.
+- **Desktop Fine Pointer (`@media (min-width: 768px) and (pointer: fine)`)**: Automatically tightens desktop controls (`36px` / `32px`), compact rows (`38px`), and table density for high-information readability.
+- **Elder Comfort (`.elder-comfort`)**: Overrides desktop tightening upward (`--ds-text-micro: 0.75rem`, `--ds-control-h: 2.75rem`, `--ds-row-h: 3.25rem`).
 
 ## 5. Shared UI Primitives (`src/components/ui/`)
 
-Always prefer shared primitives over raw HTML controls:
-- Layout & Surfaces: `PageHeader`, `SectionContainer`, `SurfaceCard`, `MasterDetailLayout`, `SplitStatStrip`, `ScrollArea`
-- Form Controls: `Input`, `Select`, `Textarea`, `Switch`, `SettingToggleRow`, `SearchBar` (built with `surface="surface" | "canvas"`, error borders, and mobile-friendly sizing)
-- Actions & Feedback: `Button`, `IconButton`, `SegmentedTabs`, `AdaptiveActionToolbar`, `AlertBanner`, `EmptyState`, `SkeletonCard`, `ProgressTrack`, `ToastViewport`, `Tooltip`
-- Overlays: `BottomSheet` (mobile sheet + desktop dialog with accessible focus handling)
+`src/components/ui/Primitives.tsx` acts as a clean re-export barrel over modular files (`LayoutPrimitives.tsx`, `ControlPrimitives.tsx`, `FeedbackPrimitives.tsx`), alongside `DataTable.tsx`, `DataAndActions.tsx`, `DisplayPrimitives.tsx`, and `forms/`:
+- Layout, Compact Rows & Disclosure: `PageHeader`, `SectionContainer`, `SectionHeading`, `SurfaceCard`, `MasterDetailLayout`, `SplitStatStrip`, `ScrollArea`, `Stack`, `Cluster`, `RowList`, `SettingRow`, `KeyValueRow`, `MetaLine`, `Disclosure`, `DataTable` / `DataTableSection`
+- Form Controls (`src/components/ui/forms/`, helpers in `src/utils/formControls.ts`):
+  - Structure: `FormField` (label, required/optional, meta, hint, icon+text error, charCount/maxLength), `FormSection`, `FormGrid`
+  - Text & Search: `Input`, `Textarea`, `SearchBar` (`surface="surface" | "canvas"`, `fieldSize="sm" | "md"`, hover/focus/invalid hairline states)
+  - Selection: `Select` (adaptive viewport-clamped popover on desktop `>= 768px`, swipe-to-dismiss `BottomSheet` on mobile `< 768px`; supports structured `options` and legacy `<option>`/`<optgroup>` children, auto-search when `> 8` items, full keyboard nav), `Checkbox` (`plain` / `card`, indeterminate state), `RadioGroup` (`plain` / `card`, roving arrow-key focus), `Switch`, `SettingToggleRow`
+  - Numeric & Range: `NumberInput` (`−`/`+` steppers with hold-to-step repeat, min/max clamping, decimal precision, prefix/suffix, `hideSteppers`, `tabular-nums`), `Slider` (filled emerald track, live floating tooltip on hover/focus/drag, optional `marks`, accessible range overlay)
+  - Date, Time & Color: `DatePicker` (42-cell Gregorian calendar grid with optional offline Hijri subtitles powered by `getHijriDate`, min/max bounds, `Today`/`Clear`), `TimePicker` (`12h`/`24h`, hour/minute steppers, AM/PM toggle, `:00`/`:15`/`:30`/`:45` presets), `ColorSwatchPicker` (`DEFAULT_NIMAT_SWATCHES`, contrast-aware checks, validated hex input)
+  - Adaptive Overlay Core: `PopoverSurface` (shared portal popover + mobile `BottomSheet` shell)
+  - Rule: Avoid raw `<select>`, `<table>`, `<a>`, `type="range"`, `type="date"`, `type="time"`, `type="color"`, `type="checkbox"`, `type="radio"`, or `type="number"` outside `src/components/ui/` (the borderless auto-grow chat composer in `AIScholarView.tsx` is the single intentional exception). Use `LinkButton` and `DataTable` instead of raw `<a>` and `<table>`.
+- Actions, Data Display & Feedback: `Button` (`primary` | `secondary` | `ghost` | `danger` | `danger-subtle`), `IconButton`, `LinkButton`, `Badge` (`neutral` | `accent` | `success` | `info` | `gold` | `warning` | `danger`), `FilterChip` (`aria-pressed`, optional `icon`/`count`, `>= 44px` mobile target), `CardHeader`, `InteractiveRow`, `SegmentedTabs`, `AdaptiveActionToolbar`, `AlertBanner`, `EmptyState`, `SkeletonCard`, `ProgressTrack`, `ToastViewport`, `Tooltip`
+- Overlays: `BottomSheet` (mobile sheet + desktop dialog with accessible focus handling), `ConfirmSheet` (standardized destructive / high-impact confirmation built on `BottomSheet`)
 
 ## 6. Responsive, Overflow & Accessibility Standards
 
 - **Zero horizontal scrollbars**: Apply `min-w-0` on flex/grid containers and card children; use `flex-wrap` or responsive breakpoints (e.g., `xl:grid-cols-6` rather than cramming wide grids at `lg:`).
-- **Touch targets**: Minimum `44px × 44px` on mobile (`min-h-[44px] sm:min-h-[36px..40px]`).
+- **Touch targets**: Minimum `44px × 44px` on mobile/coarse pointers (`min-h-[var(--ds-control-h)]`), adapting cleanly to compact desktop heights under fine pointers.
 - **Labels & ARIA**: Associate every input with `<label htmlFor="...">`, provide `aria-label` on icon-only buttons, `aria-pressed` on toggles, and `role="tablist"` / `aria-selected` on category tabs.
-- **No native popups**: Never call `window.alert`, `confirm`, or `window.open`; use `BottomSheet` and `showToast`.
+- **No native popups**: Never call `window.alert`, `confirm`, or `window.open`; use `BottomSheet`, `LinkButton` (`isValidHttpsUrl`), and `showToast`.
 - **Motion**: Wrap with `<MotionConfig>` and reuse tokens from `src/components/ui/motionTokens.ts`.
+- **Automated Design System, Contrast & Browser Visual Guards**: `tests/themeContrast.test.ts` statically enforces WCAG AA contrast across all 8 themes (`>= 4.5:1` for core ink, accent, and status tokens; `>= 3.0:1` for gold accents), hero token contrast, strict `--ds-z-*` layer ordering, adaptive density / `.elder-comfort` / `.type-*` tokens, `SurfaceCard` cascade safety, zero raw `<a>`/`<table>`/`<dialog>` outside `src/components/ui/`, bounded sub-12px typography exceptions, UI primitive domain purity (`src/components/ui/` free of `services/` and `context/AppContext`), barrel parity, and zero raw Tailwind palette leaks or arbitrary `z-[N]` literals. Additionally, `npm run test:visual` (`tests/browser/visualRegression.ts`) drives headless Chromium across all 8 themes, desktop (`1280×800`) and mobile (`390×844`) 5-pillar viewports, RTL Arabic rendering, live computed contrast, unclipped `SegmentedTabs`, and `>= 44px` touch targets.
 
 ## 7. Five-Pillar Navigation Shell
 

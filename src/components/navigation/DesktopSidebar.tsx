@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Keyboard, MoonStars, Sun } from '@phosphor-icons/react';
 import type { AppTab, ThemeMode } from '../../types/app';
 import { PWAInstallButton } from '../PWAInstallButton';
-import { BrandMark, ScrollArea, Tooltip } from '../ui';
+import { BrandMark, Kbd, ScrollArea, Tooltip } from '../ui';
 import {
   getPillarForAppTab,
   pillarToDefaultAppTab,
@@ -56,7 +56,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
   <aside
     aria-label="Desktop navigation sidebar"
-    className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 border-r border-hairline bg-canvas z-30 transition-[width] duration-200 ease-out ${
+    className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 border-r border-hairline bg-canvas z-[var(--ds-z-chrome)] transition-[width] duration-200 ease-out ${
       sidebarCollapsed ? 'lg:w-[var(--ds-sidebar-collapsed-w)]' : 'lg:w-[var(--ds-sidebar-w)]'
     }`}
   >
@@ -88,7 +88,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             <span className="block font-display text-lg font-semibold tracking-tight text-ink whitespace-nowrap leading-none">
               Nimat
             </span>
-            <span className="mt-1 block text-[11px] text-ink-muted truncate leading-none">
+            <span className="mt-1 block type-micro truncate leading-none">
               Learn · Worship · Inspire
             </span>
           </div>
@@ -109,7 +109,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 <div className="mx-3 mb-2 h-px bg-hairline" aria-hidden="true" />
               )
             ) : (
-              <p className="px-2.5 mb-1.5 text-[11px] font-semibold text-ink-muted/85">
+              <p className="px-2.5 mb-1.5 type-micro font-semibold text-ink-muted/85">
                 {group.title}
               </p>
             )}
@@ -154,7 +154,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                         {item.id === 'hub' && dueHifzCount > 0 && (
                           <Tooltip content={`${dueHifzCount} memorization cards due (Hifz)`} side="right">
                             <span
-                              className={`text-[11px] font-semibold tabular-nums ${
+                              className={`type-micro text-inherit font-semibold tabular-nums ${
                                 active ? 'text-accent-ink/90' : 'text-accent'
                               }`}
                             >
@@ -162,15 +162,17 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                             </span>
                           </Tooltip>
                         )}
-                        <kbd
-                          className={`text-[10px] font-mono px-1 py-0.5 rounded-[var(--ds-radius-inset)] transition-opacity ${
+                        <Kbd
+                          size="xs"
+                          tone="plain"
+                          className={`rounded-[var(--ds-radius-inset)] transition-opacity ${
                             active
                               ? 'bg-accent-ink/15 text-accent-ink/85 opacity-100'
                               : 'bg-subtle text-ink-muted opacity-0 group-hover:opacity-100'
                           }`}
                         >
                           {item.shortcut}
-                        </kbd>
+                        </Kbd>
                       </span>
                     )}
                   </button>

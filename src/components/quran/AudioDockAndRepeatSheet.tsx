@@ -17,7 +17,7 @@ import {
   type SleepTimerMode,
 } from '../../services/audioController';
 import type { AudioRangeConfig, ReciterId } from '../../types/app';
-import { BottomSheet, Button, Tooltip } from '../ui';
+import { AudioDockShell, BottomSheet, Button, FilterChip, FormField, NumberInput, Select, Slider, Tooltip } from '../ui';
 
 const SLEEP_TIMER_OPTIONS: ReadonlyArray<{ id: SleepTimerMode; label: string }> = [
   { id: 'off', label: 'Off' },
@@ -90,42 +90,33 @@ export const CompactAudioDock: React.FC<{
   const sleepLabel = formatSleepCountdown(audioState.sleepRemainingSeconds, audioState.sleepMode);
 
   return (
-    <div
-      className={`fixed left-[var(--ds-gutter-x)] right-[var(--ds-gutter-x)] z-30 rounded-[var(--ds-radius-card)] bg-ink text-canvas shadow-2xl overflow-hidden transition-all duration-200 ${
-        focusMode
-          ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+10px)] md:max-w-3xl md:mx-auto'
-          : `${
-              chromeHidden
-                ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+10px)]'
-                : 'bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom,0px)+8px)]'
-            } md:bottom-4 ${
-              sidebarCollapsed
-                ? 'md:left-[calc(var(--ds-sidebar-collapsed-w)+var(--ds-gutter-x))]'
-                : 'md:left-[calc(var(--ds-sidebar-collapsed-w)+var(--ds-gutter-x))] lg:left-[calc(var(--ds-sidebar-w)+var(--ds-gutter-x))]'
-            }`
-      }`}
+    <AudioDockShell
+      ariaLabel="Quran audio player"
+      focusMode={focusMode}
+      chromeHidden={chromeHidden}
+      sidebarCollapsed={sidebarCollapsed}
     >
       {/* Interactive Seekable Progress Scrubber */}
-      <div className="relative h-2 bg-canvas/15 group cursor-pointer">
-        <div
-          className="h-full bg-accent transition-all duration-100 pointer-events-none"
-          style={{ width: `${Math.round(audioState.progress * 100)}%` }}
-        />
-        <input
-          type="range"
+      <div className="relative px-0 bg-canvas/15">
+        <Slider
           min={0}
           max={1000}
+          step={1}
+          size="sm"
           value={Math.round(audioState.progress * 1000)}
-          onChange={(e) => audioController.seek(Number(e.target.value) / 1000)}
+          onChange={(val) => audioController.seek(val / 1000)}
+          formatValue={(val) =>
+            formatTime((val / 1000) * (audioState.duration || 0))
+          }
           aria-label="Seek recitation position"
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          className="[&>div]:!h-3.5 [&>div>div]:!bg-canvas/20 [&>div>span:first-of-type]:!w-3 [&>div>span:first-of-type]:!h-3"
         />
       </div>
 
       {/* Inline Sleep Timer Bar when toggled */}
       {sleepDrawerOpen && (
         <div className="px-3 py-2 border-b border-canvas/12 bg-canvas/5 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium opacity-85">
+          <div className="flex items-center gap-1.5 type-micro text-inherit font-medium opacity-85">
             <Moon className="w-3.5 h-3.5 text-accent" weight="fill" />
             <span>Sleep Timer</span>
             {sleepActive && sleepLabel && (
@@ -143,7 +134,7 @@ export const CompactAudioDock: React.FC<{
                     audioController.setSleepTimer(opt.id);
                     if (opt.id === 'off') setSleepDrawerOpen(false);
                   }}
-                  className={`min-h-[44px] sm:min-h-[34px] px-2.5 rounded-[var(--ds-radius-inset)] text-[11px] font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
+                  className={`min-h-[44px] sm:min-h-[34px] px-2.5 rounded-[var(--ds-radius-inset)] type-micro text-inherit font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
                     active
                       ? 'bg-accent text-accent-ink'
                       : 'bg-canvas/10 text-canvas/85 hover:bg-canvas/15'
@@ -201,12 +192,12 @@ export const CompactAudioDock: React.FC<{
             <p className="text-xs font-semibold truncate">
               {audioState.activeTitle}
               {rangeConfig.enabled && (
-                <span className="ml-1.5 text-[10px] font-medium text-accent tabular-nums">
+                <span className="ml-1.5 type-micro font-medium text-accent tabular-nums">
                   ({rangeLabel || `${rangeConfig.fromAyah}–${rangeConfig.toAyah}`})
                 </span>
               )}
             </p>
-            <p className="text-[11px] opacity-75 truncate tabular-nums">
+            <p className="type-micro text-inherit opacity-75 truncate tabular-nums">
               {audioState.error
                 ? audioState.error
                 : audioState.delayActive
@@ -222,18 +213,22 @@ export const CompactAudioDock: React.FC<{
 
         {/* Right: Reciter quick-switch (lg+), Auto-Scroll, Sleep Timer, Range Repeat, Speed, Close */}
         <div className="flex items-center gap-0.5 shrink-0">
-          <select
-            aria-label="Quick switch reciter"
-            value={reciter}
-            onChange={(e) => onChangeReciter(e.target.value as ReciterId)}
-            className="hidden xl:block max-w-[165px] h-9 rounded-[var(--ds-radius-inset)] bg-canvas/10 text-canvas text-xs px-2 mr-1 border border-canvas/15 focus:outline-none"
-          >
-            {RECITERS.map((r) => (
-              <option key={r.id} value={r.id} className="text-ink bg-surface">
-                {r.name}
-              </option>
-            ))}
-          </select>
+          <div className="hidden xl:block w-[168px] mr-1">
+            <Select
+              aria-label="Quick switch reciter"
+              sheetTitle="Audio Reciter"
+              size="sm"
+              align="end"
+              value={reciter}
+              onValueChange={(next) => onChangeReciter(next as ReciterId)}
+              options={RECITERS.map((r) => ({
+                value: r.id,
+                label: r.name,
+                description: r.style,
+              }))}
+              className="!bg-canvas/10 !border-canvas/15 hover:!border-canvas/35 [&_span]:!text-canvas [&_svg]:!text-canvas/80"
+            />
+          </div>
 
           <Tooltip
             content={autoScrollAudio ? 'Auto-scroll active Ayah: On' : 'Auto-scroll active Ayah: Off'}
@@ -268,7 +263,7 @@ export const CompactAudioDock: React.FC<{
             >
               <Moon className="w-4 h-4" weight={sleepActive ? 'fill' : 'regular'} />
               {sleepActive && sleepLabel && (
-                <span className="hidden sm:inline text-[11px]">{sleepLabel}</span>
+                <span className="hidden sm:inline type-micro text-inherit">{sleepLabel}</span>
               )}
             </button>
           </Tooltip>
@@ -284,7 +279,7 @@ export const CompactAudioDock: React.FC<{
             >
               <Repeat className="w-4 h-4" />
               {rangeConfig.repeatPerVerse !== 1 && (
-                <span className="text-[11px]">
+                <span className="type-micro text-inherit">
                   {rangeConfig.repeatPerVerse === -1 ? '∞' : `${rangeConfig.repeatPerVerse}×`}
                 </span>
               )}
@@ -319,7 +314,7 @@ export const CompactAudioDock: React.FC<{
           </Tooltip>
         </div>
       </div>
-    </div>
+    </AudioDockShell>
   );
 };
 
@@ -419,48 +414,42 @@ export const AudioRangeSheet: React.FC<{
       <div className="space-y-5">
         {/* Verse Range Inputs */}
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="flex items-center justify-between gap-1 mb-1.5">
-              <label htmlFor="range-from-ayah" className="text-xs font-medium text-ink-muted">
-                {isMultiSurahView ? 'From Verse #' : 'From Ayah'}
-              </label>
-              {isMultiSurahView && fromVerseKey && (
-                <span className="text-[11px] font-semibold text-accent tabular-nums">
-                  {fromVerseKey}
-                </span>
-              )}
-            </div>
-            <input
+          <FormField
+            label={isMultiSurahView ? 'From Verse #' : 'From Ayah'}
+            htmlFor="range-from-ayah"
+            labelTrailing={
+              isMultiSurahView && fromVerseKey ? (
+                <span className="font-semibold text-accent">{fromVerseKey}</span>
+              ) : undefined
+            }
+          >
+            <NumberInput
               id="range-from-ayah"
-              type="number"
               min={1}
               max={totalAyahs}
               value={draft.fromAyah}
-              onChange={(e) => clampRange(Number(e.target.value) || 1, draft.toAyah)}
-              className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 text-sm font-semibold tabular-nums text-ink"
+              onValueChange={(next) => clampRange(next, draft.toAyah)}
+              aria-label={isMultiSurahView ? 'From verse number' : 'From ayah number'}
             />
-          </div>
-          <div>
-            <div className="flex items-center justify-between gap-1 mb-1.5">
-              <label htmlFor="range-to-ayah" className="text-xs font-medium text-ink-muted">
-                {isMultiSurahView ? 'To Verse #' : 'To Ayah'}
-              </label>
-              {isMultiSurahView && toVerseKey && (
-                <span className="text-[11px] font-semibold text-accent tabular-nums">
-                  {toVerseKey}
-                </span>
-              )}
-            </div>
-            <input
+          </FormField>
+          <FormField
+            label={isMultiSurahView ? 'To Verse #' : 'To Ayah'}
+            htmlFor="range-to-ayah"
+            labelTrailing={
+              isMultiSurahView && toVerseKey ? (
+                <span className="font-semibold text-accent">{toVerseKey}</span>
+              ) : undefined
+            }
+          >
+            <NumberInput
               id="range-to-ayah"
-              type="number"
               min={draft.fromAyah}
               max={totalAyahs}
               value={draft.toAyah}
-              onChange={(e) => clampRange(draft.fromAyah, Number(e.target.value) || totalAyahs)}
-              className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 text-sm font-semibold tabular-nums text-ink"
+              onValueChange={(next) => clampRange(draft.fromAyah, next)}
+              aria-label={isMultiSurahView ? 'To verse number' : 'To ayah number'}
             />
-          </div>
+          </FormField>
         </div>
 
         {/* Repeat Per Verse */}
@@ -468,18 +457,14 @@ export const AudioRangeSheet: React.FC<{
           <p className="text-xs font-medium text-ink-muted mb-2">Repeat Each Verse</p>
           <div className="grid grid-cols-6 gap-1.5">
             {[1, 2, 3, 5, 10, -1].map((n) => (
-              <button
+              <FilterChip
                 key={n}
-                type="button"
+                active={draft.repeatPerVerse === n}
                 onClick={() => setDraft((prev) => ({ ...prev, repeatPerVerse: n }))}
-                className={`min-h-[44px] rounded-[var(--ds-radius-control)] text-xs font-semibold tabular-nums border transition-colors ${
-                  draft.repeatPerVerse === n
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-surface border-hairline-strong text-ink-muted hover:text-ink'
-                }`}
+                className="justify-center tabular-nums px-1"
               >
                 {n === -1 ? '∞' : `${n}×`}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -489,18 +474,14 @@ export const AudioRangeSheet: React.FC<{
           <p className="text-xs font-medium text-ink-muted mb-2">Repeat Selected Range</p>
           <div className="grid grid-cols-4 gap-2">
             {[1, 3, 5, -1].map((n) => (
-              <button
+              <FilterChip
                 key={n}
-                type="button"
+                active={draft.repeatRange === n}
                 onClick={() => setDraft((prev) => ({ ...prev, repeatRange: n }))}
-                className={`min-h-[44px] rounded-[var(--ds-radius-control)] text-xs font-semibold tabular-nums border transition-colors ${
-                  draft.repeatRange === n
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-surface border-hairline-strong text-ink-muted hover:text-ink'
-                }`}
+                className="justify-center tabular-nums"
               >
                 {n === -1 ? 'Loop ∞' : `${n}×`}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -516,18 +497,14 @@ export const AudioRangeSheet: React.FC<{
               { sec: 2, label: '2 sec' },
               { sec: 5, label: '5 sec' },
             ].map((opt) => (
-              <button
+              <FilterChip
                 key={opt.sec}
-                type="button"
+                active={draft.delaySeconds === opt.sec}
                 onClick={() => setDraft((prev) => ({ ...prev, delaySeconds: opt.sec }))}
-                className={`min-h-[44px] rounded-[var(--ds-radius-control)] text-xs font-semibold tabular-nums border transition-colors ${
-                  draft.delaySeconds === opt.sec
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-surface border-hairline-strong text-ink-muted hover:text-ink'
-                }`}
+                className="justify-center tabular-nums"
               >
                 {opt.label}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -539,25 +516,22 @@ export const AudioRangeSheet: React.FC<{
               <span>Audio Sleep Timer</span>
             </p>
             {sleepState.mode !== 'off' && (
-              <span className="text-[11px] font-semibold text-accent tabular-nums">
+              <span className="type-micro font-semibold text-accent tabular-nums">
                 {formatSleepCountdown(sleepState.remaining, sleepState.mode)}
               </span>
             )}
           </div>
           <div className="grid grid-cols-5 gap-1.5">
             {SLEEP_TIMER_OPTIONS.map((opt) => (
-              <button
+              <FilterChip
                 key={opt.id}
-                type="button"
+                size="sm"
+                active={sleepState.mode === opt.id}
                 onClick={() => audioController.setSleepTimer(opt.id)}
-                className={`min-h-[44px] px-1.5 rounded-[var(--ds-radius-control)] text-xs font-semibold tabular-nums border transition-colors ${
-                  sleepState.mode === opt.id
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-surface border-hairline-strong text-ink-muted hover:text-ink'
-                }`}
+                className="justify-center tabular-nums px-1.5"
               >
                 {opt.label}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </div>

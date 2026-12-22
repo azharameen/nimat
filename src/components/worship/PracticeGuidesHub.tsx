@@ -6,7 +6,7 @@ import {
   Stop,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { useApp } from '../../context/AppContext';
+import { useAppActions } from '../../context/AppContext';
 import { STEP_BY_STEP_GUIDES } from '../../data/islamicKnowledge';
 import {
   hadithSpeechController,
@@ -91,7 +91,7 @@ function getShortGuideLabel(guide: IslamicPracticeGuide): string {
 }
 
 export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initialGuideId }) => {
-  const { askScholarWithContext } = useApp();
+  const { askScholarWithContext } = useAppActions();
   const [categoryFilter, setCategoryFilter] = useState<'all' | GuideCategoryId>('all');
   const [query, setQuery] = useState('');
   const [madhhab, setMadhhab] = useState<MadhhabFilter>('all');
@@ -230,7 +230,7 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
         </ScrollArea>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <span className="text-[11px] font-medium text-ink-muted">Fiqh View:</span>
+          <span className="type-micro font-medium">Fiqh View:</span>
           <SegmentedTabs
             ariaLabel="Fiqh madhhab note filter"
             options={[...MADHHAB_OPTIONS]}
@@ -244,7 +244,7 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
       <SurfaceCard padding="md" className="space-y-3 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-accent">{activeGuide.subtitle}</p>
+            <p className="type-micro font-medium text-accent">{activeGuide.subtitle}</p>
             <h2 className="mt-0.5 type-heading font-semibold text-ink">{activeGuide.title}</h2>
           </div>
           <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
@@ -353,13 +353,13 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
                       </h3>
                       {badge && (
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${badge.className}`}
+                          className={`type-micro text-inherit font-semibold px-2 py-0.5 rounded-full ${badge.className}`}
                         >
                           {badge.label}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-ink-muted">{step.source}</p>
+                    <p className="type-micro">{step.source}</p>
                   </div>
                 </div>
 

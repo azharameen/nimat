@@ -95,7 +95,7 @@ const ToastCard: React.FC<{
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-ink leading-snug">{item.title}</p>
           {item.description && (
-            <p className="mt-0.5 text-[11px] text-ink-muted truncate">{item.description}</p>
+            <p className="mt-0.5 type-micro truncate">{item.description}</p>
           )}
         </div>
 
@@ -150,8 +150,7 @@ export const ToastViewport: React.FC<{
     <div
       aria-live="polite"
       aria-atomic="false"
-      style={{ zIndex: 100 }}
-      className={`pointer-events-none fixed left-4 right-4 sm:left-auto sm:right-6 z-[100] flex flex-col items-end gap-2 ${bottomClass}`}
+      className={`pointer-events-none fixed left-4 right-4 sm:left-auto sm:right-6 z-[var(--ds-z-toast)] flex flex-col items-end gap-2 ${bottomClass}`}
     >
       <AnimatePresence mode="popLayout">
         {toasts.map((item) => (

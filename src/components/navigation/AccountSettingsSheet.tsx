@@ -22,10 +22,16 @@ import { PWAInstallButton } from '../PWAInstallButton';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import {
   AtmosphereThemePicker,
+  Avatar,
   BottomSheet,
   Button,
+  InteractiveRow,
+  RowList,
+  SectionHeading,
   SettingToggleRow,
   SplitStatStrip,
+  Stack,
+  SurfaceCard,
 } from '../ui';
 
 export interface AccountSettingsSheetProps {
@@ -109,27 +115,20 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
       }
     >
       <div className="space-y-4">
-        <div className="p-[var(--ds-card-pad-sm)] rounded-[var(--ds-radius-card)] bg-subtle/45 border border-hairline space-y-3">
+        <SurfaceCard tone="custom" padding="sm" className="bg-subtle/45 border border-hairline space-y-3">
           {user ? (
             <div className="flex items-center gap-3">
-              {user.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName || 'User'}
-                  referrerPolicy="no-referrer"
-                  className="w-11 h-11 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-accent/15 flex items-center justify-center text-accent font-semibold shrink-0">
-                  {(user.displayName || 'U').slice(0, 1)}
-                </div>
-              )}
+              <Avatar
+                src={user.photoURL}
+                name={user.displayName || 'User'}
+                size="lg"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-ink truncate">
                   {user.displayName || 'Synced Account'}
                 </p>
                 <p className="text-xs text-ink-muted truncate">{user.email}</p>
-                <p className="mt-0.5 text-[11px] text-accent font-medium">
+                <p className="mt-0.5 type-micro text-accent font-medium">
                   {membership.isAdminPreviewingFree
                     ? `Testing Free Tier · ${syncLabel}`
                     : membership.effectiveTier === 'premium'
@@ -159,8 +158,8 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
 
           {user ? (
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--ds-radius-inset)] bg-surface border border-hairline text-[11px]">
-                <span className="text-ink-muted truncate">
+              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--ds-radius-inset)] bg-surface border border-hairline type-micro">
+                <span className="truncate">
                   ID: <span className="font-mono text-ink">{user.uid}</span>
                 </span>
                 <button
@@ -191,7 +190,7 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
               <span>Sign In with Google to Sync</span>
             </Button>
           )}
-        </div>
+        </SurfaceCard>
 
         <SplitStatStrip
           items={[
@@ -202,7 +201,7 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
         />
 
         <div>
-          <p className="text-xs font-semibold text-ink mb-2">Reading Theme</p>
+          <SectionHeading title="Reading Theme" className="mb-2" />
           <AtmosphereThemePicker
             value={currentTheme}
             onChange={setTheme}
@@ -217,7 +216,7 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
         </div>
 
         <div className="pt-3 border-t border-hairline space-y-1">
-          <p className="text-xs font-semibold text-ink mb-1">Eye-Comfort Helpers</p>
+          <SectionHeading title="Eye-Comfort Helpers" className="mb-1" />
           <SettingToggleRow
             leading={<MoonStars className="w-4 h-4 text-accent" weight="duotone" />}
             label="Auto-Night at Maghrib"
@@ -242,105 +241,69 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
           />
         </div>
 
-        <div className="pt-3 border-t border-hairline space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              setPendingHubTab('reminders');
-              setActiveTab('hub');
-              onClose();
-            }}
-            className="w-full min-h-[48px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-subtle/60 hover:bg-subtle border border-hairline text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <Bell className="w-4 h-4 text-accent shrink-0" weight="duotone" />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-ink">
-                  Reminders &amp; Alerts
-                </span>
-                <span className="block text-[11px] text-ink-muted truncate">
-                  {state.preferences.notificationsEnabled
-                    ? 'Active · Manage prayer, Hifz, fasting & event alerts in Hub → Alerts'
-                    : 'Paused · Configure prayer, Hifz, fasting & event alerts in Hub → Alerts'}
-                </span>
-              </span>
-            </span>
-            <CaretRight className="w-4 h-4 text-ink-muted shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPendingHubTab('devices');
-              setActiveTab('hub');
-              onClose();
-            }}
-            className="w-full min-h-[48px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-subtle/60 hover:bg-subtle border border-hairline text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <LinkSimple className="w-4 h-4 text-accent shrink-0" weight="duotone" />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-ink">
-                  Linked Devices &amp; Sync
-                </span>
-                <span className="block text-[11px] text-ink-muted truncate">
-                  Manage cloud devices, Watch bridge &amp; TV pairing
-                </span>
-              </span>
-            </span>
-            <CaretRight className="w-4 h-4 text-ink-muted shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowPlatformsSheet(true)}
-            className="w-full min-h-[48px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-subtle/60 hover:bg-subtle border border-hairline text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <DeviceMobile className="w-4 h-4 text-accent shrink-0" weight="duotone" />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-ink">
-                  Get Nimat on All Devices
-                </span>
-                <span className="block text-[11px] text-ink-muted truncate">
-                  Android, iOS, Desktop, Watch &amp; TV
-                </span>
-              </span>
-            </span>
-            <CaretRight className="w-4 h-4 text-ink-muted shrink-0" />
-          </button>
-
-          <div className="pt-2 border-t border-hairline">
-            <SettingToggleRow
-              leading={<ShieldCheck className="w-4 h-4 text-accent" weight="duotone" />}
-              label="App Diagnostics"
-              description="Privacy-first crash & reliability diagnostics. Notes, emails, and AI questions are never collected."
-              checked={!state.preferences.telemetryOptOut}
-              onToggle={() => {
-                const nextOptOut = !state.preferences.telemetryOptOut;
-                updatePreferences({ telemetryOptOut: nextOptOut });
-                showToast(
-                  nextOptOut ? 'Diagnostics turned off' : 'Diagnostics enabled',
-                );
+        <Stack gap="sm" className="pt-3 border-t border-hairline">
+          <RowList framed>
+            <InteractiveRow
+              variant="flush"
+              className="px-3"
+              leading={<Bell className="w-4 h-4 text-accent" weight="duotone" />}
+              title="Reminders & Alerts"
+              subtitle={
+                state.preferences.notificationsEnabled
+                  ? 'Active · Manage prayer, Hifz, fasting & event alerts'
+                  : 'Paused · Configure prayer, Hifz, fasting & event alerts'
+              }
+              showChevron
+              onClick={() => {
+                setPendingHubTab('reminders');
+                setActiveTab('hub');
+                onClose();
               }}
             />
-          </div>
+            <InteractiveRow
+              variant="flush"
+              className="px-3"
+              leading={<LinkSimple className="w-4 h-4 text-accent" weight="duotone" />}
+              title="Linked Devices & Sync"
+              subtitle="Manage cloud devices, Watch bridge & TV pairing"
+              showChevron
+              onClick={() => {
+                setPendingHubTab('devices');
+                setActiveTab('hub');
+                onClose();
+              }}
+            />
+            <InteractiveRow
+              variant="flush"
+              className="px-3"
+              leading={<DeviceMobile className="w-4 h-4 text-accent" weight="duotone" />}
+              title="Get Nimat on All Devices"
+              subtitle="Android, iOS, Desktop, Watch & TV"
+              showChevron
+              onClick={() => setShowPlatformsSheet(true)}
+            />
+          </RowList>
+
+          <SettingToggleRow
+            leading={<ShieldCheck className="w-4 h-4 text-accent" weight="duotone" />}
+            label="App Diagnostics"
+            description="Privacy-first crash & reliability diagnostics. Notes, emails, and AI questions are never collected."
+            checked={!state.preferences.telemetryOptOut}
+            onToggle={() => {
+              const nextOptOut = !state.preferences.telemetryOptOut;
+              updatePreferences({ telemetryOptOut: nextOptOut });
+              showToast(
+                nextOptOut ? 'Diagnostics turned off' : 'Diagnostics enabled',
+              );
+            }}
+          />
 
           {catalog.premiumMembershipEnabled && (
-            <div className="pt-2 border-t border-hairline">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  openMembershipModal();
-                }}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-subtle hover:bg-subtle/80 border border-hairline-strong text-xs font-semibold text-ink inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Sparkle className="w-4 h-4 text-accent" weight="fill" />
-                  <span>{catalog.freePlanTitle} &amp; {catalog.plusPlanTitle}</span>
-                </span>
-                <span className="text-[11px] font-semibold text-accent tabular-nums">
+            <InteractiveRow
+              leading={<Sparkle className="w-4 h-4 text-accent" weight="fill" />}
+              title={`${catalog.freePlanTitle} & ${catalog.plusPlanTitle}`}
+              trailing={
+                <span className="type-micro font-semibold text-accent">
                   {membership.isAdminPreviewingFree
                     ? 'Testing Free'
                     : membership.effectiveTier === 'premium'
@@ -353,31 +316,29 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                             : 'Plus Active'
                       : 'Compare Plans'}
                 </span>
-              </button>
-            </div>
+              }
+              showChevron
+              onClick={() => {
+                onClose();
+                openMembershipModal();
+              }}
+            />
           )}
 
           {isSuperAdmin && (
-            <div className="pt-2 border-t border-hairline">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  setActiveTab('admin');
-                }}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-accent/10 hover:bg-accent/15 border border-accent/30 text-xs font-semibold text-accent inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4" weight="fill" />
-                  <span>Super Admin Control Console</span>
-                </span>
-                <span className="text-[11px] font-semibold text-accent">
-                  Admin
-                </span>
-              </button>
-            </div>
+            <InteractiveRow
+              leading={<ShieldCheck className="w-4 h-4 text-accent" weight="fill" />}
+              title="Super Admin Control Console"
+              trailing={<span className="type-micro font-semibold text-accent">Admin</span>}
+              showChevron
+              className="bg-accent/8 border-accent/25"
+              onClick={() => {
+                onClose();
+                setActiveTab('admin');
+              }}
+            />
           )}
-        </div>
+        </Stack>
       </div>
     </BottomSheet>
     <PlatformsDownloadSheet

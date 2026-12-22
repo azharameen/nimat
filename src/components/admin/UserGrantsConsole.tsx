@@ -25,7 +25,22 @@ import type {
   UserAddonGrant,
   UserEntitlementRecord,
 } from '../../types/app';
-import { AlertBanner, Button, Input, SegmentedTabs, Select, SurfaceCard } from '../ui';
+import {
+  AlertBanner,
+  Button,
+  Checkbox,
+  DataTable,
+  type DataTableColumn,
+  DatePicker,
+  EmptyState,
+  FormField,
+  IconButton,
+  Input,
+  SectionHeading,
+  SegmentedTabs,
+  Select,
+  SurfaceCard,
+} from '../ui';
 
 type ExpiryPreset = 'never' | '30d' | '90d' | '365d' | 'custom';
 type FilterMode = 'all' | 'active_plus' | 'expired' | 'revoked';
@@ -345,7 +360,7 @@ export const UserGrantsConsole: React.FC = () => {
           { label: 'Expired', value: stats.expired, accent: false },
           { label: 'Revoked', value: stats.revoked, accent: false },
         ].map((kpi) => (
-          <SurfaceCard key={kpi.label} className="p-4">
+          <SurfaceCard key={kpi.label} padding="none" className="p-4">
             <p className="text-xs font-medium text-ink-muted">
               {kpi.label}
             </p>
@@ -375,7 +390,7 @@ export const UserGrantsConsole: React.FC = () => {
       )}
 
       {/* Grant / Edit Entitlement Form */}
-      <SurfaceCard className="p-5 sm:p-6">
+      <SurfaceCard padding="none" className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline">
           <div className="flex items-center gap-2.5">
             <Users className="w-5 h-5 text-accent" />
@@ -398,10 +413,7 @@ export const UserGrantsConsole: React.FC = () => {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="pt-4 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="grant-uid" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Firebase User UID *
-              </label>
+            <FormField label="Firebase User UID" htmlFor="grant-uid" required>
               <Input
                 id="grant-uid"
                 type="text"
@@ -412,12 +424,9 @@ export const UserGrantsConsole: React.FC = () => {
                 onChange={(e) => setUid(e.target.value)}
                 className="font-mono"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="grant-email" className="block text-[11px] font-medium text-ink-muted mb-1">
-                User Email (label, optional)
-              </label>
+            <FormField label="User Email (label)" htmlFor="grant-email" optional>
               <Input
                 id="grant-email"
                 type="email"
@@ -425,12 +434,9 @@ export const UserGrantsConsole: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="grant-name" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Display Name (optional)
-              </label>
+            <FormField label="Display Name" htmlFor="grant-name" optional>
               <Input
                 id="grant-name"
                 type="text"
@@ -438,14 +444,11 @@ export const UserGrantsConsole: React.FC = () => {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
-            </div>
+            </FormField>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div>
-              <label htmlFor="grant-tier" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Base Tier
-              </label>
+            <FormField label="Base Tier" htmlFor="grant-tier">
               <Select
                 id="grant-tier"
                 value={tier}
@@ -454,12 +457,9 @@ export const UserGrantsConsole: React.FC = () => {
                 <option value="plus">Plus Core</option>
                 <option value="free">Free Forever (Add-Ons Only)</option>
               </Select>
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="grant-status" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Status
-              </label>
+            <FormField label="Status" htmlFor="grant-status">
               <Select
                 id="grant-status"
                 value={status}
@@ -469,12 +469,9 @@ export const UserGrantsConsole: React.FC = () => {
                 <option value="revoked">Revoked</option>
                 <option value="expired">Expired</option>
               </Select>
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="grant-cycle" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Billing Cycle / Source
-              </label>
+            <FormField label="Billing Cycle / Source" htmlFor="grant-cycle">
               <Select
                 id="grant-cycle"
                 value={billingCycle}
@@ -484,12 +481,9 @@ export const UserGrantsConsole: React.FC = () => {
                 <option value="monthly">Monthly Checkout</option>
                 <option value="annual">Annual Checkout</option>
               </Select>
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="grant-expiry" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Expiration
-              </label>
+            <FormField label="Expiration" htmlFor="grant-expiry">
               <Select
                 id="grant-expiry"
                 value={expiryPreset}
@@ -501,7 +495,7 @@ export const UserGrantsConsole: React.FC = () => {
                 <option value="365d">1 Year</option>
                 <option value="custom">Custom Date</option>
               </Select>
-            </div>
+            </FormField>
           </div>
 
           <div className="p-3.5 rounded-[var(--ds-radius-control)] border border-hairline bg-subtle/20 space-y-2.5">
@@ -523,37 +517,31 @@ export const UserGrantsConsole: React.FC = () => {
                         : 'border-hairline bg-surface'
                     }`}
                   >
-                    <label className="flex items-start gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleAddon(pack.id)}
-                        className="mt-0.5 accent-[var(--ds-accent)]"
-                      />
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-ink">
-                          {pack.title}
-                        </span>
-                        <span className="block text-[11px] text-ink-muted">
-                          {pack.tagline}
-                        </span>
-                      </span>
-                    </label>
+                    <Checkbox
+                      checked={checked}
+                      onChange={() => toggleAddon(pack.id)}
+                      label={pack.title}
+                      description={pack.tagline}
+                    />
                     {checked && currentGrant && (
                       <div className="mt-2 pt-2 border-t border-hairline/70 flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-medium text-ink-muted">Cycle:</span>
-                        <select
+                        <span className="type-micro font-medium">Cycle:</span>
+                        <Select
+                          size="sm"
+                          align="end"
+                          sheetTitle={`${pack.title} cycle`}
                           aria-label={`${pack.title} cycle`}
                           value={currentGrant.billingCycle}
                           onChange={(e) =>
                             updateAddonCycle(pack.id, e.target.value as EntitlementBillingCycle)
                           }
-                          className="min-h-[36px] sm:min-h-[28px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2 py-0.5 text-[11px] text-ink"
-                        >
-                          <option value="comped">Comped</option>
-                          <option value="monthly">Monthly</option>
-                          <option value="annual">Annual</option>
-                        </select>
+                          options={[
+                            { value: 'comped', label: 'Comped' },
+                            { value: 'monthly', label: 'Monthly' },
+                            { value: 'annual', label: 'Annual' },
+                          ]}
+                          className="w-auto min-w-[110px]"
+                        />
                       </div>
                     )}
                   </div>
@@ -564,24 +552,23 @@ export const UserGrantsConsole: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
             {expiryPreset === 'custom' && (
-              <div>
-                <label htmlFor="grant-custom-date" className="block text-[11px] font-medium text-ink-muted mb-1">
-                  Expires On (UTC)
-                </label>
-                <Input
+              <FormField label="Expires On (UTC)" htmlFor="grant-custom-date">
+                <DatePicker
                   id="grant-custom-date"
-                  type="date"
                   value={customDateStr}
-                  onChange={(e) => setCustomDateStr(e.target.value)}
-                  className="tabular-nums"
+                  onChange={setCustomDateStr}
+                  placeholder="Pick expiry date"
+                  aria-label="Grant expiration date (UTC)"
                 />
-              </div>
+              </FormField>
             )}
 
-            <div className={expiryPreset === 'custom' ? 'md:col-span-2' : 'md:col-span-2'}>
-              <label htmlFor="grant-note" className="block text-[11px] font-medium text-ink-muted mb-1">
-                Internal Admin Note (optional, e.g., Stripe invoice ID)
-              </label>
+            <FormField
+              label="Internal Admin Note (e.g., Stripe invoice ID)"
+              htmlFor="grant-note"
+              optional
+              className="md:col-span-2"
+            >
               <Input
                 id="grant-note"
                 type="text"
@@ -590,7 +577,7 @@ export const UserGrantsConsole: React.FC = () => {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-            </div>
+            </FormField>
 
             <div className="flex justify-end">
               <Button type="submit" variant="primary" size="sm" disabled={submitting}>
@@ -609,17 +596,18 @@ export const UserGrantsConsole: React.FC = () => {
       </SurfaceCard>
 
       {/* Entitlements Table */}
-      <SurfaceCard className="overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
+      <SurfaceCard padding="none" className="overflow-hidden">
+        <div className="p-3.5 sm:p-4 border-b border-hairline flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <MagnifyingGlass className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               type="text"
+              fieldSize="sm"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search UID, email, name, or note…"
               aria-label="Search subscriber grants"
-              className="pl-9 pr-3 sm:min-h-[38px]"
+              className="pl-9 pr-3"
             />
           </div>
 
@@ -642,138 +630,166 @@ export const UserGrantsConsole: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          {loading ? (
-            <div className="p-8 text-center text-xs text-ink-muted">
-              Loading member entitlement records…
-            </div>
-          ) : filteredRecords.length === 0 ? (
-            <div className="p-8 text-center text-xs text-ink-muted">
-              {records.length === 0
-                ? 'No member Plus grants yet. Paste a user Account ID above to activate a verified Plus membership.'
-                : 'No entitlement records match your current search or filter.'}
-            </div>
-          ) : (
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-hairline text-xs font-semibold text-ink-muted bg-subtle/30">
-                  <th className="py-2.5 px-4">Member &amp; UID</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Plan / Cycle</th>
-                  <th className="py-2.5 px-3">Expires</th>
-                  <th className="py-2.5 px-3">Note</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-xs">
-                {filteredRecords.map((rec) => {
-                  const activePlus = isRecordActivePlus(rec);
-                  const activeAddonList = getActiveAddons(rec);
-                  const addonNames = activeAddonList
-                    .map(
-                      (g) =>
-                        DEFAULT_SUBSCRIPTION_ADDONS.find((p) => p.id === g.addonId)?.title ??
-                        g.addonId,
-                    )
-                    .join(' · ');
-                  const expired = isRecordExpired(rec);
-                  const isBusy = busyUid === rec.uid;
-                  return (
-                    <tr key={rec.uid} className="hover:bg-subtle/25">
-                      <td className="py-3 px-4 align-top">
-                        <p className="font-semibold text-ink">
-                          {rec.displayName || rec.email || 'Unnamed Member'}
-                        </p>
-                        {rec.displayName && rec.email && (
-                          <p className="text-[11px] text-ink-muted">{rec.email}</p>
-                        )}
-                        <p className="text-[11px] font-mono text-ink-muted mt-0.5">{rec.uid}</p>
-                      </td>
-                      <td className="py-3 px-3 align-top whitespace-nowrap">
-                        <span
-                          className={`font-semibold ${
-                            activePlus
-                              ? 'text-accent'
-                              : expired
-                                ? 'text-warning'
-                                : 'text-ink-muted'
-                          }`}
-                        >
-                          {rec.tier === 'plus' && rec.status === 'active' && !expired
-                            ? 'Active Plus'
-                            : activePlus
-                              ? 'Active Add-On'
-                              : expired
-                                ? 'Expired'
-                                : 'Revoked'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 align-top text-ink-muted">
+        {loading ? (
+          <div className="p-8 text-center type-meta">Loading member entitlement records…</div>
+        ) : (
+          <DataTable<UserEntitlementRecord>
+            framed={false}
+            caption="Member entitlement grants"
+            rows={filteredRecords}
+            getRowKey={(rec) => rec.uid}
+            emptyState={
+              <div className="p-4">
+                <EmptyState
+                  compact
+                  title="No matching grants"
+                  description={
+                    records.length === 0
+                      ? 'No member Plus grants yet. Paste a user Account ID above to activate a verified Plus membership.'
+                      : 'No entitlement records match your current search or filter.'
+                  }
+                />
+              </div>
+            }
+            columns={
+              [
+                {
+                  key: 'member',
+                  header: 'Member & UID',
+                  render: (rec) => (
+                    <>
+                      <p className="font-semibold text-ink">
+                        {rec.displayName || rec.email || 'Unnamed Member'}
+                      </p>
+                      {rec.displayName && rec.email && (
+                        <p className="type-micro">{rec.email}</p>
+                      )}
+                      <p className="type-micro font-mono mt-0.5">{rec.uid}</p>
+                    </>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  cellClassName: 'whitespace-nowrap',
+                  render: (rec) => {
+                    const activePlus = isRecordActivePlus(rec);
+                    const expired = isRecordExpired(rec);
+                    return (
+                      <span
+                        className={`font-semibold ${
+                          activePlus
+                            ? 'text-accent'
+                            : expired
+                              ? 'text-warning'
+                              : 'text-ink-muted'
+                        }`}
+                      >
+                        {rec.tier === 'plus' && rec.status === 'active' && !expired
+                          ? 'Active Plus'
+                          : activePlus
+                            ? 'Active Add-On'
+                            : expired
+                              ? 'Expired'
+                              : 'Revoked'}
+                      </span>
+                    );
+                  },
+                },
+                {
+                  key: 'cycle',
+                  header: 'Plan / Cycle',
+                  cellClassName: 'text-ink-muted',
+                  render: (rec) => {
+                    const addonNames = getActiveAddons(rec)
+                      .map(
+                        (g) =>
+                          DEFAULT_SUBSCRIPTION_ADDONS.find((p) => p.id === g.addonId)?.title ??
+                          g.addonId,
+                      )
+                      .join(' · ');
+                    return (
+                      <>
                         <p className="capitalize whitespace-nowrap">
                           {rec.tier === 'plus' ? 'Plus Core' : 'Free'} · {rec.billingCycle}
                         </p>
                         {addonNames && (
-                          <p className="text-[11px] font-medium text-accent mt-0.5">
-                            + {addonNames}
-                          </p>
+                          <p className="type-micro font-medium text-accent mt-0.5">+ {addonNames}</p>
                         )}
-                      </td>
-                      <td className="py-3 px-3 align-top whitespace-nowrap tabular-nums text-ink-muted">
-                        {formatExpiryDate(rec.expiresAt)}
-                      </td>
-                      <td className="py-3 px-3 align-top text-ink-muted max-w-[200px] truncate">
-                        {rec.note || '—'}
-                      </td>
-                      <td className="py-3 px-4 align-top whitespace-nowrap text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                      </>
+                    );
+                  },
+                },
+                {
+                  key: 'expires',
+                  header: 'Expires',
+                  numeric: true,
+                  cellClassName: 'whitespace-nowrap text-ink-muted',
+                  render: (rec) => formatExpiryDate(rec.expiresAt),
+                },
+                {
+                  key: 'note',
+                  header: 'Note',
+                  cellClassName: 'text-ink-muted max-w-[200px] truncate',
+                  render: (rec) => rec.note || '—',
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  align: 'right',
+                  cellClassName: 'whitespace-nowrap',
+                  render: (rec) => {
+                    const activePlus = isRecordActivePlus(rec);
+                    const isBusy = busyUid === rec.uid;
+                    return (
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => handleStartEdit(rec)}
+                        >
+                          <PencilSimple className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                        {activePlus ? (
                           <Button
-                            variant="ghost"
+                            variant="secondary"
                             size="sm"
                             disabled={isBusy}
-                            onClick={() => handleStartEdit(rec)}
+                            onClick={() => void handleRevoke(rec.uid)}
                           >
-                            <PencilSimple className="w-3.5 h-3.5" />
-                            <span>Edit</span>
+                            Revoke
                           </Button>
-                          {activePlus ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={isBusy}
-                              onClick={() => void handleRevoke(rec.uid)}
-                            >
-                              Revoke
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={isBusy}
-                              onClick={() => void handleRestorePlus(rec)}
-                            >
-                              Restore Plus
-                            </Button>
-                          )}
-                          <button
-                            type="button"
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             disabled={isBusy}
-                            onClick={() => void handleDelete(rec.uid)}
-                            aria-label={`Delete grant for ${rec.uid}`}
-                            className="min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] p-2 rounded-[var(--ds-radius-control)] text-ink-muted hover:text-danger hover:bg-danger/10 inline-flex items-center justify-center transition-colors"
+                            onClick={() => void handleRestorePlus(rec)}
                           >
-                            <Trash className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
+                            Restore Plus
+                          </Button>
+                        )}
+                        <IconButton
+                          tone="danger"
+                          disabled={isBusy}
+                          onClick={() => void handleDelete(rec.uid)}
+                          aria-label={`Delete grant for ${rec.uid}`}
+                          tooltip="Delete grant"
+                        >
+                          <Trash className="w-3.5 h-3.5" />
+                        </IconButton>
+                      </div>
+                    );
+                  },
+                },
+              ] satisfies ReadonlyArray<DataTableColumn<UserEntitlementRecord>>
+            }
+          />
+        )}
         {hasMore && (
-          <div className="p-3.5 border-t border-hairline flex justify-center">
+          <div className="p-3 border-t border-hairline flex justify-center">
             <Button
               variant="secondary"
               size="sm"

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Bell, CalendarPlus, CaretDown, Check, Info, Trash, WarningCircle } from '@phosphor-icons/react';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { useRemoteConfig } from '../../context/RemoteConfigContext';
 import {
   CANONICAL_ISLAMIC_EVENTS,
@@ -19,7 +19,9 @@ import {
   BottomSheet,
   Button,
   EmptyState,
+  FormField,
   Input,
+  NumberInput,
   ScrollArea,
   Select,
   SurfaceCard,
@@ -65,7 +67,8 @@ export const IslamicCalendarEventsSection: React.FC<{
   onAddModalOpenChange,
   hideAddButton = false,
 }) => {
-  const { state, updatePreferences, showToast } = useApp();
+  const { preferences } = useAppPreferences();
+  const { updatePreferences, showToast } = useAppActions();
   const { config: remoteConfig } = useRemoteConfig();
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null);
@@ -88,8 +91,8 @@ export const IslamicCalendarEventsSection: React.FC<{
   const [customDesc, setCustomDesc] = useState('');
   const [customVirtue, setCustomVirtue] = useState('');
 
-  const activeTimeZone = resolveLocationTimeZone(state.preferences.location);
-  const hijriOffset = clampHijriOffset(state.preferences.hijriOffsetDays);
+  const activeTimeZone = resolveLocationTimeZone(preferences.location);
+  const hijriOffset = clampHijriOffset(preferences.hijriOffsetDays);
   const todayStamp = new Date().toISOString().slice(0, 10);
   const currentHijri = useMemo(
     () => getHijriDate(new Date(), activeTimeZone, hijriOffset),
@@ -98,12 +101,12 @@ export const IslamicCalendarEventsSection: React.FC<{
   );
 
   const customEvents = useMemo(
-    () => state.preferences.customIslamicEvents ?? [],
-    [state.preferences.customIslamicEvents],
+    () => preferences.customIslamicEvents ?? [],
+    [preferences.customIslamicEvents],
   );
   const disabledList = useMemo(
-    () => state.preferences.disabledEventReminders ?? [],
-    [state.preferences.disabledEventReminders],
+    () => preferences.disabledEventReminders ?? [],
+    [preferences.disabledEventReminders],
   );
   const disabledSet = useMemo(() => new Set(disabledList), [disabledList]);
 
@@ -155,7 +158,7 @@ export const IslamicCalendarEventsSection: React.FC<{
       showToast(
         nextDisabled.includes(eventId)
           ? 'Event reminder disabled'
-          : state.preferences.notificationsEnabled
+          : preferences.notificationsEnabled
             ? 'Event reminder enabled'
             : 'Event reminder enabled — turn on notifications in Settings to receive alerts',
       );
@@ -274,7 +277,7 @@ export const IslamicCalendarEventsSection: React.FC<{
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[11px] tabular-nums ${
+                  className={`type-micro text-inherit tabular-nums ${
                     active ? 'text-accent-ink/80' : 'text-ink-muted/75'
                   }`}
                 >
@@ -287,7 +290,7 @@ export const IslamicCalendarEventsSection: React.FC<{
       </ScrollArea>
 
       {/* Authenticity Note on Prophets' Dates */}
-      <div className="flex items-start gap-2 rounded-[var(--ds-radius-inset)] bg-subtle/50 border border-hairline px-3 py-2 text-[11px] text-ink-body">
+      <div className="flex items-start gap-2 rounded-[var(--ds-radius-inset)] bg-subtle/50 border border-hairline px-3 py-2 type-micro text-ink-body">
         <Info className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" weight="duotone" />
         <p className="leading-relaxed">
           Only historically documented Hijri dates are listed. Birth dates for Prophets other than
@@ -320,9 +323,11 @@ export const IslamicCalendarEventsSection: React.FC<{
             const isTask = event.category === 'task';
 
             return (
-              <div
+              <SurfaceCard
                 key={event.id}
-                className={`rounded-[var(--ds-radius-card)] p-3.5 border transition-all min-w-0 ${
+                tone="custom"
+                padding="none"
+                className={`p-3.5 border transition-all min-w-0 ${
                   isTask && event.completed
                     ? 'bg-subtle/60 border-hairline opacity-75'
                     : 'bg-canvas border-hairline-strong hover:border-accent/40'
@@ -333,7 +338,7 @@ export const IslamicCalendarEventsSection: React.FC<{
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {event.rulingType && RULING_LABELS[event.rulingType] ? (
                         <span
-                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${
+                          className={`type-micro text-inherit font-semibold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${
                             RULING_LABELS[event.rulingType]!.className
                           }`}
                         >
@@ -343,18 +348,18 @@ export const IslamicCalendarEventsSection: React.FC<{
                           <span>{RULING_LABELS[event.rulingType]!.label}</span>
                         </span>
                       ) : (
-                        <span className="text-[11px] font-semibold text-accent uppercase tracking-wide">
+                        <span className="type-micro font-semibold text-accent uppercase tracking-wide">
                           {event.category}
                         </span>
                       )}
                       <span aria-hidden="true" className="text-ink-muted">
                         ·
                       </span>
-                      <span className="text-[11px] text-ink-muted font-medium tabular-nums">
+                      <span className="type-micro font-medium tabular-nums">
                         {event.hijriDay} {monthLabel}
                       </span>
                       {event.dateConfidence && event.dateConfidence !== 'established' && (
-                        <span className="text-[10px] text-ink-muted border border-hairline px-1.5 py-0.5 rounded">
+                        <span className="type-micro border border-hairline px-1.5 py-0.5 rounded">
                           {CONFIDENCE_LABELS[event.dateConfidence]}
                         </span>
                       )}
@@ -362,7 +367,7 @@ export const IslamicCalendarEventsSection: React.FC<{
                     <h4 className="mt-1 text-sm sm:text-base font-semibold text-ink flex items-center gap-2 flex-wrap">
                       <span>{event.title}</span>
                       {isTask && event.completed && (
-                        <span className="text-[10px] bg-accent/15 text-accent px-1.5 py-0.5 rounded font-medium">
+                        <span className="type-micro bg-accent/15 text-accent px-1.5 py-0.5 rounded font-medium">
                           Completed
                         </span>
                       )}
@@ -426,14 +431,14 @@ export const IslamicCalendarEventsSection: React.FC<{
                   <p dir="rtl" className="font-uthmani text-lg text-gold leading-none">
                     {event.arabicTitle}
                   </p>
-                  <span className="text-[10px] text-ink-muted tabular-nums shrink-0">
+                  <span className="type-micro shrink-0">
                     Approx. {event.gregorianApprox}
                   </span>
                 </div>
 
                 <p className="mt-2 text-xs text-ink-body leading-relaxed">{event.description}</p>
                 {event.virtueOrSignificance && (
-                  <p className="mt-1.5 text-[11px] text-accent font-medium bg-accent/5 px-2.5 py-1 rounded-[var(--ds-radius-inset)]">
+                  <p className="mt-1.5 type-micro text-accent font-medium bg-accent/5 px-2.5 py-1 rounded-[var(--ds-radius-inset)]">
                     {event.virtueOrSignificance}
                   </p>
                 )}
@@ -445,7 +450,7 @@ export const IslamicCalendarEventsSection: React.FC<{
                         setExpandedNoteId(expandedNoteId === event.id ? null : event.id)
                       }
                       aria-expanded={expandedNoteId === event.id}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink transition-colors"
+                      className="inline-flex items-center gap-1 type-micro font-medium hover:text-ink transition-colors"
                     >
                       <CaretDown
                         className={`w-3 h-3 transition-transform ${
@@ -455,7 +460,7 @@ export const IslamicCalendarEventsSection: React.FC<{
                       <span>Scholarly Note &amp; Sources</span>
                     </button>
                     {expandedNoteId === event.id && (
-                      <div className="mt-1.5 space-y-1 text-[11px] text-ink-body leading-relaxed bg-subtle/45 rounded-[var(--ds-radius-inset)] px-2.5 py-2">
+                      <div className="mt-1.5 space-y-1 type-micro text-ink-body leading-relaxed bg-subtle/45 rounded-[var(--ds-radius-inset)] px-2.5 py-2">
                         {event.scholarlyNote && <p>{event.scholarlyNote}</p>}
                         {event.sources && event.sources.length > 0 && (
                           <p className="text-ink-muted font-medium">
@@ -466,7 +471,7 @@ export const IslamicCalendarEventsSection: React.FC<{
                     )}
                   </div>
                 )}
-              </div>
+              </SurfaceCard>
             );
           })}
         </div>
@@ -480,10 +485,7 @@ export const IslamicCalendarEventsSection: React.FC<{
         maxWidthClass="md:max-w-xl"
       >
         <form onSubmit={handleCreateCustomEvent} className="space-y-4">
-          <div>
-            <label htmlFor="islamic-event-title" className="block text-xs font-medium text-ink mb-1">
-              Title / Event Name *
-            </label>
+          <FormField label="Title / Event Name" htmlFor="islamic-event-title" required>
             <Input
               id="islamic-event-title"
               surface="canvas"
@@ -494,19 +496,14 @@ export const IslamicCalendarEventsSection: React.FC<{
               onChange={(e) => setCustomTitle(e.target.value)}
               placeholder="e.g. Family Iftar, Anniversary, or Sunnah Fast"
             />
-          </div>
+          </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="islamic-event-category"
-                className="block text-xs font-medium text-ink mb-1"
-              >
-                Category
-              </label>
+            <FormField label="Category" htmlFor="islamic-event-category">
               <Select
                 id="islamic-event-category"
                 surface="canvas"
+                sheetTitle="Event category"
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value as IslamicEventCategory)}
               >
@@ -517,15 +514,9 @@ export const IslamicCalendarEventsSection: React.FC<{
                 <option value="historical">Historical Milestone</option>
                 <option value="task">Task / To-Do</option>
               </Select>
-            </div>
+            </FormField>
 
-            <div>
-              <label
-                htmlFor="islamic-event-arabic"
-                className="block text-xs font-medium text-ink mb-1"
-              >
-                Arabic Title (Optional)
-              </label>
+            <FormField label="Arabic Title" optional htmlFor="islamic-event-arabic">
               <Input
                 id="islamic-event-arabic"
                 surface="canvas"
@@ -536,20 +527,15 @@ export const IslamicCalendarEventsSection: React.FC<{
                 onChange={(e) => setCustomArabic(e.target.value)}
                 placeholder="e.g. ذكرى"
               />
-            </div>
+            </FormField>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="islamic-event-month"
-                className="block text-xs font-medium text-ink mb-1"
-              >
-                Hijri Month
-              </label>
+            <FormField label="Hijri Month" htmlFor="islamic-event-month">
               <Select
                 id="islamic-event-month"
                 surface="canvas"
+                sheetTitle="Hijri month"
                 value={customMonth}
                 onChange={(e) => setCustomMonth(Number(e.target.value))}
               >
@@ -559,35 +545,28 @@ export const IslamicCalendarEventsSection: React.FC<{
                   </option>
                 ))}
               </Select>
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="islamic-event-day" className="block text-xs font-medium text-ink mb-1">
-                Hijri Day (1–30)
-              </label>
-              <Input
+            <FormField label="Hijri Day (1–30)" htmlFor="islamic-event-day">
+              <NumberInput
                 id="islamic-event-day"
                 surface="canvas"
-                type="number"
-                inputMode="numeric"
                 min={1}
                 max={30}
-                required
-                value={customDayText}
-                onChange={(e) => setCustomDayText(e.target.value)}
-                onBlur={() => {
-                  const n = Number.parseInt(customDayText, 10);
-                  if (!Number.isFinite(n)) setCustomDayText('1');
-                  else setCustomDayText(String(Math.max(1, Math.min(30, n))));
-                }}
+                step={1}
+                value={Number.parseInt(customDayText, 10) || 1}
+                onValueChange={(next) => setCustomDayText(String(next))}
+                onRawChange={(raw) => setCustomDayText(raw)}
               />
-            </div>
+            </FormField>
           </div>
 
-          <div>
-            <label htmlFor="islamic-event-desc" className="block text-xs font-medium text-ink mb-1">
-              Description / Notes
-            </label>
+          <FormField
+            label="Description / Notes"
+            htmlFor="islamic-event-desc"
+            charCount={customDesc.length}
+            maxLength={400}
+          >
             <Textarea
               id="islamic-event-desc"
               surface="canvas"
@@ -598,15 +577,9 @@ export const IslamicCalendarEventsSection: React.FC<{
               placeholder="Add details about this event or task..."
               className="resize-none"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor="islamic-event-virtue"
-              className="block text-xs font-medium text-ink mb-1"
-            >
-              Virtue / Significance
-            </label>
+          <FormField label="Virtue / Significance" htmlFor="islamic-event-virtue" optional>
             <Input
               id="islamic-event-virtue"
               surface="canvas"
@@ -616,7 +589,7 @@ export const IslamicCalendarEventsSection: React.FC<{
               onChange={(e) => setCustomVirtue(e.target.value)}
               placeholder="e.g. Recommended voluntary fasting day"
             />
-          </div>
+          </FormField>
 
           <div className="flex justify-end gap-2.5 pt-3 border-t border-hairline">
             <Button type="button" variant="secondary" onClick={() => setAddModalOpen(false)}>

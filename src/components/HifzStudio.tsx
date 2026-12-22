@@ -33,6 +33,8 @@ import { parseQuranVerseKey } from '../services/readingHelpers';
 import { formatNextReviewLabel, type ReviewQuality } from '../services/sm2';
 import type { HifzCard } from '../types/app';
 import { TajweedLegendBar, TajweedText } from './quran/TajweedText';
+import { HifzAddCardSheet } from './hifz/HifzAddCardSheet';
+import { HifzRecallRatingBar } from './hifz/HifzRecallRatingBar';
 import {
   BottomSheet,
   Button,
@@ -94,14 +96,14 @@ const SwipeableHifzCard: React.FC<{
       <motion.div
         aria-hidden="true"
         style={{ opacity: rightBadgeOpacity }}
-        className="pointer-events-none absolute top-3 left-3 z-20 px-3 py-1 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink text-xs font-semibold shadow-md"
+        className="pointer-events-none absolute top-3 left-3 z-[var(--ds-z-bar)] px-3 py-1 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink text-xs font-semibold shadow-md"
       >
         Good · Next Step →
       </motion.div>
       <motion.div
         aria-hidden="true"
         style={{ opacity: leftBadgeOpacity }}
-        className="pointer-events-none absolute top-3 right-3 z-20 px-3 py-1 rounded-[var(--ds-radius-control)] bg-danger text-white text-xs font-semibold shadow-md"
+        className="pointer-events-none absolute top-3 right-3 z-[var(--ds-z-bar)] px-3 py-1 rounded-[var(--ds-radius-control)] bg-danger text-accent-ink text-xs font-semibold shadow-md"
       >
         ← Again · 10 min
       </motion.div>
@@ -494,7 +496,7 @@ export const HifzStudio: React.FC = () => {
         <div className="flex items-center justify-between gap-2 pb-1 shrink-0">
           <div className="min-w-0">
             <h2 className="font-display text-base font-semibold text-ink truncate">Review Queue</h2>
-            <p className="text-[11px] text-ink-muted tabular-nums">
+            <p className="type-micro">
               {dueCount} due · {cards.length} total
             </p>
           </div>
@@ -673,7 +675,7 @@ export const HifzStudio: React.FC = () => {
                     {juzMasteryMap.filter((j) => j.cardCount > 0 || j.isJuzCompleted).length} / 30 Juz active · Tap any Juz to inspect or filter
                   </p>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] text-ink-muted">
+                <div className="flex items-center gap-3 type-micro">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-accent/30 border border-accent/50" />
                     Strong (80%+)
@@ -715,7 +717,7 @@ export const HifzStudio: React.FC = () => {
                         J{juz.juzNumber}
                         {isFiltered ? ' ·' : ''}
                       </span>
-                      <span className="text-[10px] tabular-nums opacity-85 leading-tight mt-0.5">
+                      <span className="type-micro text-inherit tabular-nums opacity-85 leading-tight mt-0.5">
                         {juz.cardCount > 0
                           ? `${juz.avgMastery}%`
                           : juz.isJuzCompleted
@@ -873,7 +875,7 @@ export const HifzStudio: React.FC = () => {
                               <XCircle className="w-5 h-5 text-danger" weight="fill" />
                             )}
                             {answered && (
-                              <span className="text-[11px] font-medium text-ink-muted tabular-nums">
+                              <span className="type-micro font-medium">
                                 {opt.sourceRef}
                               </span>
                             )}
@@ -1100,7 +1102,7 @@ export const HifzStudio: React.FC = () => {
                           </div>
                         </div>
                         {activeCard.type === 'quran' && (
-                          <p className="text-[11px] text-ink-muted">
+                          <p className="type-micro">
                             Reciter: <span className="font-medium text-ink">{activeReciterName}</span> ·{' '}
                             {state.preferences.playbackSpeed}x speed
                           </p>
@@ -1109,65 +1111,7 @@ export const HifzStudio: React.FC = () => {
                     )}
 
                     {/* Compact SM-2 Spaced Repetition Rating Bar */}
-                    <div className="pt-3 border-t border-hairline space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-medium text-ink-muted">
-                          Rate your recall to schedule next review:
-                        </p>
-                        <span className="sm:hidden text-[11px] text-ink-muted">
-                          Swipe card right: Good · left: Again
-                        </span>
-                        <span className="hidden sm:inline text-[11px] text-ink-muted">
-                          Shortcuts: Space play · M mode · A / H / G / E rate
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleRate(1)}
-                          className="min-h-[48px] px-3 py-2 rounded-[var(--ds-radius-control)] border border-danger/30 bg-danger/8 text-danger hover:bg-danger/15 transition-all active:scale-[0.97] flex flex-col items-center justify-center"
-                        >
-                          <span className="text-xs font-semibold inline-flex items-center gap-1.5">
-                            <span>Again</span>
-                            <kbd className="hidden sm:inline text-[10px] font-mono opacity-65">A</kbd>
-                          </span>
-                          <span className="text-[11px] opacity-80 tabular-nums">10 min</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRate(3)}
-                          className="min-h-[48px] px-3 py-2 rounded-[var(--ds-radius-control)] border border-warning/30 bg-warning/8 text-warning hover:bg-warning/15 transition-all active:scale-[0.97] flex flex-col items-center justify-center"
-                        >
-                          <span className="text-xs font-semibold inline-flex items-center gap-1.5">
-                            <span>Hard</span>
-                            <kbd className="hidden sm:inline text-[10px] font-mono opacity-65">H</kbd>
-                          </span>
-                          <span className="text-[11px] opacity-80">Soon</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRate(4)}
-                          className="min-h-[48px] px-3 py-2 rounded-[var(--ds-radius-control)] border border-accent/30 bg-accent/10 text-accent hover:bg-accent/18 transition-all active:scale-[0.97] flex flex-col items-center justify-center"
-                        >
-                          <span className="text-xs font-semibold inline-flex items-center gap-1.5">
-                            <span>Good</span>
-                            <kbd className="hidden sm:inline text-[10px] font-mono opacity-65">G</kbd>
-                          </span>
-                          <span className="text-[11px] opacity-80">Next Step</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRate(5)}
-                          className="min-h-[48px] px-3 py-2 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink hover:opacity-92 transition-all active:scale-[0.97] flex flex-col items-center justify-center"
-                        >
-                          <span className="text-xs font-semibold inline-flex items-center gap-1.5">
-                            <span>Easy</span>
-                            <kbd className="hidden sm:inline text-[10px] font-mono opacity-75">E</kbd>
-                          </span>
-                          <span className="text-[11px] opacity-85">Mastered</span>
-                        </button>
-                      </div>
-                    </div>
+                    <HifzRecallRatingBar onRate={handleRate} />
                   </SurfaceCard>
               </SwipeableHifzCard>
           ) : (
@@ -1210,131 +1154,28 @@ export const HifzStudio: React.FC = () => {
       </BottomSheet>
 
       {/* Add Card BottomSheet / Dialog */}
-      <BottomSheet
+      <HifzAddCardSheet
         open={addModalOpen}
+        addType={addType}
+        addSurah={addSurah}
+        addAyahInput={addAyahInput}
+        customTitle={customTitle}
+        customArabic={customArabic}
+        customTranslation={customTranslation}
+        addingLoading={addingLoading}
+        selectedAddSurahAyahCount={selectedAddSurahMeta.ayahCount}
         onClose={() => setAddModalOpen(false)}
-        title="Add to Hifz Studio"
-        subtitle="Memorize any Quran Ayah, authentic Hadith, or Dua"
-        footer={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setAddModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              form="add-hifz-card-form"
-              variant="primary"
-              className="flex-1"
-              disabled={addingLoading}
-            >
-              {addingLoading ? 'Fetching Ayah…' : 'Add Card'}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <SegmentedTabs
-            ariaLabel="Card type"
-            options={[
-              { id: 'quran', label: 'Quran Ayah' },
-              { id: 'hadith', label: 'Hadith, Dua, or Custom' },
-            ]}
-            value={addType}
-            onChange={setAddType}
-            fullWidth
-          />
-
-          <form id="add-hifz-card-form" onSubmit={handleAddCardSubmit} className="space-y-4">
-            {addType === 'quran' ? (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-ink-muted mb-1.5">Surah</label>
-                  <select
-                    value={addSurah}
-                    onChange={(e) => {
-                      setAddSurah(Number(e.target.value));
-                      setAddAyahInput('1');
-                    }}
-                    className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2.5 text-sm text-ink"
-                  >
-                    {SURAHS.map((s) => (
-                      <option key={s.number} value={s.number}>
-                        {s.number}. {s.englishName} ({s.ayahCount} Ayahs)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-ink-muted mb-1.5">
-                    Ayah Number (1 – {selectedAddSurahMeta.ayahCount})
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={selectedAddSurahMeta.ayahCount}
-                    value={addAyahInput}
-                    onChange={(e) => setAddAyahInput(e.target.value)}
-                    onBlur={() => {
-                      const parsed = Number.parseInt(addAyahInput, 10);
-                      const clamped = Number.isFinite(parsed)
-                        ? Math.max(1, Math.min(selectedAddSurahMeta.ayahCount, parsed))
-                        : 1;
-                      setAddAyahInput(String(clamped));
-                    }}
-                    className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2.5 text-sm text-ink tabular-nums"
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-ink-muted mb-1.5">
-                    Title / Reference
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={customTitle}
-                    onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="e.g., Nawawi 40 · Hadith 13"
-                    className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2.5 text-sm text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-ink-muted mb-1.5">
-                    Arabic Text
-                  </label>
-                  <textarea
-                    required
-                    rows={3}
-                    dir="rtl"
-                    value={customArabic}
-                    onChange={(e) => setCustomArabic(e.target.value)}
-                    placeholder="أدخل النص العربي هنا..."
-                    className="w-full rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2.5 text-base font-uthmani text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-ink-muted mb-1.5">
-                    English Meaning
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={customTranslation}
-                    onChange={(e) => setCustomTranslation(e.target.value)}
-                    placeholder="English translation..."
-                    className="w-full rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2.5 text-sm text-ink"
-                  />
-                </div>
-              </>
-            )}
-          </form>
-        </div>
-      </BottomSheet>
+        onChangeType={setAddType}
+        onChangeSurah={(surahNum) => {
+          setAddSurah(surahNum);
+          setAddAyahInput('1');
+        }}
+        onChangeAyahInput={setAddAyahInput}
+        onChangeCustomTitle={setCustomTitle}
+        onChangeCustomArabic={setCustomArabic}
+        onChangeCustomTranslation={setCustomTranslation}
+        onSubmit={handleAddCardSubmit}
+      />
     </div>
   );
 };

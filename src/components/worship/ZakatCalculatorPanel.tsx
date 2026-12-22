@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { LockKey, Plus, Trash } from '@phosphor-icons/react';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { useRemoteConfig } from '../../context/RemoteConfigContext';
 import { getCityDateKey, resolveLocationTimeZone } from '../../services/prayerService';
 import {
@@ -13,12 +13,22 @@ import {
   SILVER_NISAB_GRAMS,
 } from '../../services/zakatCalculator';
 import type { ZakatAssetsInput, ZakatCharityEntry, ZakatLocalVault } from '../../types/app';
-import { Button, Input, Select, SurfaceCard } from '../ui';
+import {
+  Button,
+  ConfirmSheet,
+  FilterChip,
+  FormField,
+  Input,
+  NumberInput,
+  Select,
+  SurfaceCard,
+} from '../ui';
 
 export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
-  const { state, showToast } = useApp();
+  const { preferences } = useAppPreferences();
+  const { showToast } = useAppActions();
   const { subscriptionCatalog } = useRemoteConfig();
-  const activeTimeZone = resolveLocationTimeZone(state.preferences.location);
+  const activeTimeZone = resolveLocationTimeZone(preferences.location);
   const todayKey = getCityDateKey(now, activeTimeZone);
 
   const currencyCode = subscriptionCatalog.currencyCode || 'INR';
@@ -90,11 +100,7 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
     });
   };
 
-  const handleClearLocal = () => {
-    if (!confirmReset) {
-      setConfirmReset(true);
-      return;
-    }
+  const handleConfirmClearLocal = () => {
     const cleared = clearZakatVault();
     setVault(cleared);
     setConfirmReset(false);
@@ -105,21 +111,22 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
     label: string,
     value: number,
     onChange: (val: number) => void,
-    step = 'any',
+    options?: { prefix?: string; suffix?: string; step?: number },
   ) => (
-    <div>
-      <label className="block text-[11px] font-medium text-ink-muted mb-1">{label}</label>
-      <Input
-        type="number"
+    <FormField label={label}>
+      <NumberInput
         min={0}
-        step={step}
+        step={options?.step ?? 1}
         surface="canvas"
-        value={value === 0 ? '' : value}
+        hideSteppers
+        prefix={options?.prefix}
+        suffix={options?.suffix}
+        value={value}
         placeholder="0"
-        onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
-        className="tabular-nums"
+        onValueChange={(next) => onChange(Math.max(0, next))}
+        aria-label={label}
       />
-    </div>
+    </FormField>
   );
 
   return (
@@ -140,59 +147,56 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'silver', label: `Silver Nisab (${SILVER_NISAB_GRAMS}g)` },
                 { id: 'gold', label: `Gold Nisab (${GOLD_NISAB_GRAMS}g)` },
               ] as const
             ).map((opt) => (
-              <button
+              <FilterChip
                 key={opt.id}
-                type="button"
+                active={vault.assets.nisabStandard === opt.id}
                 onClick={() => updateAssets({ nisabStandard: opt.id })}
-                className={`min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-[var(--ds-radius-control)] border text-xs font-medium transition-colors ${
-                  vault.assets.nisabStandard === opt.id
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                }`}
               >
                 {opt.label}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline">
-          {numInput(`Cash, Bank & Savings (${currencySymbol})`, vault.assets.cashAndBank, (v) =>
+          {numInput('Cash, Bank & Savings', vault.assets.cashAndBank, (v) =>
             updateAssets({ cashAndBank: v }),
+            { prefix: currencySymbol },
           )}
-          {numInput(
-            `Investments & Shares (${currencySymbol})`,
-            vault.assets.investmentsAndShares,
-            (v) => updateAssets({ investmentsAndShares: v }),
+          {numInput('Investments & Shares', vault.assets.investmentsAndShares, (v) =>
+            updateAssets({ investmentsAndShares: v }),
+            { prefix: currencySymbol },
           )}
-          {numInput('Gold Weight (grams)', vault.assets.goldGrams, (v) =>
+          {numInput('Gold Weight', vault.assets.goldGrams, (v) =>
             updateAssets({ goldGrams: v }),
+            { suffix: 'g', step: 0.1 },
           )}
-          {numInput(
-            `Gold Rate per gram (${currencySymbol})`,
-            vault.assets.goldPricePerGram,
-            (v) => updateAssets({ goldPricePerGram: v }),
+          {numInput('Gold Rate per gram', vault.assets.goldPricePerGram, (v) =>
+            updateAssets({ goldPricePerGram: v }),
+            { prefix: currencySymbol },
           )}
-          {numInput('Silver Weight (grams)', vault.assets.silverGrams, (v) =>
+          {numInput('Silver Weight', vault.assets.silverGrams, (v) =>
             updateAssets({ silverGrams: v }),
+            { suffix: 'g', step: 0.1 },
           )}
-          {numInput(
-            `Silver Rate per gram (${currencySymbol})`,
-            vault.assets.silverPricePerGram,
-            (v) => updateAssets({ silverPricePerGram: v }),
+          {numInput('Silver Rate per gram', vault.assets.silverPricePerGram, (v) =>
+            updateAssets({ silverPricePerGram: v }),
+            { prefix: currencySymbol },
           )}
-          {numInput(`Business Inventory (${currencySymbol})`, vault.assets.businessInventory, (v) =>
+          {numInput('Business Inventory', vault.assets.businessInventory, (v) =>
             updateAssets({ businessInventory: v }),
+            { prefix: currencySymbol },
           )}
-          {numInput(`Short-Term Debts Due (${currencySymbol})`, vault.assets.shortTermDebts, (v) =>
+          {numInput('Short-Term Debts Due', vault.assets.shortTermDebts, (v) =>
             updateAssets({ shortTermDebts: v }),
+            { prefix: currencySymbol },
           )}
         </div>
 
@@ -216,8 +220,8 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
             </p>
           </div>
 
-          <Button variant="secondary" size="sm" onClick={handleClearLocal}>
-            {confirmReset ? 'Confirm Clear Local Data' : 'Clear Local Data'}
+          <Button variant="danger-subtle" size="sm" onClick={() => setConfirmReset(true)}>
+            Clear Local Data
           </Button>
         </div>
       </SurfaceCard>
@@ -233,7 +237,7 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
           <p className="font-display text-3xl sm:text-4xl font-semibold tabular-nums">
             {formatCurrencyAmount(result.zakatDue, currencyCode, currencySymbol)}
           </p>
-          <p className="text-[11px] text-accent-ink/85 leading-relaxed">
+          <p className="type-micro text-accent-ink/85 leading-relaxed">
             Obligatory when net eligible wealth remains at or above Nisab for one lunar year (Hawl).
           </p>
         </SurfaceCard>
@@ -251,15 +255,17 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
 
           <form onSubmit={handleAddCharity} className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
-              <Input
-                type="number"
+              <NumberInput
                 min={0}
-                step="any"
+                step={1}
                 surface="canvas"
-                value={charityAmount}
-                onChange={(e) => setCharityAmount(e.target.value)}
-                placeholder={`Amount (${currencySymbol})`}
-                className="tabular-nums"
+                hideSteppers
+                prefix={currencySymbol}
+                value={charityAmount === '' ? '' : Number(charityAmount)}
+                onValueChange={(next) => setCharityAmount(next > 0 ? String(next) : '')}
+                onRawChange={(raw) => setCharityAmount(raw)}
+                placeholder="Amount"
+                aria-label={`Charity amount in ${currencyCode}`}
               />
               <Select
                 surface="canvas"
@@ -297,7 +303,7 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
                       {formatCurrencyAmount(entry.amount, currencyCode, currencySymbol)} ·{' '}
                       <span className="capitalize text-accent">{entry.kind}</span>
                     </p>
-                    <p className="text-[11px] text-ink-muted truncate tabular-nums">
+                    <p className="type-micro truncate tabular-nums">
                       {entry.dateKey} · {entry.note}
                     </p>
                   </div>
@@ -315,6 +321,18 @@ export const ZakatCalculatorPanel: React.FC<{ now: Date }> = ({ now }) => {
           )}
         </SurfaceCard>
       </div>
+
+      <ConfirmSheet
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={handleConfirmClearLocal}
+        tone="danger"
+        title="Clear Local Zakat Data?"
+        description="This removes all saved asset values and charity ledger entries stored privately in this browser."
+        consequence="Local vault records are never synced to the cloud and cannot be recovered once cleared."
+        confirmLabel="Clear Data"
+        cancelLabel="Keep Data"
+      />
     </div>
   );
 };

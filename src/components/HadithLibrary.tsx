@@ -30,12 +30,14 @@ import {
   BottomSheet,
   Button,
   EmptyState,
+  FormField,
   IconButton,
   MasterDetailLayout,
   PageHeader,
   SearchBar,
   SkeletonCard,
   SurfaceCard,
+  Textarea,
   Tooltip,
 } from './ui';
 
@@ -248,7 +250,7 @@ export const HadithLibrary: React.FC = () => {
                 <h2 className="font-display text-base font-semibold text-ink truncate">
                   Hadith Index
                 </h2>
-                <p className="text-[11px] text-ink-muted tabular-nums truncate">
+                <p className="type-micro truncate">
                   {HADITH_BOOKS.length} books · {sections.length}{' '}
                   {sections.length === 1 ? 'chapter' : 'chapters'}
                 </p>
@@ -324,7 +326,7 @@ export const HadithLibrary: React.FC = () => {
           >
             <div className="min-w-0">
               <p className="text-xs font-semibold text-ink truncate">{activeBook.name}</p>
-              <p className="text-[11px] text-ink-muted truncate tabular-nums">
+              <p className="type-micro truncate tabular-nums">
                 Ch. {selectedSection}: {activeSectionMeta?.title ?? 'Select Chapter'}
               </p>
             </div>
@@ -437,8 +439,13 @@ export const HadithLibrary: React.FC = () => {
                   <SurfaceCard
                     key={hadith.id}
                     as="article"
+                    tone={isNarrating ? 'custom' : 'default'}
                     padding="md"
-                    className={isNarrating ? 'border-accent/55 ring-1 ring-accent/25' : undefined}
+                    className={
+                      isNarrating
+                        ? 'bg-surface border border-accent/55 ring-1 ring-accent/25'
+                        : undefined
+                    }
                   >
                     <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-hairline relative">
                       <div className="flex items-center gap-1.5 text-xs text-ink-muted min-w-0 flex-1 max-w-[65%] sm:max-w-[60%] overflow-hidden whitespace-nowrap">
@@ -552,7 +559,7 @@ export const HadithLibrary: React.FC = () => {
                     {hadithNote && (
                       <div className="mt-3.5 pt-2.5 border-t border-hairline flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-accent inline-flex items-center gap-1.5">
+                          <p className="type-micro font-semibold text-accent inline-flex items-center gap-1.5">
                             <NotePencil className="w-3.5 h-3.5" weight="duotone" />
                             <span>Reflection Note</span>
                           </p>
@@ -678,13 +685,15 @@ export const HadithLibrary: React.FC = () => {
             <p className="text-xs text-ink-muted leading-relaxed line-clamp-3">
               “{noteSheetHadith.english}”
             </p>
-            <textarea
-              rows={5}
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Write a personal reflection, lesson, or practical action from this Hadith..."
-              className="w-full rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface p-3.5 text-sm text-ink leading-relaxed focus:outline-none focus:border-accent"
-            />
+            <FormField label="Personal reflection" htmlFor="hadith-reflection-note">
+              <Textarea
+                id="hadith-reflection-note"
+                rows={5}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder="Write a personal reflection, lesson, or practical action from this Hadith..."
+              />
+            </FormField>
           </div>
         )}
       </BottomSheet>

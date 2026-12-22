@@ -1,0 +1,393 @@
+import { GLOBAL_CITIES } from '../data/islamicKnowledge';
+import { DEFAULT_THEME_ID, VALID_THEMES } from '../data/themes';
+import type {
+  BillingCycle,
+  BookmarkFolder,
+  CityLocation,
+  DailyGoalUnit,
+  DailySalahRecord,
+  FastingCategory,
+  FastingEntry,
+  JumuahChecklistState,
+  MembershipStatus,
+  MembershipTier,
+  PinnedVerse,
+  PrayerMethodKey,
+  QadaCounts,
+  QadaKey,
+  ReadingLayout,
+  ReadingScript,
+  RecitationFeedbackLanguage,
+  RecitationMistakeEntry,
+  RecitationPace,
+  RecitationVoiceName,
+  SalahPrayerKey,
+  ThemeMode,
+} from '../types/app';
+
+const VALID_SCRIPTS: ReadonlySet<string> = new Set<ReadingScript>(['uthmani', 'tajweed', 'indopak']);
+const VALID_LAYOUTS: ReadonlySet<string> = new Set<ReadingLayout>([
+  'verseByVerse',
+  'wordByWord',
+  'mushaf',
+]);
+const VALID_GOAL_UNITS: ReadonlySet<string> = new Set<DailyGoalUnit>(['verses', 'pages', 'minutes']);
+const VALID_MEMBERSHIP_TIERS: ReadonlySet<string> = new Set<MembershipTier>(['free', 'premium']);
+const VALID_MEMBERSHIP_STATUSES: ReadonlySet<string> = new Set<MembershipStatus>([
+  'free',
+  'trial',
+  'preview',
+  'plus',
+]);
+const VALID_BILLING_CYCLES: ReadonlySet<string> = new Set<BillingCycle>(['monthly', 'annual']);
+const VALID_RECITATION_VOICES: ReadonlySet<string> = new Set<RecitationVoiceName>([
+  'Kore',
+  'Charon',
+  'Zephyr',
+  'Puck',
+  'Fenrir',
+]);
+const VALID_RECITATION_LANGS: ReadonlySet<string> = new Set<RecitationFeedbackLanguage>([
+  'english',
+  'arabic',
+  'bilingual',
+]);
+const VALID_RECITATION_PACES: ReadonlySet<string> = new Set<RecitationPace>([
+  'tahqiq',
+  'tadwir',
+  'hadr',
+]);
+export const SALAH_PRAYER_KEYS: ReadonlyArray<SalahPrayerKey> = [
+  'fajr',
+  'dhuhr',
+  'asr',
+  'maghrib',
+  'isha',
+];
+
+const VALID_FASTING_CATEGORIES: ReadonlySet<string> = new Set<FastingCategory>([
+  'ramadan',
+  'mon_thu',
+  'white_days',
+  'qada',
+  'voluntary',
+]);
+
+const QADA_KEYS: ReadonlyArray<QadaKey> = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'fasts'];
+
+const VALID_PRAYER_METHODS: ReadonlySet<string> = new Set<PrayerMethodKey>([
+  'MuslimWorldLeague',
+  'NorthAmerica',
+  'UmmAlQura',
+  'Egyptian',
+  'Karachi',
+  'MoonsightingCommittee',
+  'Singapore',
+  'Turkey',
+  'Tehran',
+]);
+
+const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+
+export const DEFAULT_QADA_COUNTS: QadaCounts = {
+  fajr: 0,
+  dhuhr: 0,
+  asr: 0,
+  maghrib: 0,
+  isha: 0,
+  fasts: 0,
+};
+
+export function sanitizeTheme(value: unknown, fallback: ThemeMode = DEFAULT_THEME_ID): ThemeMode {
+  return typeof value === 'string' && VALID_THEMES.has(value) ? (value as ThemeMode) : fallback;
+}
+
+export function sanitizeScript(value: unknown, fallback: ReadingScript = 'uthmani'): ReadingScript {
+  return typeof value === 'string' && VALID_SCRIPTS.has(value) ? (value as ReadingScript) : fallback;
+}
+
+export function sanitizeLayout(value: unknown, fallback: ReadingLayout = 'verseByVerse'): ReadingLayout {
+  return typeof value === 'string' && VALID_LAYOUTS.has(value) ? (value as ReadingLayout) : fallback;
+}
+
+export function sanitizeGoalUnit(value: unknown, fallback: DailyGoalUnit = 'verses'): DailyGoalUnit {
+  return typeof value === 'string' && VALID_GOAL_UNITS.has(value) ? (value as DailyGoalUnit) : fallback;
+}
+
+export function sanitizeMembershipTier(value: unknown, fallback: MembershipTier = 'free'): MembershipTier {
+  return typeof value === 'string' && VALID_MEMBERSHIP_TIERS.has(value)
+    ? (value as MembershipTier)
+    : fallback;
+}
+
+export function sanitizeMembershipStatus(
+  value: unknown,
+  fallbackTier: MembershipTier = 'free',
+): MembershipStatus {
+  if (typeof value === 'string' && VALID_MEMBERSHIP_STATUSES.has(value)) {
+    return value as MembershipStatus;
+  }
+  return fallbackTier === 'premium' ? 'preview' : 'free';
+}
+
+export function sanitizeBillingCycle(value: unknown, fallback: BillingCycle = 'annual'): BillingCycle {
+  return typeof value === 'string' && VALID_BILLING_CYCLES.has(value)
+    ? (value as BillingCycle)
+    : fallback;
+}
+
+export function sanitizeTimestampMs(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+}
+
+export function sanitizeRecitationVoice(
+  value: unknown,
+  fallback: RecitationVoiceName = 'Kore',
+): RecitationVoiceName {
+  return typeof value === 'string' && VALID_RECITATION_VOICES.has(value)
+    ? (value as RecitationVoiceName)
+    : fallback;
+}
+
+export function sanitizeRecitationLanguage(
+  value: unknown,
+  fallback: RecitationFeedbackLanguage = 'english',
+): RecitationFeedbackLanguage {
+  return typeof value === 'string' && VALID_RECITATION_LANGS.has(value)
+    ? (value as RecitationFeedbackLanguage)
+    : fallback;
+}
+
+export function sanitizeRecitationPace(
+  value: unknown,
+  fallback: RecitationPace = 'tadwir',
+): RecitationPace {
+  return typeof value === 'string' && VALID_RECITATION_PACES.has(value)
+    ? (value as RecitationPace)
+    : fallback;
+}
+
+export function sanitizeDailySalahLogs(value: unknown): Record<string, DailySalahRecord> {
+  if (!value || typeof value !== 'object') return {};
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([k]) => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-14);
+
+  const out: Record<string, DailySalahRecord> = {};
+  for (const [dateKey, raw] of entries) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<DailySalahRecord>;
+    const rawPrayers = (item.prayers ?? {}) as Partial<Record<SalahPrayerKey, unknown>>;
+    const prayers: Record<SalahPrayerKey, boolean> = {
+      fajr: Boolean(rawPrayers.fajr),
+      dhuhr: Boolean(rawPrayers.dhuhr),
+      asr: Boolean(rawPrayers.asr),
+      maghrib: Boolean(rawPrayers.maghrib),
+      isha: Boolean(rawPrayers.isha),
+    };
+    const sunnahCount = Math.max(0, Math.min(30, Math.round(Number(item.sunnahCount) || 0)));
+    out[dateKey] = { dateKey, prayers, sunnahCount };
+  }
+  return out;
+}
+
+export function sanitizeRecitationMistakeLog(value: unknown): RecitationMistakeEntry[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: RecitationMistakeEntry[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<RecitationMistakeEntry>;
+    const id = typeof item.id === 'string' ? item.id.slice(0, 80) : '';
+    const word = typeof item.word === 'string' ? item.word.trim().slice(0, 120) : '';
+    if (!id || !word || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      referenceKey: String(item.referenceKey ?? '').slice(0, 40),
+      referenceLabel: String(item.referenceLabel ?? '').slice(0, 120),
+      kind: item.kind === 'hadith' ? 'hadith' : 'quran',
+      word,
+      category: String(item.category ?? 'tajweed').slice(0, 32),
+      tip: String(item.tip ?? '').slice(0, 260),
+      createdAt: sanitizeTimestampMs(item.createdAt, Date.now()),
+    });
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+
+export function sanitizeGraceDates(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(
+    new Set(value.filter((d): d is string => typeof d === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d))),
+  )
+    .sort()
+    .slice(-14);
+}
+
+export function sanitizeHijriOffsetDays(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-2, Math.min(2, Math.round(n)));
+}
+
+export function sanitizeFastingLog(value: unknown): Record<string, FastingEntry> {
+  if (!value || typeof value !== 'object') return {};
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([k]) => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(k))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-60);
+
+  const out: Record<string, FastingEntry> = {};
+  for (const [dateKey, raw] of entries) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<FastingEntry>;
+    const cat =
+      typeof item.category === 'string' && VALID_FASTING_CATEGORIES.has(item.category)
+        ? (item.category as FastingCategory)
+        : 'voluntary';
+    const note = typeof item.note === 'string' ? item.note.trim().slice(0, 120) : undefined;
+    out[dateKey] = note ? { dateKey, category: cat, note } : { dateKey, category: cat };
+  }
+  return out;
+}
+
+export function sanitizeQadaCounts(value: unknown): QadaCounts {
+  if (!value || typeof value !== 'object') return { ...DEFAULT_QADA_COUNTS };
+  const raw = value as Partial<Record<QadaKey, unknown>>;
+  const out: QadaCounts = { ...DEFAULT_QADA_COUNTS };
+  for (const key of QADA_KEYS) {
+    const n = Number(raw[key]);
+    out[key] = Number.isFinite(n) ? Math.max(0, Math.min(50000, Math.round(n))) : 0;
+  }
+  return out;
+}
+
+export function sanitizeJumuahCheck(value: unknown): JumuahChecklistState | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = value as Partial<JumuahChecklistState>;
+  const weekKey =
+    typeof raw.weekKey === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(raw.weekKey)
+      ? raw.weekKey
+      : '';
+  if (!weekKey) return undefined;
+  const completedIds = Array.isArray(raw.completedIds)
+    ? Array.from(
+        new Set(
+          raw.completedIds
+            .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+            .map((x) => x.trim().slice(0, 48)),
+        ),
+      ).slice(0, 16)
+    : [];
+  return { weekKey, completedIds };
+}
+
+export function sanitizeTranslationIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return [20];
+  const valid = Array.from(
+    new Set(value.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0 && n < 2000)),
+  ).slice(0, 3);
+  return valid.length > 0 ? valid : [20];
+}
+
+export function sanitizeBookmarkFolders(value: unknown): BookmarkFolder[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: BookmarkFolder[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<BookmarkFolder>;
+    const id = typeof item.id === 'string' ? item.id.slice(0, 64) : '';
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 48) : '';
+    if (!id || !name || seen.has(id)) continue;
+    seen.add(id);
+    const bookmarkIds = Array.isArray(item.bookmarkIds)
+      ? Array.from(new Set(item.bookmarkIds.filter((x): x is string => typeof x === 'string'))).slice(0, 200)
+      : [];
+    out.push({ id, name, bookmarkIds });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+export function sanitizePinnedVerses(value: unknown): PinnedVerse[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: PinnedVerse[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Partial<PinnedVerse>;
+    const verseKey = typeof item.verseKey === 'string' ? item.verseKey.slice(0, 16) : '';
+    if (!verseKey || seen.has(verseKey)) continue;
+    seen.add(verseKey);
+    out.push({
+      verseKey,
+      surahNumber: Number.isInteger(item.surahNumber) ? Number(item.surahNumber) : 1,
+      ayahNumber: Number.isInteger(item.ayahNumber) ? Number(item.ayahNumber) : 1,
+      surahName: String(item.surahName ?? '').slice(0, 60),
+      arabic: String(item.arabic ?? '').slice(0, 1000),
+      translation: String(item.translation ?? '').slice(0, 1000),
+      pinnedAt: Number(item.pinnedAt) || Date.now(),
+    });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+export function toSafeFirestoreId(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  return SAFE_ID_REGEX.test(cleaned) && cleaned.length > 0 ? cleaned : `id_${Date.now()}`;
+}
+
+export function sanitizeLocation(rawLoc: unknown, fallback: CityLocation): CityLocation {
+  if (!rawLoc || typeof rawLoc !== 'object') return fallback;
+  const candidate = rawLoc as Partial<CityLocation>;
+  if (
+    typeof candidate.name !== 'string' ||
+    !Number.isFinite(candidate.latitude) ||
+    !Number.isFinite(candidate.longitude)
+  ) {
+    return fallback;
+  }
+
+  const cleanName = candidate.name.trim().slice(0, 80) || fallback.name;
+  const cleanCountry =
+    typeof candidate.country === 'string' && candidate.country.trim()
+      ? candidate.country.trim().slice(0, 80)
+      : fallback.country;
+
+  const explicitTz =
+    typeof candidate.timeZone === 'string' && candidate.timeZone.trim()
+      ? candidate.timeZone.trim().slice(0, 64)
+      : undefined;
+
+  const matchedCity =
+    cleanName === 'Current Location'
+      ? undefined
+      : GLOBAL_CITIES.find(
+          (c) =>
+            c.name.toLowerCase() === cleanName.toLowerCase() &&
+            c.country.toLowerCase() === cleanCountry.toLowerCase(),
+        ) ??
+        GLOBAL_CITIES.find((c) => c.name.toLowerCase() === cleanName.toLowerCase());
+
+  const resolvedTz = explicitTz ?? matchedCity?.timeZone;
+  const recommendedMethod =
+    typeof candidate.recommendedMethod === 'string' &&
+    VALID_PRAYER_METHODS.has(candidate.recommendedMethod)
+      ? (candidate.recommendedMethod as PrayerMethodKey)
+      : matchedCity?.recommendedMethod ?? fallback.recommendedMethod;
+
+  return {
+    name: cleanName,
+    country: cleanCountry,
+    latitude: Math.max(-89.9, Math.min(89.9, Number(candidate.latitude))),
+    longitude: Math.max(-180, Math.min(180, Number(candidate.longitude))),
+    recommendedMethod,
+    ...(resolvedTz ? { timeZone: resolvedTz } : {}),
+  };
+}

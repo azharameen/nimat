@@ -25,7 +25,7 @@ import type {
   RecitationPracticeTarget,
   RecitationTargetKind,
 } from '../types/app';
-import { Button, PageHeader, SegmentedTabs, Select, SurfaceCard } from './ui';
+import { Button, FormField, PageHeader, SegmentedTabs, Select, SurfaceCard } from './ui';
 import { RecitationCoachPanel } from './recitation/RecitationCoachPanel';
 
 interface QuickQuranPreset {
@@ -227,7 +227,7 @@ export const RecitationTutorView: React.FC = () => {
       />
 
       {/* Passage Selector Card */}
-      <SurfaceCard className="p-4 sm:p-5 space-y-4">
+      <SurfaceCard padding="none" className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <SegmentedTabs<RecitationTargetKind>
             ariaLabel="Select recitation source"
@@ -276,13 +276,7 @@ export const RecitationTutorView: React.FC = () => {
         {sourceKind === 'quran' ? (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="tutor-surah-select"
-                  className="block text-[11px] font-semibold text-ink-muted mb-1.5"
-                >
-                  Surah
-                </label>
+              <FormField label="Surah" htmlFor="tutor-surah-select" className="sm:col-span-2">
                 <Select
                   id="tutor-surah-select"
                   value={selectedSurah}
@@ -295,15 +289,12 @@ export const RecitationTutorView: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
+              </FormField>
 
-              <div>
-                <label
-                  htmlFor="tutor-ayah-select"
-                  className="block text-[11px] font-semibold text-ink-muted mb-1.5"
-                >
-                  Ayah {loadingSurah ? '· Loading…' : ''}
-                </label>
+              <FormField
+                label={loadingSurah ? 'Ayah · Loading…' : 'Ayah'}
+                htmlFor="tutor-ayah-select"
+              >
                 <Select
                   id="tutor-ayah-select"
                   value={selectedAyahNumber}
@@ -319,12 +310,12 @@ export const RecitationTutorView: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
+              </FormField>
             </div>
 
             {/* Quick Practice Presets */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 border-t border-hairline text-xs">
-              <span className="text-[11px] font-semibold text-ink-muted">
+              <span className="type-micro font-semibold">
                 Quick Practice:
               </span>
               {QUICK_QURAN_PRESETS.map((preset) => {
@@ -352,13 +343,7 @@ export const RecitationTutorView: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div>
-            <label
-              htmlFor="tutor-hadith-select"
-              className="block text-[11px] font-semibold text-ink-muted mb-1.5"
-            >
-              Authentic Arabic Hadith
-            </label>
+          <FormField label="Authentic Arabic Hadith" htmlFor="tutor-hadith-select">
             <Select
               id="tutor-hadith-select"
               value={selectedHadithId}
@@ -371,7 +356,7 @@ export const RecitationTutorView: React.FC = () => {
                 </option>
               ))}
             </Select>
-          </div>
+          </FormField>
         )}
       </SurfaceCard>
 
@@ -382,7 +367,7 @@ export const RecitationTutorView: React.FC = () => {
           onHistoryUpdated={(entries) => setHistory(entries)}
         />
       ) : (
-        <SurfaceCard className="p-6 text-center text-xs text-ink-muted">
+        <SurfaceCard padding="none" className="p-6 text-center text-xs text-ink-muted">
           Loading passage for recitation practice…
         </SurfaceCard>
       )}
@@ -394,7 +379,7 @@ export const RecitationTutorView: React.FC = () => {
             <h2 className="text-xs font-semibold text-ink">
               Tajweed Mistake &amp; Drill Log ({mistakeLog.length})
             </h2>
-            <p className="text-[11px] text-ink-muted mt-0.5">
+            <p className="type-micro mt-0.5">
               100% Free Forever · Every pronunciation focus point stays saved here for repeat drills
             </p>
           </div>
@@ -419,10 +404,10 @@ export const RecitationTutorView: React.FC = () => {
                     >
                       {entry.word}
                     </span>
-                    <span className="text-[11px] font-semibold text-accent">
+                    <span className="type-micro font-semibold text-accent">
                       {entry.category}
                     </span>
-                    <span className="text-[11px] text-ink-muted">{entry.referenceLabel}</span>
+                    <span className="type-micro">{entry.referenceLabel}</span>
                   </div>
                   {entry.tip && (
                     <p className="text-xs elder-body text-ink-muted leading-relaxed">{entry.tip}</p>
@@ -436,14 +421,15 @@ export const RecitationTutorView: React.FC = () => {
                   >
                     <span>Drill Passage</span>
                   </Button>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => removeRecitationMistake(entry.id)}
                     aria-label="Mark resolved and remove"
-                    className="min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1 rounded-[var(--ds-radius-control)] border border-hairline text-xs sm:text-[11px] text-ink-muted hover:text-ink hover:border-hairline-strong transition-colors"
+                    className="border border-hairline text-ink-muted hover:text-ink hover:border-hairline-strong"
                   >
                     Resolved
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}

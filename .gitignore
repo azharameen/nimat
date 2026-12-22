@@ -17,3 +17,5 @@ android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 android/app/build/
 src-tauri/target/
+tmp/
+

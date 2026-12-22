@@ -16,6 +16,7 @@
   --color-ink-muted: var(--ds-ink-muted);
 
   --color-accent: var(--ds-accent);
+  --color-accent-soft: color-mix(in srgb, var(--ds-accent) 12%, transparent);
   --color-accent-ink: var(--ds-accent-ink);
   --color-gold: var(--ds-gold);
 
@@ -24,6 +25,15 @@
 
   --color-danger: var(--ds-danger);
   --color-warning: var(--ds-warning);
+  --color-success: var(--ds-success);
+  --color-info: var(--ds-info);
+
+  --color-hero-bg: var(--ds-hero-bg);
+  --color-hero-ink: var(--ds-hero-ink);
+  --color-hero-ink-muted: var(--ds-hero-ink-muted);
+  --color-hero-gold: var(--ds-hero-gold);
+  --color-hero-cta-bg: var(--ds-hero-cta-bg);
+  --color-hero-cta-ink: var(--ds-hero-cta-ink);
 
   --font-display: var(--ds-font-display);
   --font-sans: var(--ds-font-sans);
@@ -56,6 +66,44 @@
 
     --ds-danger: #B42318;
     --ds-warning: #9A5B09;
+    --ds-success: #125B43;
+    --ds-info: #0E5A72;
+
+    /* Fixed Editorial Hero & Qibla Compass Accents (constant across themes) */
+    --ds-hero-bg: #131E1A;
+    --ds-hero-ink: #FAF7F2;
+    --ds-hero-ink-muted: #F3EFE6;
+    --ds-hero-gold: #D6AE5E;
+    --ds-hero-cta-bg: #FAF7F2;
+    --ds-hero-cta-ink: #0F5C45;
+    --ds-compass-brass: #D6AE5E;
+    --ds-compass-kaaba: #18221D;
+
+    /* Prayer-Period Hero Atmosphere Overlays & Elevation Tokens */
+    --ds-hero-veil-fajr: linear-gradient(180deg, rgba(24, 38, 62, 0.42) 0%, rgba(19, 32, 46, 0.62) 48%, rgba(11, 18, 16, 0.94) 100%);
+    --ds-hero-tint-fajr: radial-gradient(ellipse 65% 50% at 80% 15%, rgba(214, 174, 94, 0.24), transparent 70%);
+    --ds-hero-veil-day: linear-gradient(180deg, rgba(16, 48, 38, 0.22) 0%, rgba(12, 26, 22, 0.56) 50%, rgba(11, 18, 16, 0.92) 100%);
+    --ds-hero-tint-day: radial-gradient(ellipse 60% 45% at 75% 18%, rgba(250, 247, 242, 0.16), transparent 70%);
+    --ds-hero-veil-asr: linear-gradient(180deg, rgba(78, 52, 22, 0.30) 0%, rgba(32, 26, 18, 0.62) 52%, rgba(11, 18, 16, 0.94) 100%);
+    --ds-hero-tint-asr: radial-gradient(ellipse 68% 50% at 82% 20%, rgba(214, 162, 72, 0.30), transparent 72%);
+    --ds-hero-veil-maghrib: linear-gradient(180deg, rgba(72, 30, 32, 0.44) 0%, rgba(28, 22, 30, 0.68) 50%, rgba(11, 18, 16, 0.95) 100%);
+    --ds-hero-tint-maghrib: radial-gradient(ellipse 65% 48% at 78% 18%, rgba(217, 134, 82, 0.26), transparent 72%);
+    --ds-hero-veil-night: linear-gradient(180deg, rgba(9, 17, 24, 0.58) 0%, rgba(10, 20, 18, 0.76) 52%, rgba(7, 13, 11, 0.96) 100%);
+    --ds-hero-tint-night: radial-gradient(ellipse 60% 45% at 80% 15%, rgba(47, 166, 125, 0.20), transparent 70%);
+    --ds-scrim: rgba(0, 0, 0, 0.50);
+    --ds-shadow-topbar: 0 6px 20px -14px rgba(0, 0, 0, 0.32);
+    --ds-shadow-gold-ring: 0 0 0 1px rgba(214, 174, 94, 0.30);
+    --ds-shadow-gold-ring-hover: 0 0 0 2px rgba(214, 174, 94, 0.45);
+
+    /* Semantic Z-Index Layer Scale (base → sticky → bar → chrome → dock → overlay → sheet → popover → toast) */
+    --ds-z-sticky: 10;
+    --ds-z-bar: 20;
+    --ds-z-chrome: 30;
+    --ds-z-dock: 35;
+    --ds-z-overlay: 40;
+    --ds-z-sheet: 50;
+    --ds-z-popover: 70;
+    --ds-z-toast: 100;
 
     /* Tajweed Color Palette — WCAG AA Calibrated for Classic Mushaf Cream */
     --tj-ghunnah: #A14A06;
@@ -83,6 +131,18 @@
     --ds-radius-card: 1rem;       /* 16px — standard SurfaceCard / pane */
     --ds-radius-control: 0.75rem; /* 12px — buttons, inputs, tabs track */
     --ds-radius-inset: 0.5rem;    /* 8px  — nested pills/tabs inside 12px+4px */
+
+    /* Adaptive Compact Density & Typography Tokens (Touch >=44px mobile/coarse, crisp on desktop fine pointer) */
+    --ds-control-h: 2.75rem;      /* 44px */
+    --ds-control-h-sm: 2.375rem;  /* 38px */
+    --ds-control-h-lg: 3rem;      /* 48px */
+    --ds-row-h: 3rem;             /* 48px */
+    --ds-row-py: 0.625rem;        /* 10px */
+    --ds-row-gap: 0.625rem;       /* 10px */
+    --ds-table-cell-py: 0.625rem; /* 10px */
+    --ds-text-micro: 0.6875rem;   /* 11px floor */
+    --ds-text-meta: 0.75rem;      /* 12px */
+    --ds-text-title: 0.875rem;    /* 14px */
 
     /* Application Shell & Chrome Geometry */
     --ds-page-max: 1440px;
@@ -121,6 +181,20 @@
     }
   }
 
+  /* Desktop fine pointer gets crisp compact density while touch/coarse tablets keep >=44px hitboxes */
+  @media (min-width: 768px) and (pointer: fine) {
+    :root {
+      --ds-control-h: 2.25rem;      /* 36px */
+      --ds-control-h-sm: 1.875rem;  /* 30px */
+      --ds-control-h-lg: 2.625rem;  /* 42px */
+      --ds-row-h: 2.375rem;         /* 38px */
+      --ds-row-py: 0.4375rem;       /* 7px */
+      --ds-row-gap: 0.5rem;         /* 8px */
+      --ds-table-cell-py: 0.4375rem;/* 7px */
+      --ds-card-pad-sm: 0.75rem;    /* 12px */
+    }
+  }
+
   @media (min-width: 1024px) {
     :root {
       --ds-gutter-x: 2rem;
@@ -155,6 +229,8 @@
 
     --ds-danger: #B91C1C;
     --ds-warning: #A16207;
+    --ds-success: #0F5C45;
+    --ds-info: #0E5E7A;
 
     --tj-ghunnah: #B45309;
     --tj-ikhfa: #9D174D;
@@ -187,6 +263,8 @@
 
     --ds-danger: #A92222;
     --ds-warning: #8F560C;
+    --ds-success: #185742;
+    --ds-info: #15556D;
 
     --tj-ghunnah: #9A4809;
     --tj-ikhfa: #8B1C49;
@@ -219,6 +297,8 @@
 
     --ds-danger: #B42318;
     --ds-warning: #92560A;
+    --ds-success: #0E5A42;
+    --ds-info: #0C5F78;
 
     --tj-ghunnah: #A14A06;
     --tj-ikhfa: #9B174D;
@@ -251,6 +331,8 @@
 
     --ds-danger: #991B1B;
     --ds-warning: #854D0E;
+    --ds-success: #094A36;
+    --ds-info: #0F4C64;
 
     --tj-ghunnah: #92400E;
     --tj-ikhfa: #831843;
@@ -283,6 +365,8 @@
 
     --ds-danger: #C81E1E;
     --ds-warning: #B45309;
+    --ds-success: #0B7259;
+    --ds-info: #0369A1;
 
     --tj-ghunnah: #B45309;
     --tj-ikhfa: #BE185D;
@@ -316,6 +400,8 @@
 
     --ds-danger: #F87171;
     --ds-warning: #FBBF24;
+    --ds-success: #4ADE80;
+    --ds-info: #38BDF8;
 
     /* Tajweed Color Palette — Calibrated for Night Sanctuary */
     --tj-ghunnah: #FBBF24;
@@ -349,6 +435,8 @@
 
     --ds-danger: #F87171;
     --ds-warning: #FBBF24;
+    --ds-success: #4ADE80;
+    --ds-info: #7DD3FC;
 
     --tj-ghunnah: #FCD34D;
     --tj-ikhfa: #F9A8D4;
@@ -381,25 +469,54 @@
   }
 }
 
-/* Fluid Typography & Scripture Helpers */
-.font-display {
-  font-family: var(--ds-font-display);
-  text-wrap: balance;
-}
+/* Fluid Typography & Scripture Helpers (layered so utility overrides always win) */
+@layer components {
+  .font-display {
+    font-family: var(--ds-font-display);
+    text-wrap: balance;
+  }
 
-.type-display {
-  font-family: var(--ds-font-display);
-  font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
-  line-height: 1.16;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
+  .type-display {
+    font-family: var(--ds-font-display);
+    font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
 
-.type-heading {
-  font-family: var(--ds-font-display);
-  font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
-  line-height: 1.25;
-  text-wrap: balance;
+  .type-heading {
+    font-family: var(--ds-font-display);
+    font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  .type-title {
+    font-size: var(--ds-text-title);
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--ds-ink);
+  }
+
+  .type-body {
+    font-size: clamp(0.875rem, 0.85rem + 0.15vw, 0.9375rem);
+    line-height: 1.55;
+    color: var(--ds-ink-body);
+  }
+
+  .type-meta {
+    font-size: var(--ds-text-meta);
+    line-height: 1.4;
+    color: var(--ds-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .type-micro {
+    font-size: var(--ds-text-micro);
+    line-height: 1.35;
+    color: var(--ds-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .font-uthmani {
@@ -416,7 +533,19 @@
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
 }
 
-/* Global Elder Readability Comfort Preset — Scales Harakat Breathing Room, Body & Borders */
+/* Global Elder Readability Comfort Preset — Scales Harakat Breathing Room, Controls, Typography & Borders */
+.elder-comfort {
+  --ds-control-h: 2.875rem;    /* 46px */
+  --ds-control-h-sm: 2.5rem;   /* 40px */
+  --ds-control-h-lg: 3.125rem; /* 50px */
+  --ds-row-h: 3.25rem;         /* 52px */
+  --ds-row-py: 0.75rem;        /* 12px */
+  --ds-table-cell-py: 0.75rem; /* 12px */
+  --ds-text-micro: 0.75rem;    /* 12px floor in Elder mode */
+  --ds-text-meta: 0.875rem;    /* 14px */
+  --ds-text-title: 1rem;       /* 16px */
+}
+
 .elder-comfort .font-uthmani {
   line-height: 2.48;
 }

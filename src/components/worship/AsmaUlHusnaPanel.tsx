@@ -66,9 +66,10 @@ export const AsmaUlHusnaPanel: React.FC<AsmaUlHusnaPanelProps> = ({ initialQuery
             <SurfaceCard
               key={n.number}
               as="article"
+              tone={mastered ? 'custom' : 'default'}
               padding="md"
               className={`transition-colors ${
-                mastered ? 'bg-accent/8 border-accent/30' : ''
+                mastered ? 'bg-accent/8 border border-accent/30' : ''
               }`}
             >
               <div className="flex items-start justify-between gap-2">

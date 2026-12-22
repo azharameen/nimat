@@ -4,30 +4,31 @@ import { useOptionalChrome } from '../../context/ChromeContext';
 import { getJuzForMushafPage, getSurahStartPage, JUZ_METADATA, SURAHS } from '../../data/surahs';
 import { audioController } from '../../services/audioController';
 import { triggerNativeHaptic } from '../../services/nativePlatform';
-import { buildMushafPageBlocks, buildMushafPageMeta } from '../../services/mushafLayout';
+import { buildMushafPageMeta } from '../../services/mushafLayout';
 import {
   getSajdahMeta,
   SAJDAH_REGISTRY,
   type SajdahRuleMeta,
 } from '../../services/sajdahRegistry';
-import { getTajweedCssVar, type TajweedToken } from '../../services/quranTextParser';
+import {
+  MAX_MUSHAF_PAGE,
+  PAGE_WINDOW_STEP,
+  computeAdaptiveMushafMaxWidth,
+  computeWindowForTarget,
+  expandWindowForIndex,
+  resolveCommittedSwipePage,
+  resolveSwipeHint,
+  stepWindowBack,
+  stepWindowForward,
+} from '../../utils/mushafPagination';
 import type { AyahData, QuranBrowseMode, ReadingScript, WordData } from '../../types/app';
 import {
-  AyahRosette,
-  BismillahOrnament,
   Button,
-  IlluminatedSurahBanner,
-  SurfaceCard,
+  NumberInput,
   Tooltip,
 } from '../ui';
-import {
-  InteractiveArabicText,
-  WordMeaningPopover,
-  type ActiveWordSelection,
-} from './InteractiveArabicText';
-
-const INITIAL_PAGE_WINDOW = 5;
-const PAGE_WINDOW_STEP = 4;
+import { type ActiveWordSelection } from './InteractiveArabicText';
+import { SingleMushafPageCard } from './MushafPageCard';
 
 interface MushafPageBucket {
   pageNumber: number;
@@ -58,374 +59,6 @@ export interface MushafBookViewProps {
   onVisiblePageChange?: (pageNumber: number) => void;
 }
 
-const TajweedWordTokens: React.FC<{ tokens: TajweedToken[] }> = ({ tokens }) => (
-  <>
-    {tokens.map((token, idx) => {
-      const color = getTajweedCssVar(token.category);
-      if (!color) {
-        return <React.Fragment key={idx}>{token.text}</React.Fragment>;
-      }
-      return (
-        <Tooltip key={idx} content={token.ruleLabel}>
-          <span style={{ color }}>{token.text}</span>
-        </Tooltip>
-      );
-    })}
-  </>
-);
-
-interface SingleMushafPageCardProps {
-  pageNumber: number;
-  ayahs: AyahData[];
-  script: ReadingScript;
-  arabicFontClass: string;
-  lineFontSize: string;
-  lineHeight: number;
-  translationFontSize: number;
-  showTranslationInMushaf: boolean;
-  wordAudioOnTap: boolean;
-  activeSelection: ActiveWordSelection | null;
-  activeWordAudioUrl: string | null;
-  activePlayingVerseKey: string | null;
-  onSelectWord: (selection: ActiveWordSelection | null) => void;
-  onStudyAyah: (ayah: AyahData) => void;
-  onOpenSajdah: (sajdah: SajdahRuleMeta) => void;
-  onWordClick: (e: React.MouseEvent, ayah: AyahData, word: WordData) => void;
-}
-
-const SingleMushafPageCard: React.FC<SingleMushafPageCardProps> = React.memo(
-  ({
-    pageNumber,
-    ayahs,
-    script,
-    arabicFontClass,
-    lineFontSize,
-    lineHeight,
-    translationFontSize,
-    showTranslationInMushaf,
-    wordAudioOnTap,
-    activeSelection,
-    activeWordAudioUrl,
-    activePlayingVerseKey,
-    onSelectWord,
-    onStudyAyah,
-    onOpenSajdah,
-    onWordClick,
-  }) => {
-    const meta = useMemo(() => buildMushafPageMeta(pageNumber, ayahs), [pageNumber, ayahs]);
-    const blocks = useMemo(() => buildMushafPageBlocks(pageNumber, ayahs), [pageNumber, ayahs]);
-    const seenVerseMarkers = new Set<string>();
-
-    return (
-      <section
-        data-mushaf-page={pageNumber}
-        aria-label={`Madani Mushaf Page ${pageNumber}`}
-        className="scroll-mt-[calc(var(--app-header-h)+16px)]"
-      >
-        <SurfaceCard
-          padding="none"
-          className="relative overflow-hidden border-hairline-strong"
-        >
-          {/* Subtle inner brass manuscript framing */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-2 sm:inset-2.5 rounded-[calc(var(--ds-radius-card)-5px)] border border-gold/20"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-35"
-            style={{
-              background:
-                'radial-gradient(ellipse 75% 60% at 50% 25%, color-mix(in srgb, var(--ds-gold) 7%, transparent), transparent 72%)',
-            }}
-          />
-
-          <div className="relative z-10">
-            {/* Adaptive 15-Line Madani Mushaf Page Canvas */}
-            <div
-              className={`px-4 sm:px-9 md:px-11 ${
-                meta.isOpeningPage ? 'py-6 sm:py-8 space-y-3' : 'py-5 sm:py-7 space-y-1.5'
-              }`}
-            >
-              {blocks.map((block, bIdx) => {
-                if (block.kind === 'surahBanner') {
-                  return (
-                    <div
-                      key={`banner-${block.surah.number}-${bIdx}`}
-                      className={bIdx > 0 ? 'pt-3 pb-1' : 'pb-1'}
-                    >
-                      <IlluminatedSurahBanner surah={block.surah} scriptClass={arabicFontClass} />
-                      {block.showBismillah && <BismillahOrnament scriptClass={arabicFontClass} />}
-                    </div>
-                  );
-                }
-
-                if (block.kind === 'fallbackFlow') {
-                  return (
-                    <div
-                      key={`fallback-${block.surah.number}-${bIdx}`}
-                      dir="rtl"
-                      className={`${arabicFontClass} text-ink py-1 ${
-                        block.centered ? 'text-center' : 'text-justify'
-                      }`}
-                      style={{ fontSize: lineFontSize, lineHeight }}
-                    >
-                      {block.ayahs.map((ayah) => {
-                        const isPlaying = activePlayingVerseKey === ayah.verseKey;
-                        const sajdah = getSajdahMeta(ayah.verseKey);
-                        return (
-                          <span
-                            key={ayah.verseKey}
-                            data-verse-key={ayah.verseKey}
-                            className={`rounded-[var(--ds-radius-inset)] px-0.5 transition-colors ${
-                              isPlaying ? 'bg-accent/14' : ''
-                            }`}
-                          >
-                            <InteractiveArabicText
-                              ayah={ayah}
-                              script={script}
-                              wordAudioOnTap={wordAudioOnTap}
-                              activeSelection={activeSelection}
-                              activeWordAudioUrl={activeWordAudioUrl}
-                              onSelectWord={onSelectWord}
-                              inline
-                            />
-                            <span className="inline-flex items-center align-middle whitespace-nowrap mx-1.5 gap-1">
-                              {sajdah && (
-                                <Tooltip content={`Sajdah al-Tilawah (${sajdah.ruling}). Tap for guidance.`}>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onOpenSajdah(sajdah);
-                                    }}
-                                    aria-label={`Sajdah al-Tilawah for ${ayah.verseKey}`}
-                                    className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gold/15 text-gold hover:bg-gold/25 font-serif text-xs font-bold transition-colors align-middle shadow-xs"
-                                  >
-                                    ۩
-                                  </button>
-                                </Tooltip>
-                              )}
-                              <Tooltip content={`Study Ayah ${ayah.verseKey}`}>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onStudyAyah(ayah);
-                                  }}
-                                  aria-label={`Study Ayah ${ayah.verseKey}`}
-                                  className="inline-flex align-middle hover:scale-105 transition-transform"
-                                >
-                                  <AyahRosette
-                                    number={ayah.numberInSurah}
-                                    size="sm"
-                                    active={isPlaying}
-                                  />
-                                </button>
-                              </Tooltip>
-                            </span>{' '}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  );
-                }
-
-                // Adaptive row layout: use justify-between for single-line rows, flowing continuation for oversized lines
-                const isSingleLineRow = block.segments.length <= 18;
-
-                return (
-                  <div
-                    key={`line-${block.lineNumber}-${bIdx}`}
-                    dir="rtl"
-                    data-mushaf-line={block.lineNumber}
-                    className={`flex flex-wrap items-baseline w-full ${arabicFontClass} text-ink ${
-                      block.centered
-                        ? 'justify-center gap-x-2.5 sm:gap-x-3.5 gap-y-1'
-                        : isSingleLineRow
-                          ? 'justify-between gap-x-1.5 gap-y-1'
-                          : 'justify-start gap-x-2 gap-y-1 text-right'
-                    }`}
-                    style={{ fontSize: lineFontSize, lineHeight }}
-                  >
-                    {block.segments.map((segment, sIdx) => {
-                      if (segment.kind === 'ayahEnd') {
-                        const isPlaying = activePlayingVerseKey === segment.ayah.verseKey;
-                        const attachMarker = !seenVerseMarkers.has(segment.ayah.verseKey);
-                        if (attachMarker) seenVerseMarkers.add(segment.ayah.verseKey);
-                        const sajdah = getSajdahMeta(segment.ayah.verseKey);
-
-                        return (
-                          <span
-                            key={`end-${segment.ayah.verseKey}-${sIdx}`}
-                            className="inline-flex items-center align-middle whitespace-nowrap mx-0.5 gap-1 shrink-0"
-                          >
-                            {sajdah && (
-                              <Tooltip content={`Sajdah al-Tilawah (${sajdah.ruling}). Tap for guidance.`}>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onOpenSajdah(sajdah);
-                                  }}
-                                  aria-label={`Sajdah al-Tilawah for ${segment.ayah.verseKey}`}
-                                  className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gold/15 text-gold hover:bg-gold/25 font-serif text-xs font-bold transition-colors align-middle shadow-xs"
-                                >
-                                  ۩
-                                </button>
-                              </Tooltip>
-                            )}
-                            <Tooltip content={`Study Ayah ${segment.ayah.verseKey}`}>
-                              <button
-                                type="button"
-                                data-verse-key={attachMarker ? segment.ayah.verseKey : undefined}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onStudyAyah(segment.ayah);
-                                }}
-                                aria-label={`Study Ayah ${segment.ayah.verseKey}`}
-                                className="inline-flex items-center justify-center align-middle hover:scale-105 transition-transform"
-                              >
-                                <AyahRosette
-                                  number={segment.ayah.numberInSurah}
-                                  size="sm"
-                                  active={isPlaying}
-                                />
-                              </button>
-                            </Tooltip>
-                          </span>
-                        );
-                      }
-
-                      const { ayah, word, tajweedTokens } = segment;
-                      const isPlayingAyah = activePlayingVerseKey === ayah.verseKey;
-                      const isSelected =
-                        activeSelection?.verseKey === ayah.verseKey &&
-                        activeSelection?.word.position === word.position;
-                      const isSpeaking = Boolean(
-                        word.audioUrl && activeWordAudioUrl === word.audioUrl,
-                      );
-                      const wordText =
-                        script === 'indopak'
-                          ? word.arabicIndopak || word.arabicUthmani
-                          : word.arabicUthmani;
-
-                      const attachMarker = !seenVerseMarkers.has(ayah.verseKey);
-                      if (attachMarker) seenVerseMarkers.add(ayah.verseKey);
-
-                      return (
-                        <span
-                          key={`w-${ayah.verseKey}-${word.position}`}
-                          data-verse-key={attachMarker ? ayah.verseKey : undefined}
-                          className={`relative inline-block rounded-[var(--ds-radius-inset)] transition-colors ${
-                            isPlayingAyah ? 'bg-accent/10' : ''
-                          }`}
-                        >
-                          {(() => {
-                            const wordTooltip = word.translation ? `${word.transliteration ? `${word.transliteration} — ` : ""}${word.translation}` : undefined;
-                            const wordBtn = (
-                              <button
-                                type="button"
-                                onClick={(e) => onWordClick(e, ayah, word)}
-                                className={`inline rounded-[var(--ds-radius-inset)] px-0.5 transition-colors cursor-pointer ${
-                                  isSelected || isSpeaking
-                                    ? 'bg-accent/20 text-accent'
-                                    : 'hover:bg-accent/10 hover:text-accent'
-                                }`}
-                              >
-                                {script === 'tajweed' && tajweedTokens && tajweedTokens.length > 0 ? (
-                                  <TajweedWordTokens tokens={tajweedTokens} />
-                                ) : (
-                                  wordText
-                                )}
-                              </button>
-                            );
-                            return wordTooltip ? (
-                              <Tooltip content={wordTooltip} side="top">
-                                {wordBtn}
-                              </Tooltip>
-                            ) : (
-                              wordBtn
-                            );
-                          })()}
-
-                          {isSelected && (
-                            <WordMeaningPopover
-                              word={word}
-                              wordText={wordText}
-                              isSpeaking={isSpeaking}
-                              onClose={() => onSelectWord(null)}
-                            />
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Optional Below-Page Translation */}
-            {showTranslationInMushaf && ayahs.length > 0 && (
-              <div className="px-5 sm:px-8 py-5 border-t border-hairline bg-subtle/25 space-y-4">
-                {ayahs.map((ayah) => {
-                  const sajdah = getSajdahMeta(ayah.verseKey);
-                  return (
-                    <div key={ayah.verseKey} className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onStudyAyah(ayah)}
-                          className="text-xs font-semibold tabular-nums text-accent hover:underline"
-                        >
-                          {ayah.verseKey}
-                        </button>
-                        {sajdah && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenSajdah(sajdah)}
-                            className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] px-2.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-gold/15 text-gold text-[11px] font-semibold hover:bg-gold/25"
-                          >
-                            <span>۩</span>
-                            <span>Sajdah</span>
-                          </button>
-                        )}
-                      </div>
-                      {ayah.translations && ayah.translations.length > 1 ? (
-                        <div className="space-y-2">
-                          {ayah.translations.map((tr) => (
-                            <div key={tr.resourceId}>
-                              <p
-                                className="text-ink-muted leading-relaxed max-w-[70ch]"
-                                style={{ fontSize: `${translationFontSize}px` }}
-                              >
-                                {tr.plainText}
-                              </p>
-                              <p className="text-[11px] text-ink-muted/75 mt-0.5">{tr.name}</p>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p
-                          className="text-ink-muted leading-relaxed max-w-[70ch]"
-                          style={{ fontSize: `${translationFontSize}px` }}
-                        >
-                          {ayah.translation}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </SurfaceCard>
-      </section>
-    );
-  },
-);
-
-SingleMushafPageCard.displayName = 'SingleMushafPageCard';
 
 export const MushafBookView: React.FC<MushafBookViewProps> = ({
   ayahs,
@@ -477,15 +110,6 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
     return buckets;
   }, [ayahs, browseMode]);
 
-  const computeWindowForTarget = (targetPage: number | null | undefined, list: MushafPageBucket[]) => {
-    if (list.length === 0) return { start: 0, end: 0 };
-    const idx = targetPage ? list.findIndex((p) => p.pageNumber === targetPage) : 0;
-    const anchor = idx >= 0 ? Math.max(0, idx - 1) : 0;
-    return {
-      start: anchor,
-      end: Math.min(list.length, anchor + INITIAL_PAGE_WINDOW),
-    };
-  };
 
   const datasetSignature = useMemo(() => {
     const firstKey = ayahs[0]?.verseKey ?? 'empty';
@@ -547,13 +171,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
     if (!targetPageNumber || pages.length === 0) return;
     const idx = pages.findIndex((p) => p.pageNumber === targetPageNumber);
     if (idx < 0) return;
-    setWindowRange((prev) => {
-      if (idx >= prev.start && idx < prev.end) return prev;
-      return {
-        start: Math.min(prev.start, Math.max(0, idx - 1)),
-        end: Math.max(prev.end, Math.min(pages.length, idx + 3)),
-      };
-    });
+    setWindowRange((prev) => expandWindowForIndex(prev, idx, pages.length));
     setActiveVisiblePage(targetPageNumber);
   }, [targetPageNumber, pages]);
 
@@ -563,13 +181,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
       p.ayahs.some((a) => a.verseKey === activePlayingVerseKey),
     );
     if (idx < 0) return;
-    setWindowRange((prev) => {
-      if (idx >= prev.start && idx < prev.end) return prev;
-      return {
-        start: Math.min(prev.start, Math.max(0, idx - 1)),
-        end: Math.max(prev.end, Math.min(pages.length, idx + 3)),
-      };
-    });
+    setWindowRange((prev) => expandWindowForIndex(prev, idx, pages.length));
   }, [activePlayingVerseKey, pages]);
 
   useEffect(() => {
@@ -578,11 +190,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setWindowRange((prev) =>
-            prev.end >= pages.length
-              ? prev
-              : { ...prev, end: Math.min(pages.length, prev.end + PAGE_WINDOW_STEP) },
-          );
+          setWindowRange((prev) => stepWindowForward(prev, pages.length));
         }
       },
       { rootMargin: '720px 0px' },
@@ -597,11 +205,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setWindowRange((prev) =>
-            prev.start <= 0
-              ? prev
-              : { ...prev, start: Math.max(0, prev.start - PAGE_WINDOW_STEP) },
-          );
+          setWindowRange((prev) => stepWindowBack(prev));
         }
       },
       { rootMargin: '520px 0px' },
@@ -684,7 +288,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
   const lineHeight = script === 'indopak' ? 2.35 : 1.98;
 
   // Adaptive container width scaling proportionally with arabicFontSize
-  const adaptiveMaxWidth = Math.round(620 + ((arabicFontSize - 24) / 22) * 320);
+  const adaptiveMaxWidth = computeAdaptiveMushafMaxWidth(arabicFontSize);
 
   const handleWordClick = (e: React.MouseEvent, ayah: AyahData, word: WordData) => {
     e.stopPropagation();
@@ -710,7 +314,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
   const handleJumpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = Number(jumpValue);
-    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 604) {
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_MUSHAF_PAGE) {
       setJumpOpen(false);
       onJumpToPage(parsed);
     }
@@ -841,26 +445,19 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
       }
     }
 
-    // Authentic RTL Mushaf book direction: swipe right turns forward (next page), swipe left turns back
-    const direction: 'next' | 'prev' = dx > 0 ? 'next' : 'prev';
-    const targetPage =
-      direction === 'next'
-        ? Math.min(604, activeVisiblePage + 1)
-        : Math.max(1, activeVisiblePage - 1);
-
-    if (targetPage === activeVisiblePage) {
+    const nextHint = resolveSwipeHint(activeVisiblePage, dx);
+    if (!nextHint) {
       setSwipeHint(null);
       return;
     }
 
-    const ready = Math.abs(dx) >= 64;
     setSwipeHint((prev) =>
       prev &&
-      prev.direction === direction &&
-      prev.targetPage === targetPage &&
-      prev.ready === ready
+      prev.direction === nextHint.direction &&
+      prev.targetPage === nextHint.targetPage &&
+      prev.ready === nextHint.ready
         ? prev
-        : { direction, targetPage, ready },
+        : nextHint,
     );
   };
 
@@ -872,16 +469,8 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
 
     const dx = state.lastX - state.startX;
     const elapsed = performance.now() - state.startTime;
-    const committed = Math.abs(dx) >= 64 || (Math.abs(dx) >= 40 && elapsed <= 260);
-    if (!committed) return;
-
-    const direction: 'next' | 'prev' = dx > 0 ? 'next' : 'prev';
-    const targetPage =
-      direction === 'next'
-        ? Math.min(604, activeVisiblePage + 1)
-        : Math.max(1, activeVisiblePage - 1);
-
-    if (targetPage === activeVisiblePage) return;
+    const targetPage = resolveCommittedSwipePage(activeVisiblePage, dx, elapsed);
+    if (!targetPage) return;
 
     void triggerNativeHaptic('light');
     onJumpToPage(targetPage);
@@ -902,7 +491,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
       {swipeHint && (
         <div
           aria-live="polite"
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 top-[calc(var(--app-header-h)+14px)] z-30 px-3.5 py-2 rounded-[var(--ds-radius-control)] border shadow-lg backdrop-blur-md inline-flex items-center gap-2 text-xs font-semibold tabular-nums transition-colors ${
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 top-[calc(var(--app-header-h)+14px)] z-[var(--ds-z-chrome)] px-3.5 py-2 rounded-[var(--ds-radius-control)] border shadow-lg backdrop-blur-md inline-flex items-center gap-2 text-xs font-semibold tabular-nums transition-colors ${
             swipeHint.ready
               ? 'bg-accent text-accent-ink border-accent'
               : 'bg-surface/95 text-ink border-hairline-strong'
@@ -1051,7 +640,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
       {/* Floating Mushaf Navigation Bar: Left Surah Pill + Right Page/Juz/Hizb & Sajdah Guidance Pill */}
       {pages.length > 0 && (
         <div
-          className={`sticky ${badgeBottomClass} z-[21] mt-4 flex flex-wrap items-center justify-center sm:justify-between gap-1.5 sm:gap-2 pointer-events-none transition-[bottom] duration-200`}
+          className={`sticky ${badgeBottomClass} z-[var(--ds-z-bar)] mt-4 flex flex-wrap items-center justify-center sm:justify-between gap-1.5 sm:gap-2 pointer-events-none transition-[bottom] duration-200`}
         >
           {/* Left Floating Surah Pill — opens Surah Info drawer for the visible Surah */}
           <Tooltip
@@ -1062,7 +651,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
               type="button"
               onClick={() => onOpenSurahInfo(activePageMeta.primarySurah.number)}
               aria-label={`Current Surah ${activePageMeta.primarySurah.englishName}. Click for Surah info.`}
-              className="pointer-events-auto min-h-[44px] sm:min-h-[38px] max-w-full px-3.5 py-1.5 rounded-[var(--ds-radius-control)] bg-surface/95 backdrop-blur-md shadow-lg hover:text-accent inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-ink transition-colors"
+              className="pointer-events-auto min-h-[44px] sm:min-h-[38px] max-w-full px-3.5 py-1.5 rounded-[var(--ds-radius-control)] bg-surface/95 backdrop-blur-md shadow-lg hover:text-accent inline-flex items-center gap-1.5 type-micro sm:text-xs text-ink transition-colors"
             >
               <span className="font-semibold truncate max-w-[125px] sm:max-w-[190px]">
                 {activePageMeta.primarySurah.englishName}
@@ -1074,7 +663,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                 {activePageMeta.primarySurah.arabicName}
               </span>
               {activePageMeta.surahNames.length > 1 && (
-                <span className="text-[10px] font-medium text-ink-muted shrink-0 tabular-nums">
+                <span className="type-micro font-medium shrink-0 tabular-nums">
                   +{activePageMeta.surahNames.length - 1}
                 </span>
               )}
@@ -1086,20 +675,21 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
             {jumpOpen && (
               <div className="absolute bottom-full right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 mb-2 w-64 rounded-[var(--ds-radius-card)] bg-surface shadow-xl p-3 animate-fade-in">
                 <form onSubmit={handleJumpSubmit} className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                  <div className="flex items-center justify-between type-micro">
                     <span className="font-medium text-ink">Go to Mushaf Page</span>
                     <span className="tabular-nums">1 – 604</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <input
-                      ref={jumpInputRef}
-                      type="number"
+                    <NumberInput
+                      surface="canvas"
+                      size="sm"
                       min={1}
                       max={604}
                       value={jumpValue}
-                      onChange={(e) => setJumpValue(e.target.value)}
+                      onRawChange={setJumpValue}
+                      onValueChange={(next) => setJumpValue(String(next))}
                       aria-label="Enter Mushaf page number 1 to 604"
-                      className="flex-1 min-w-0 min-h-[44px] sm:min-h-[38px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-canvas px-2.5 text-center text-xs font-semibold tabular-nums text-ink focus:outline-none focus:border-accent"
+                      className="flex-1 min-w-0"
                     />
                     <Button type="submit" variant="primary" size="sm">
                       Go
@@ -1118,12 +708,12 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                     </span>
                     <p className="text-xs font-semibold text-ink">Sajdah &amp; Mushaf Guide</p>
                   </div>
-                  <span className="text-[10px] font-medium text-ink-muted tabular-nums">
+                  <span className="type-micro font-medium">
                     {SAJDAH_REGISTRY.length} verses
                   </span>
                 </div>
 
-                <div className="space-y-1 text-[11px] text-ink-muted leading-relaxed">
+                <div className="space-y-1 type-micro leading-relaxed">
                   <p>
                     <strong className="text-gold">۩ Sajdah al-Tilawah:</strong> Tap{' '}
                     <span className="font-serif text-gold font-semibold">۩</span> beside a
@@ -1140,7 +730,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                 </div>
 
                 <div className="pt-1 border-t border-hairline space-y-1.5">
-                  <p className="text-[11px] font-semibold text-ink-muted">
+                  <p className="type-micro font-semibold">
                     Quick Sajdah Guidance
                   </p>
                   <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5">
@@ -1152,7 +742,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                           setSajdahHintOpen(false);
                           onOpenSajdah(item);
                         }}
-                        className="px-2 py-1 rounded-[var(--ds-radius-control)] border border-gold/30 bg-gold/10 hover:bg-gold/20 text-[11px] font-medium text-ink tabular-nums whitespace-nowrap transition-colors"
+                        className="px-2 py-1 rounded-[var(--ds-radius-control)] border border-gold/30 bg-gold/10 hover:bg-gold/20 type-micro font-medium text-ink tabular-nums whitespace-nowrap transition-colors"
                       >
                         <span className="text-gold mr-1">۩</span>
                         {item.surahName} {item.verseKey}
@@ -1172,7 +762,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                   setJumpOpen((prev) => !prev);
                 }}
                 aria-label={`Current Mushaf page ${activeVisiblePage} of 604, Juz ${activePageMeta.juzNumber}${activePageMeta.hizbNumber ? `, Hizb ${activePageMeta.hizbNumber}` : ''}. Click to jump to a page.`}
-                className="min-h-[44px] sm:min-h-[38px] pl-3 pr-2.5 py-1.5 hover:bg-subtle/70 inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-ink tabular-nums whitespace-nowrap transition-colors"
+                className="min-h-[44px] sm:min-h-[38px] pl-3 pr-2.5 py-1.5 hover:bg-subtle/70 inline-flex items-center gap-1.5 type-micro sm:text-xs text-ink tabular-nums whitespace-nowrap transition-colors"
               >
                 <BookOpenText className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" />
                 <span>

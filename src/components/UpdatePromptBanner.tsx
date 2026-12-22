@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowSquareOut, ArrowUp, X } from '@phosphor-icons/react';
+import { ArrowUp, X } from '@phosphor-icons/react';
 import { isValidHttpsUrl } from '../services/subscriptionCatalogService';
 import {
   APP_VERSION,
   evaluateUpdateStatus,
   type PlatformVersionPolicy,
 } from '../utils/appVersion';
-import { BottomSheet } from './ui';
+import { BottomSheet, IconButton, LinkButton } from './ui';
 
 export interface UpdatePromptBannerProps {
   policy: PlatformVersionPolicy | null | undefined;
@@ -64,7 +64,7 @@ export const UpdatePromptBanner: React.FC<UpdatePromptBannerProps> = ({
                 Update available · v{policy.latestVersion}
               </p>
               {policy.releaseNotes && (
-                <p className="text-[11px] text-ink-muted line-clamp-2 sm:truncate">
+                <p className="type-micro line-clamp-2 sm:truncate">
                   {policy.releaseNotes}
                 </p>
               )}
@@ -73,24 +73,22 @@ export const UpdatePromptBanner: React.FC<UpdatePromptBannerProps> = ({
 
           <div className="flex items-center gap-1.5 shrink-0">
             {updateUrlValid && (
-              <a
+              <LinkButton
                 href={policy.updateUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 rounded-[var(--ds-radius-control)] bg-accent text-white text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+                variant="primary"
+                size="sm"
+                showExternalIcon
               >
-                <span>Update</span>
-                <ArrowSquareOut className="w-3.5 h-3.5 shrink-0" />
-              </a>
+                Update
+              </LinkButton>
             )}
-            <button
-              type="button"
-              onClick={() => setDismissedVersion(policy.latestVersion)}
+            <IconButton
               aria-label="Dismiss update banner"
-              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[var(--ds-radius-control)] text-ink-muted hover:text-ink hover:bg-subtle transition-colors"
+              onClick={() => setDismissedVersion(policy.latestVersion)}
+              className="text-ink-muted hover:text-ink hover:bg-subtle"
             >
               <X className="w-4 h-4" />
-            </button>
+            </IconButton>
           </div>
         </div>
       </div>
@@ -115,15 +113,15 @@ export const UpdatePromptBanner: React.FC<UpdatePromptBannerProps> = ({
       }
       footer={
         updateUrlValid ? (
-          <a
+          <LinkButton
             href={policy.updateUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-[var(--ds-radius-control)] bg-accent text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+            variant="primary"
+            size="md"
+            fullWidth
+            showExternalIcon
           >
-            <span>Update to v{policy.latestVersion}</span>
-            <ArrowSquareOut className="w-4 h-4 shrink-0" />
-          </a>
+            Update to v{policy.latestVersion}
+          </LinkButton>
         ) : (
           <p className="text-xs text-center text-ink-muted">
             Please refresh or update Nimat from your device store.

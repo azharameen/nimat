@@ -1,5 +1,4 @@
 import React from 'react';
-import { Check } from '@phosphor-icons/react';
 import { RECITERS, TRANSLATION_EDITIONS } from '../../data/surahs';
 import { QURAN_LAYOUT_OPTIONS } from '../../services/readingHelpers';
 import type {
@@ -12,8 +11,12 @@ import {
   AtmosphereThemePicker,
   BottomSheet,
   Button,
+  Checkbox,
+  FormField,
   SegmentedTabs,
+  Select,
   SettingToggleRow,
+  Slider,
 } from '../ui';
 
 const SCRIPT_OPTIONS: ReadonlyArray<{ id: ReadingScript; label: string }> = [
@@ -118,20 +121,23 @@ export const DisplaySettingsDrawer: React.FC<{
 
         {/* Independent Arabic & Translation Font Sliders */}
         <div className="space-y-4">
-          <div>
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <label htmlFor="sheet-arabic-size" className="font-medium text-ink-muted">
+          <FormField
+            label={
+              <>
                 Arabic Script Size{' '}
-                <span className="text-[10px] text-accent">
+                <span className="type-micro font-normal text-accent">
                   {preferences.elderComfort ? '(Elder Comfort min 34px)' : '(Default: 30px)'}
                 </span>
-              </label>
-              <div className="flex items-center gap-2">
+              </>
+            }
+            htmlFor="sheet-arabic-size"
+            labelTrailing={
+              <span className="inline-flex items-center gap-2">
                 {preferences.arabicFontSize !== 30 && (
                   <button
                     type="button"
                     onClick={() => onUpdatePreferences({ arabicFontSize: 30 })}
-                    className="text-[11px] font-semibold text-accent hover:underline"
+                    className="type-micro font-semibold text-accent hover:underline"
                   >
                     Reset to 30px
                   </button>
@@ -142,17 +148,23 @@ export const DisplaySettingsDrawer: React.FC<{
                     : preferences.arabicFontSize}
                   px
                 </span>
-              </div>
-            </div>
-            <input
+              </span>
+            }
+          >
+            <Slider
               id="sheet-arabic-size"
-              type="range"
               min={24}
               max={46}
               step={2}
               value={preferences.arabicFontSize}
-              onChange={(e) => onUpdatePreferences({ arabicFontSize: Number(e.target.value) })}
-              className="w-full h-2 accent-accent"
+              onChange={(val) => onUpdatePreferences({ arabicFontSize: val })}
+              formatValue={(val) => `${preferences.elderComfort ? Math.max(val, 34) : val}px`}
+              marks={[
+                { value: 24, label: '24' },
+                { value: 30, label: '30' },
+                { value: 38, label: '38' },
+                { value: 46, label: '46' },
+              ]}
             />
             <p
               dir="rtl"
@@ -163,43 +175,49 @@ export const DisplaySettingsDrawer: React.FC<{
             >
               بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
             </p>
-          </div>
+          </FormField>
 
-          <div>
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <label htmlFor="sheet-trans-size" className="font-medium text-ink-muted">
+          <FormField
+            label={
+              <>
                 Translation Size
                 {preferences.elderComfort && (
-                  <span className="text-[10px] text-accent"> (Elder min 17px)</span>
+                  <span className="type-micro font-normal text-accent"> (Elder min 17px)</span>
                 )}
-              </label>
+              </>
+            }
+            htmlFor="sheet-trans-size"
+            labelTrailing={
               <span className="font-semibold tabular-nums text-ink">
                 {preferences.elderComfort
                   ? Math.max(preferences.translationFontSize, 17)
                   : preferences.translationFontSize}
                 px
               </span>
-            </div>
-            <input
+            }
+          >
+            <Slider
               id="sheet-trans-size"
-              type="range"
               min={14}
               max={22}
               step={1}
               value={preferences.translationFontSize}
-              onChange={(e) =>
-                onUpdatePreferences({ translationFontSize: Number(e.target.value) })
-              }
-              className="w-full h-2 accent-accent"
+              onChange={(val) => onUpdatePreferences({ translationFontSize: val })}
+              formatValue={(val) => `${preferences.elderComfort ? Math.max(val, 17) : val}px`}
+              marks={[
+                { value: 14, label: '14' },
+                { value: 18, label: '18' },
+                { value: 22, label: '22' },
+              ]}
             />
-          </div>
+          </FormField>
         </div>
 
         {/* Curated Multi-Translation Picker (up to 3 simultaneous) */}
         <div>
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-medium text-ink-muted">Translations (Compare up to 3)</p>
-            <span className="text-[11px] font-semibold text-accent tabular-nums">
+            <span className="type-micro font-semibold text-accent tabular-nums">
               {selectedIds.length} / 3 active
             </span>
           </div>
@@ -207,32 +225,14 @@ export const DisplaySettingsDrawer: React.FC<{
             {TRANSLATION_EDITIONS.map((ed) => {
               const active = selectedIds.includes(ed.id);
               return (
-                <button
+                <Checkbox
                   key={ed.id}
-                  type="button"
-                  onClick={() => handleToggleTranslation(ed.id)}
-                  className={`w-full min-h-[46px] px-3.5 py-2 rounded-[var(--ds-radius-control)] border text-left flex items-center justify-between gap-3 transition-colors ${
-                    active
-                      ? 'bg-accent/10 border-accent/40 text-ink'
-                      : 'bg-surface border-hairline hover:border-hairline-strong text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink truncate">{ed.name}</p>
-                    <p className="text-[11px] text-ink-muted truncate">
-                      {ed.language} · {ed.author}
-                    </p>
-                  </div>
-                  <span
-                    className={`w-5 h-5 rounded-[var(--ds-radius-inset)] border flex items-center justify-center shrink-0 ${
-                      active
-                        ? 'bg-accent border-transparent text-accent-ink'
-                        : 'border-hairline-strong'
-                    }`}
-                  >
-                    {active && <Check className="w-3.5 h-3.5" weight="bold" />}
-                  </span>
-                </button>
+                  variant="card"
+                  checked={active}
+                  onChange={() => handleToggleTranslation(ed.id)}
+                  label={ed.name}
+                  description={`${ed.language} · ${ed.author}`}
+                />
               );
             })}
           </div>
@@ -303,23 +303,19 @@ export const DisplaySettingsDrawer: React.FC<{
         </div>
 
         {/* Reciter Picker */}
-        <div>
-          <label htmlFor="sheet-reciter" className="block text-xs font-medium text-ink-muted mb-2">
-            Audio Reciter
-          </label>
-          <select
+        <FormField label="Audio Reciter" htmlFor="sheet-reciter">
+          <Select
             id="sheet-reciter"
+            sheetTitle="Audio Reciter"
             value={preferences.reciter}
-            onChange={(e) => onUpdatePreferences({ reciter: e.target.value as ReciterId })}
-            className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2.5 text-sm text-ink"
-          >
-            {RECITERS.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name} — {r.style}
-              </option>
-            ))}
-          </select>
-        </div>
+            onValueChange={(val) => onUpdatePreferences({ reciter: val as ReciterId })}
+            options={RECITERS.map((r) => ({
+              value: r.id,
+              label: r.name,
+              description: r.style,
+            }))}
+          />
+        </FormField>
       </div>
     </BottomSheet>
   );

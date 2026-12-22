@@ -32,7 +32,7 @@ const SingleTranslationView: React.FC<{
   return (
     <div className="space-y-1.5">
       {showAttribution && (
-        <p className="text-[11px] font-medium text-ink-muted">
+        <p className="type-micro font-medium">
           {translation.name} · {translation.language}
         </p>
       )}
@@ -52,7 +52,7 @@ const SingleTranslationView: React.FC<{
                 type="button"
                 onClick={() => void handleToggleFootnote(seg.id)}
                 aria-expanded={openFootnoteId === seg.id}
-                className={`px-1 py-0.5 rounded text-[10px] font-semibold tabular-nums transition-colors ${
+                className={`px-1 py-0.5 rounded type-micro text-inherit font-semibold tabular-nums transition-colors ${
                   openFootnoteId === seg.id
                     ? 'bg-accent text-accent-ink'
                     : 'bg-subtle text-accent hover:bg-accent/15'

@@ -126,7 +126,7 @@ export const MasnoonDuaLibrary: React.FC<MasnoonDuaLibraryProps> = ({ initialQue
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">{dua.title}</p>
-                    <p className="mt-0.5 text-[11px] text-ink-muted">
+                    <p className="mt-0.5 type-micro">
                       {dua.category} · {dua.source} · {dua.grade}
                       {dua.repeatCount && dua.repeatCount > 1 ? ` · ${dua.repeatCount}×` : ''}
                     </p>
@@ -209,7 +209,7 @@ export const MasnoonDuaLibrary: React.FC<MasnoonDuaLibraryProps> = ({ initialQue
                   {dua.translation}
                 </p>
                 {dua.occasionNote && (
-                  <p className="mt-1 text-[11px] text-ink-muted/85 italic">{dua.occasionNote}</p>
+                  <p className="mt-1 type-micro text-ink-muted/85 italic">{dua.occasionNote}</p>
                 )}
               </div>
             );

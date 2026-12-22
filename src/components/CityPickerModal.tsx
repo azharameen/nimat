@@ -89,7 +89,7 @@ export const CityPickerModal: React.FC = () => {
         <div className="min-w-0">
           <p className="text-xs font-semibold truncate">{city.name}</p>
           <p
-            className={`mt-0.5 text-[11px] truncate tabular-nums ${
+            className={`mt-0.5 type-micro text-inherit truncate tabular-nums ${
               selected ? 'text-accent-ink/80' : 'text-ink-muted'
             }`}
           >
@@ -114,7 +114,7 @@ export const CityPickerModal: React.FC = () => {
       maxHeightClass="max-h-[88dvh]"
       footer={
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[11px] text-ink-muted truncate tabular-nums">
+          <p className="type-micro truncate tabular-nums">
             {GLOBAL_CITIES.length} global cities across world timezones
           </p>
           <Button variant="secondary" size="sm" onClick={closeLocationPicker}>

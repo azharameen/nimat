@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
+import { Kbd } from './DisplayPrimitives';
 import { GENTLE_EASE } from './motionTokens';
 
 export interface TooltipProps {
@@ -194,13 +195,13 @@ export const Tooltip: React.FC<TooltipProps> = ({
                   animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.13, ease: GENTLE_EASE }}
-                  className="max-w-[min(280px,calc(100vw-24px))] px-2.5 py-1.5 rounded-[var(--ds-radius-inset)] bg-ink text-canvas shadow-lg text-[11px] font-medium leading-snug flex items-center gap-2"
+                  className="max-w-[min(280px,calc(100vw-24px))] px-2.5 py-1.5 rounded-[var(--ds-radius-inset)] bg-ink text-canvas shadow-lg type-micro font-medium leading-snug flex items-center gap-2"
                 >
                   <span className="break-words">{content}</span>
                   {shortcut && (
-                    <kbd className="px-1.5 py-0.5 rounded bg-canvas/15 text-canvas/90 font-mono text-[10px] leading-none shrink-0">
+                    <Kbd size="sm" tone="inverse">
                       {shortcut}
-                    </kbd>
+                    </Kbd>
                   )}
                 </m.div>
               </div>

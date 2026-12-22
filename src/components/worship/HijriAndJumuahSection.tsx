@@ -20,7 +20,7 @@ import {
   type HijriDateInfo,
 } from '../../services/hijriCalendar';
 import { resolveLocationTimeZone } from '../../services/prayerService';
-import { Button, ProgressTrack, SurfaceCard } from '../ui';
+import { Button, IconButton, ProgressTrack, SurfaceCard } from '../ui';
 
 const WEEKDAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -141,29 +141,23 @@ export const HijriAndJumuahSection: React.FC<{
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => shiftMonth(-1)}
+            <IconButton
               aria-label="Previous Hijri month"
-              className="min-w-[40px] min-h-[40px] rounded-[var(--ds-radius-control)] border border-hairline bg-canvas hover:border-accent/45 inline-flex items-center justify-center text-ink"
+              onClick={() => shiftMonth(-1)}
+              className="border border-hairline bg-canvas hover:border-accent/45 text-ink"
             >
               <CaretLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={resetToToday}
-              className="min-h-[40px] px-3 rounded-[var(--ds-radius-control)] border border-hairline bg-canvas hover:border-accent/45 text-xs font-medium text-ink"
-            >
+            </IconButton>
+            <Button variant="secondary" size="sm" onClick={resetToToday}>
               Today
-            </button>
-            <button
-              type="button"
-              onClick={() => shiftMonth(1)}
+            </Button>
+            <IconButton
               aria-label="Next Hijri month"
-              className="min-w-[40px] min-h-[40px] rounded-[var(--ds-radius-control)] border border-hairline bg-canvas hover:border-accent/45 inline-flex items-center justify-center text-ink"
+              onClick={() => shiftMonth(1)}
+              className="border border-hairline bg-canvas hover:border-accent/45 text-ink"
             >
               <CaretRight className="w-4 h-4" />
-            </button>
+            </IconButton>
             {headerExtra}
           </div>
         </div>
@@ -174,7 +168,7 @@ export const HijriAndJumuahSection: React.FC<{
             {WEEKDAY_HEADERS.map((w) => (
               <div
                 key={w}
-                className={`text-center text-[10px] font-semibold py-1 ${
+                className={`text-center type-micro text-inherit font-semibold py-1 ${
                   w === 'Fri' ? 'text-accent' : 'text-ink-muted'
                 }`}
               >
@@ -251,7 +245,7 @@ export const HijriAndJumuahSection: React.FC<{
             <p className="text-xs font-semibold text-ink tabular-nums">
               {activeDay.weekdayShort}, {activeDay.formatted} · {activeDay.dateKey}
             </p>
-            <p className="text-[11px] text-ink-muted">
+            <p className="type-micro">
               {(() => {
                 const combined = [
                   ...activeDay.specialEvents,
@@ -273,7 +267,7 @@ export const HijriAndJumuahSection: React.FC<{
               </Button>
             )}
             <div className="flex items-center gap-1 border border-hairline rounded-[var(--ds-radius-control)] bg-canvas px-1.5 py-0.5">
-              <span className="text-[10px] text-ink-muted px-1">Sighting:</span>
+              <span className="type-micro px-1">Sighting:</span>
               <button
                 type="button"
                 aria-label="Decrease Hijri offset"
@@ -285,7 +279,7 @@ export const HijriAndJumuahSection: React.FC<{
               >
                 <Minus className="w-3 h-3" />
               </button>
-              <span className="text-[11px] font-semibold tabular-nums min-w-[24px] text-center text-ink">
+              <span className="type-micro font-semibold tabular-nums min-w-[24px] text-center text-ink">
                 {hijriOffset >= 0 ? `+${hijriOffset}` : hijriOffset}d
               </span>
               <button
@@ -319,17 +313,18 @@ export const HijriAndJumuahSection: React.FC<{
             <h3 className="mt-0.5 type-heading font-semibold text-ink">
               Friday Sunnah Checklist
             </h3>
-            <p className="text-[11px] text-ink-muted tabular-nums">
+            <p className="type-micro">
               {jumuahDoneCount} of {JUMUAH_CHECKLIST_ITEMS.length} completed · Week of {weekKey}
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setJumuahExpanded((v) => !v)}
-            className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-[var(--ds-radius-control)] border border-hairline bg-canvas text-xs font-medium text-ink hover:border-accent/45 shrink-0"
+            className="shrink-0"
           >
             {jumuahExpanded ? 'Collapse' : 'Open List'}
-          </button>
+          </Button>
         </div>
 
         <ProgressTrack
@@ -361,7 +356,7 @@ export const HijriAndJumuahSection: React.FC<{
                     >
                       {item.title}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-ink-muted leading-snug">
+                    <p className="mt-0.5 type-micro leading-snug">
                       {item.subtitle} · {item.source}
                     </p>
                   </div>

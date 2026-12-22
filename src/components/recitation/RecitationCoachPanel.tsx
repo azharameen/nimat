@@ -1,12 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowCounterClockwise,
-  CheckCircle,
   ClosedCaptioning,
   Lock,
   Microphone,
-  Pause,
-  Play,
   SlidersHorizontal,
   Sparkle,
   SpeakerHigh,
@@ -19,9 +16,6 @@ import { useEntitlements } from '../../hooks/useEntitlements';
 import {
   AiApiError,
   MAX_RECORDING_SECONDS,
-  RECITATION_LANGUAGE_OPTIONS,
-  RECITATION_PACE_OPTIONS,
-  RECITATION_VOICE_OPTIONS,
   analyzeRecitationAudio,
   appendRecitationHistory,
   blobToBase64,
@@ -39,7 +33,10 @@ import type {
   RecitationPracticeTarget,
   RecitationVoiceName,
 } from '../../types/app';
-import { AlertBanner, Button, Select } from '../ui';
+import { AlertBanner, Button, SurfaceCard } from '../ui';
+import { RecitationFeedbackReport } from './RecitationFeedbackReport';
+import { RecitationScripturePlate, type RecitationTextDisplayMode } from './RecitationScripturePlate';
+import { RecitationVoiceSettingsPanel } from './RecitationVoiceSettingsPanel';
 import { SignInBenefitsCard } from './SignInBenefitsCard';
 
 interface RecitationCoachPanelProps {
@@ -103,7 +100,7 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
   const [isPlayingReference, setIsPlayingReference] = useState(false);
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
   const [micPermissionState, setMicPermissionState] = useState<PermissionState | 'unknown'>('unknown');
-  const [textDisplayMode, setTextDisplayMode] = useState<'full' | 'blur' | 'first_word'>('full');
+  const [textDisplayMode, setTextDisplayMode] = useState<RecitationTextDisplayMode>('full');
   const [revealedWordIndices, setRevealedWordIndices] = useState<number[]>([]);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -654,13 +651,13 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
 
   if (!recitation.enabled) {
     return (
-      <div className="p-6 rounded-[var(--ds-radius-card)] bg-surface border border-hairline text-center space-y-2">
+      <SurfaceCard padding="none" className="p-6 text-center space-y-2">
         <Microphone className="w-7 h-7 text-ink-muted mx-auto" />
         <p className="text-sm font-semibold text-ink">AI Recitation Tutor is temporarily paused</p>
         <p className="text-xs text-ink-muted max-w-md mx-auto">
           Your Quran reader, audio recitations, and Hadith library remain 100% available.
         </p>
-      </div>
+      </SurfaceCard>
     );
   }
 
@@ -781,269 +778,45 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
 
       {/* Expandable Voice Persona & Feedback Language Options */}
       {showVoiceSettings && (
-        <div className="p-4 rounded-[var(--ds-radius-card)] bg-subtle border border-hairline grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label
-                htmlFor="recitation-voice-select"
-                className="block text-[11px] font-semibold text-ink-muted"
-              >
-                Teacher Voice Persona
-              </label>
-              {!personas.canUse && catalog.premiumMembershipEnabled && (
-                <button
-                  type="button"
-                  onClick={() => openMembershipModal('ai_recitation_personas')}
-                  className="text-[11px] font-semibold text-accent hover:underline inline-flex items-center gap-1"
-                >
-                  <Lock className="w-3 h-3" />
-                  <span>Unlock all 5</span>
-                </button>
-              )}
-            </div>
-            <Select
-              id="recitation-voice-select"
-              value={effectiveVoiceName}
-              onChange={(e) => {
-                const chosen = e.target.value as RecitationVoiceName;
-                if (!personas.canUse && chosen !== 'Kore') {
-                  if (catalog.premiumMembershipEnabled) {
-                    openMembershipModal('ai_recitation_personas');
-                  }
-                  return;
-                }
-                updatePreferences({ recitationVoiceName: chosen });
-              }}
-              disabled={!voice.enabled}
-            >
-              {RECITATION_VOICE_OPTIONS.map((opt) => {
-                const locked = !personas.canUse && opt.id !== 'Kore';
-                return (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label} — {opt.descriptor}
-                    {locked ? ' (Plus)' : ''}
-                  </option>
-                );
-              })}
-            </Select>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label
-                htmlFor="recitation-language-select"
-                className="block text-[11px] font-semibold text-ink-muted"
-              >
-                Coaching Language
-              </label>
-              {!bilingual.canUse && catalog.premiumMembershipEnabled && (
-                <button
-                  type="button"
-                  onClick={() => openMembershipModal('ai_recitation_bilingual')}
-                  className="text-[11px] font-semibold text-accent hover:underline inline-flex items-center gap-1"
-                >
-                  <Lock className="w-3 h-3" />
-                  <span>Arabic &amp; Bilingual · Plus</span>
-                </button>
-              )}
-            </div>
-            <Select
-              id="recitation-language-select"
-              value={effectiveFeedbackLanguage}
-              onChange={(e) => {
-                const chosen = e.target.value as RecitationFeedbackLanguage;
-                if (!bilingual.canUse && chosen !== 'english') {
-                  if (catalog.premiumMembershipEnabled) {
-                    openMembershipModal('ai_recitation_bilingual');
-                  }
-                  return;
-                }
-                updatePreferences({
-                  recitationFeedbackLanguage: chosen,
-                });
-              }}
-            >
-              {RECITATION_LANGUAGE_OPTIONS.map((opt) => {
-                const locked = !bilingual.canUse && opt.id !== 'english';
-                return (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                    {locked ? ' (Plus)' : ''}
-                  </option>
-                );
-              })}
-            </Select>
-          </div>
-        </div>
+        <RecitationVoiceSettingsPanel
+          effectiveVoiceName={effectiveVoiceName}
+          effectiveFeedbackLanguage={effectiveFeedbackLanguage}
+          voiceEnabled={voice.enabled}
+          personasCanUse={personas.canUse}
+          bilingualCanUse={bilingual.canUse}
+          premiumMembershipEnabled={catalog.premiumMembershipEnabled}
+          onChangeVoice={(chosen) => updatePreferences({ recitationVoiceName: chosen })}
+          onChangeLanguage={(chosen) =>
+            updatePreferences({ recitationFeedbackLanguage: chosen })
+          }
+          onOpenMembership={openMembershipModal}
+        />
       )}
 
       {/* Target Arabic Scripture Plate with Blur-to-Recite Peek & Recitation Pace */}
-      <div className="p-5 rounded-[var(--ds-radius-card)] bg-surface border border-hairline space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-ink-muted truncate">
-              {target.referenceLabel}
-            </p>
-            {target.subtitle && (
-              <p className="text-xs text-ink-muted truncate mt-0.5">{target.subtitle}</p>
-            )}
-          </div>
-          {target.audioUrl && (
-            <button
-              type="button"
-              onClick={toggleReferenceAudio}
-              className="shrink-0 min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-[var(--ds-radius-control)] border border-hairline-strong bg-subtle hover:bg-canvas text-xs font-medium text-ink inline-flex items-center gap-1.5 transition-colors"
-            >
-              {isPlayingReference ? (
-                <>
-                  <Pause className="w-3.5 h-3.5 text-accent" weight="fill" />
-                  <span>Pause Model</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 text-accent" weight="fill" />
-                  <span>Listen First</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Display Mode (Blur-to-Recite) & Recitation Pace Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-hairline text-[11px]">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="font-semibold text-ink-muted mr-1">
-              Mushaf Peek:
-            </span>
-            {(
-              [
-                { id: 'full', label: 'Full Text' },
-                { id: 'blur', label: 'Blur Words' },
-                { id: 'first_word', label: '1st Word Only' },
-              ] as const
-            ).map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => {
-                  setTextDisplayMode(mode.id);
-                  setRevealedWordIndices([]);
-                }}
-                aria-pressed={textDisplayMode === mode.id}
-                className={`min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1 rounded-[var(--ds-radius-inset)] border font-medium transition-colors whitespace-nowrap ${
-                  textDisplayMode === mode.id
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
-            {textDisplayMode !== 'full' && revealedWordIndices.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setRevealedWordIndices([])}
-                className="min-h-[44px] sm:min-h-[30px] px-2.5 sm:px-2 text-accent hover:underline font-medium"
-              >
-                Re-blur
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="font-semibold text-ink-muted mr-1">
-              Pace:
-            </span>
-            {RECITATION_PACE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                title={opt.hint}
-                onClick={() => updatePreferences({ recitationPace: opt.id })}
-                aria-pressed={recitationPace === opt.id}
-                className={`min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1 rounded-[var(--ds-radius-inset)] border font-medium transition-colors whitespace-nowrap ${
-                  recitationPace === opt.id
-                    ? 'bg-accent-soft text-accent border-accent/40 font-semibold'
-                    : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {textDisplayMode === 'full' ? (
-          <p
-            dir="rtl"
-            lang="ar"
-            className={`font-arabic elder-arabic text-right text-ink leading-[2.15] select-text ${
-              compact ? 'text-2xl sm:text-[28px]' : 'text-[28px] sm:text-[34px]'
-            }`}
-          >
-            {target.arabic}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <div
-              dir="rtl"
-              lang="ar"
-              className={`font-arabic elder-arabic text-right leading-[2.2] flex flex-wrap gap-x-2.5 gap-y-1.5 ${
-                compact ? 'text-2xl sm:text-[28px]' : 'text-[28px] sm:text-[34px]'
-              }`}
-            >
-              {target.arabic
-                .trim()
-                .split(/\s+/)
-                .filter(Boolean)
-                .map((word, idx) => {
-                  const isVisible =
-                    (textDisplayMode === 'first_word' && idx === 0) ||
-                    revealedWordIndices.includes(idx);
-                  return (
-                    <button
-                      key={`${idx}_${word}`}
-                      type="button"
-                      onClick={() =>
-                        setRevealedWordIndices((prev) =>
-                          prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx],
-                        )
-                      }
-                      title={isVisible ? 'Tap to blur word' : 'Tap to peek word'}
-                      className={`px-1 rounded-[var(--ds-radius-inset)] transition-all cursor-pointer select-none ${
-                        isVisible
-                          ? 'text-ink'
-                          : 'text-ink/50 blur-[6px] hover:blur-[3px] bg-subtle/40'
-                      }`}
-                    >
-                      {word}
-                    </button>
-                  );
-                })}
-            </div>
-            <p className="text-[11px] text-ink-muted">
-              {textDisplayMode === 'first_word'
-                ? 'Memory check: only the opening word is shown. Tap any blurred word to peek.'
-                : 'Memory check: tap any blurred word individually to peek while reciting.'}
-            </p>
-          </div>
-        )}
-
-        {target.transliteration && (
-          <p className="text-xs italic text-ink-muted leading-relaxed border-t border-hairline pt-3">
-            {target.transliteration}
-          </p>
-        )}
-
-        {target.translation && (
-          <p className="text-xs sm:text-sm elder-body text-ink-muted leading-relaxed border-t border-hairline pt-3">
-            {target.translation}
-          </p>
-        )}
-      </div>
+      <RecitationScripturePlate
+        target={target}
+        compact={compact}
+        isPlayingReference={isPlayingReference}
+        textDisplayMode={textDisplayMode}
+        revealedWordIndices={revealedWordIndices}
+        recitationPace={recitationPace}
+        onToggleReferenceAudio={toggleReferenceAudio}
+        onChangeDisplayMode={(mode) => {
+          setTextDisplayMode(mode);
+          setRevealedWordIndices([]);
+        }}
+        onToggleWordReveal={(idx) =>
+          setRevealedWordIndices((prev) =>
+            prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx],
+          )
+        }
+        onResetRevealedWords={() => setRevealedWordIndices([])}
+        onChangePace={(pace) => updatePreferences({ recitationPace: pace })}
+      />
 
       {/* Recording Control Deck */}
-      <div className="p-5 rounded-[var(--ds-radius-card)] bg-surface border border-hairline space-y-4">
+      <SurfaceCard padding="none" className="p-5 space-y-4">
         {!recitation.canUse && phase !== 'recording' && phase !== 'analyzing' ? (
           recitation.reason === 'auth_required' ? (
             <div className="py-2 space-y-3">
@@ -1178,7 +951,7 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
             </div>
 
             {micPermissionState === 'denied' && phase !== 'recording' && phase !== 'error' && (
-              <p className="text-[11px] text-warning text-center max-w-md">
+              <p className="type-micro text-warning text-center max-w-md">
                 Microphone access is currently blocked in browser site settings. Allow microphone
                 access for this site before reciting.
               </p>
@@ -1192,7 +965,7 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
                   voice.canUse &&
                   !voice.isUnlimited &&
                   voice.remainingToday <= 1)) && (
-                <div className="w-full max-w-md rounded-[var(--ds-radius-control)] border border-gold/40 bg-subtle px-3 py-2 text-[11px] sm:text-xs text-ink flex flex-wrap items-center justify-between gap-2">
+                <div className="w-full max-w-md rounded-[var(--ds-radius-control)] border border-gold/40 bg-subtle px-3 py-2 type-micro sm:text-xs text-ink flex flex-wrap items-center justify-between gap-2">
                   <span className="tabular-nums">
                     {!recitation.isUnlimited && recitation.remainingToday <= 1 ? (
                       <>
@@ -1231,7 +1004,7 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
             {/* Optional Live Browser Arabic Caption while recording */}
             {phase === 'recording' && recitationCaptionsEnabled && (
               <div className="w-full pt-3 border-t border-hairline">
-                <p className="text-[11px] font-semibold text-ink-muted mb-1">
+                <p className="type-micro font-semibold mb-1">
                   Live Captions
                 </p>
                 <p
@@ -1245,7 +1018,7 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
             )}
           </div>
         )}
-      </div>
+      </SurfaceCard>
 
       {/* Error State */}
       {phase === 'error' && errorMessage && (
@@ -1263,166 +1036,20 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
 
       {/* Teacher Evaluation & Coaching Report */}
       {phase === 'result' && feedback && (
-        <div className="space-y-4 animate-fade-in">
-          {/* Score Strip */}
-          <div className="rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-accent" weight="fill" />
-                <span className="text-sm font-semibold text-ink">{feedback.verdict}</span>
-              </div>
-              <span className="text-xs text-ink-muted tabular-nums">
-                Overall {feedback.overallScore}%
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
-              {[
-                { label: 'Overall', value: feedback.overallScore },
-                {
-                  label: target.kind === 'quran' ? 'Tajweed' : 'Harakat',
-                  value: feedback.tajweedScore,
-                },
-                { label: 'Makharij', value: feedback.makharijScore },
-                { label: 'Fluency', value: feedback.fluencyScore },
-              ].map((metric) => (
-                <div key={metric.label} className="px-4 py-3.5 text-center">
-                  <p className="text-[11px] font-medium text-ink-muted">
-                    {metric.label}
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-semibold text-ink tabular-nums">
-                    {metric.value}
-                    <span className="text-xs font-normal text-ink-muted">%</span>
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Spoken Teacher Voice + Captions Card */}
-          <div className="p-5 rounded-[var(--ds-radius-card)] bg-surface border border-hairline space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-accent">
-                  Personal Teacher Feedback
-                </p>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Voice: {effectiveVoiceName} · {effectiveVoiceOn ? 'Audio enabled' : 'Audio muted'}
-                </p>
-              </div>
-
-              {voice.enabled && (
-                <Button
-                  variant={isPlayingTeacherVoice ? 'primary' : 'secondary'}
-                  size="sm"
-                  disabled={synthesizingVoice}
-                  onClick={() => void handleToggleTeacherVoicePlayback()}
-                >
-                  {isPlayingTeacherVoice ? (
-                    <>
-                      <Pause className="w-3.5 h-3.5" weight="fill" />
-                      <span>Pause Teacher</span>
-                    </>
-                  ) : (
-                    <>
-                      {!voice.canUse && !teacherAudioBase64 ? (
-                        <Lock className="w-3.5 h-3.5 text-accent" />
-                      ) : (
-                        <SpeakerHigh className="w-3.5 h-3.5" weight="fill" />
-                      )}
-                      <span>
-                        {synthesizingVoice
-                          ? 'Preparing Voice…'
-                          : teacherAudioBase64
-                            ? 'Play Voice Feedback'
-                            : !voice.canUse
-                              ? 'Unlock Voice Feedback'
-                              : 'Speak Feedback'}
-                      </span>
-                    </>
-                  )}
-                </Button>
-              )}
-            </div>
-
-            {voiceNotice && (
-              <p className="text-xs text-ink-muted">{voiceNotice}</p>
-            )}
-
-            {recitationCaptionsEnabled ? (
-              <div className="space-y-3 pt-1">
-                <p className="text-sm elder-body text-ink leading-relaxed">
-                  {feedback.spokenFeedbackScript || feedback.encouragement}
-                </p>
-
-                {feedback.heardTranscript && (
-                  <div className="pt-3 border-t border-hairline">
-                    <p className="text-[11px] font-semibold text-ink-muted mb-1">
-                      What the Teacher Heard
-                    </p>
-                    <p
-                      dir="rtl"
-                      lang="ar"
-                      className="font-arabic elder-arabic text-xl text-ink text-right leading-[1.9]"
-                    >
-                      {feedback.heardTranscript}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-ink-muted italic">
-                Written captions are hidden. Toggle &ldquo;Captions On&rdquo; above to read the
-                teacher&apos;s transcript.
-              </p>
-            )}
-          </div>
-
-          {/* Specific Word Corrections */}
-          {feedback.corrections.length > 0 && (
-            <div className="rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-hidden">
-              <div className="px-5 py-3 border-b border-hairline">
-                <p className="text-xs font-semibold text-ink-muted">
-                  Focus Points ({feedback.corrections.length})
-                </p>
-              </div>
-              <div className="divide-y divide-hairline">
-                {feedback.corrections.map((item, idx) => (
-                  <div key={`${item.word}_${idx}`} className="px-5 py-4 space-y-1.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span
-                        dir="rtl"
-                        lang="ar"
-                        className="font-arabic elder-arabic text-2xl text-ink leading-relaxed"
-                      >
-                        {item.word}
-                      </span>
-                      <span className="text-[11px] font-semibold text-accent">
-                        {item.category}
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm elder-body text-ink leading-relaxed">{item.issue}</p>
-                    <p className="text-xs elder-body text-ink-muted leading-relaxed">
-                      <strong className="text-ink font-medium">How to practice:</strong> {item.tip}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Next Practice Drill */}
-          {feedback.nextPracticeDrill && (
-            <div className="p-4 rounded-[var(--ds-radius-card)] bg-subtle border border-hairline space-y-1">
-              <p className="text-xs font-semibold text-ink-muted">
-                Recommended Next Drill
-              </p>
-              <p className="text-xs sm:text-sm elder-body text-ink leading-relaxed">
-                {feedback.nextPracticeDrill}
-              </p>
-            </div>
-          )}
-        </div>
+        <RecitationFeedbackReport
+          target={target}
+          feedback={feedback}
+          effectiveVoiceName={effectiveVoiceName}
+          effectiveVoiceOn={effectiveVoiceOn}
+          voiceEnabled={voice.enabled}
+          voiceCanUse={voice.canUse}
+          isPlayingTeacherVoice={isPlayingTeacherVoice}
+          synthesizingVoice={synthesizingVoice}
+          teacherAudioBase64={teacherAudioBase64}
+          voiceNotice={voiceNotice}
+          captionsEnabled={recitationCaptionsEnabled}
+          onToggleTeacherVoicePlayback={() => void handleToggleTeacherVoicePlayback()}
+        />
       )}
     </div>
   );

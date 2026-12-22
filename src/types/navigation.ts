@@ -1,0 +1,221 @@
+import type { IslamicEventItem } from '../data/islamicEvents';
+import type { BillingCycle, MembershipStatus, MembershipTier } from './entitlements';
+import type {
+  BookmarkFolder,
+  BookmarkItem,
+  DailyGoalUnit,
+  HifzCard,
+  PinnedVerse,
+  ReadingLayout,
+  ReadingScript,
+  RecitationFeedbackLanguage,
+  RecitationMistakeEntry,
+  RecitationPace,
+  RecitationVoiceName,
+  ReciterId,
+  ReflectionNote,
+} from './quran';
+import type {
+  AsrMadhab,
+  CityLocation,
+  DailyDhikrStat,
+  DailySalahRecord,
+  FastingEntry,
+  JumuahChecklistState,
+  PrayerMethodKey,
+  QadaCounts,
+} from './worship';
+
+export type AppTab =
+  | 'home'
+  | 'read'
+  | 'quran'
+  | 'hadith'
+  | 'hifz'
+  | 'recitation'
+  | 'worship'
+  | 'learn'
+  | 'scholar'
+  | 'hub'
+  | 'admin';
+
+export type ThemeMode =
+  | 'mushaf'
+  | 'light'
+  | 'sepia'
+  | 'sage'
+  | 'elder'
+  | 'kids'
+  | 'dark'
+  | 'oled';
+
+export interface UserPreferences {
+  theme: ThemeMode;
+  script: ReadingScript;
+  layout: ReadingLayout;
+  arabicFontSize: number; // 24..46
+  translationFontSize: number; // 14..22
+  translationIds: number[]; // max 3
+  showTranslation: boolean;
+  showTranslationInMushaf: boolean;
+  showTransliteration: boolean;
+  autoScrollAudio: boolean;
+  wordAudioOnTap: boolean;
+  preferredTafsirId: number;
+  reciter: ReciterId;
+  playbackSpeed: number;
+  prayerMethod: PrayerMethodKey;
+  asrMadhab: AsrMadhab;
+  prayerOffsets: {
+    fajr: number;
+    dhuhr: number;
+    asr: number;
+    maghrib: number;
+    isha: number;
+  };
+  location: CityLocation;
+  locationConfirmed?: boolean;
+  dailyGoalUnit: DailyGoalUnit;
+  dailyGoalTarget: number;
+  khatamTargetDays: number;
+  bookmarkFolders: BookmarkFolder[];
+  pinnedVerses: PinnedVerse[];
+  telemetryOptOut: boolean;
+  notificationsEnabled: boolean;
+  prayerReminderMinutes: 0 | 10 | 15;
+  hifzReminderEnabled: boolean;
+  membershipTier: MembershipTier;
+  membershipStatus: MembershipStatus;
+  membershipBillingCycle: BillingCycle;
+  membershipTrialStartedAt: number;
+  membershipTrialEndsAt: number;
+  recitationVoiceEnabled: boolean;
+  recitationCaptionsEnabled: boolean;
+  recitationVoiceName: RecitationVoiceName;
+  recitationFeedbackLanguage: RecitationFeedbackLanguage;
+  recitationPace?: RecitationPace;
+  prayerChimeEnabled?: boolean;
+  mercifulConsistencyEnabled?: boolean;
+  hijriOffsetDays?: number;
+  autoNightMode?: boolean;
+  elderComfort?: boolean;
+  customIslamicEvents?: IslamicEventItem[];
+  disabledEventReminders?: string[];
+}
+
+export interface BannerPayload {
+  id: string;
+  active: boolean;
+  kind: 'seasonal' | 'announcement';
+  title: string;
+  body: string;
+  ctaLabel?: string;
+  ctaTab?: AppTab;
+  ctaSurah?: number;
+}
+
+export type ScholarModelId =
+  | 'gemini-3.5-flash-lite'
+  | 'gemini-4-hydrogen'
+  | 'gemini-4-neon'
+  | 'gemini-4-argon'
+  | 'gemini-4-carbon'
+  | (string & {});
+
+export type ScholarThinkingLevel = 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface RemoteConfigValues {
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  announcementBanner: BannerPayload | null;
+  seasonalBanner: BannerPayload | null;
+  aiScholarEnabled: boolean;
+  aiScholarPrimaryModel: ScholarModelId;
+  aiScholarFallbackModel: ScholarModelId;
+  aiScholarThinkingLevel: ScholarThinkingLevel;
+  aiRecitationModel: ScholarModelId;
+  wordAudioEnabled: boolean;
+  featureFlagWordByWord: boolean;
+  featureFlagOfflineCache: boolean;
+  aiRecitationEnabled: boolean;
+  aiRecitationVoiceEnabled: boolean;
+  aiRecitationFreeDailyQuota: number;
+  premiumMembershipEnabled: boolean;
+  curatedEventsOverlayJson?: string;
+  platformVersionPolicyJson?: string;
+  source: 'remote' | 'default';
+}
+
+export type TelemetryErrorSource =
+  | 'error_boundary'
+  | 'window_error'
+  | 'unhandled_rejection'
+  | 'api_error';
+
+export interface PushRegistrationState {
+  supported: boolean;
+  vapidConfigured: boolean;
+  permission: NotificationPermission | 'unsupported';
+  tokenRegistered: boolean;
+}
+
+export interface ReadingProgress {
+  currentStreak: number;
+  longestStreak: number;
+  lastReadDate: string; // YYYY-MM-DD
+  todayVersesRead: number;
+  todayPagesRead: number;
+  todayMinutesRead: number;
+  recentReadDates: string[]; // last 14 days YYYY-MM-DD
+  lastSurahNumber: number;
+  lastAyahNumber: number;
+  completedJuz: number[]; // 1..30
+  masteredNameIds: number[]; // 1..99
+  aiRecitationCount: number;
+  lastAiRecitationDate: string; // YYYY-MM-DD
+  aiScholarCount: number;
+  lastAiScholarDate: string; // YYYY-MM-DD
+  aiRecitationVoiceCount: number;
+  lastAiRecitationVoiceDate: string; // YYYY-MM-DD
+  dailySalahLogs?: Record<string, DailySalahRecord>;
+  recitationMistakeLog?: RecitationMistakeEntry[];
+  graceDates?: string[];
+  totalHasanatEstimate?: number;
+  fastingLog?: Record<string, FastingEntry>;
+  qadaCounts?: QadaCounts;
+  jumuahCheck?: JumuahChecklistState;
+}
+
+export interface LocalAppState {
+  preferences: UserPreferences;
+  progress: ReadingProgress;
+  bookmarks: BookmarkItem[];
+  hifzCards: HifzCard[];
+  notes: ReflectionNote[];
+  dhikrByDate: Record<string, DailyDhikrStat>;
+  updatedAt: number;
+}
+
+export interface ScholarMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  contextLabel?: string;
+  createdAt: number;
+}
+
+export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ToastItem {
+  id: number;
+  title: string;
+  description?: string;
+  variant: ToastVariant;
+  durationMs: number;
+  action?: ToastAction;
+}

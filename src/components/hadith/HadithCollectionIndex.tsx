@@ -129,14 +129,14 @@ export const HadithCollectionIndex: React.FC<HadithCollectionIndexProps> = ({
               className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-[var(--ds-radius-control)] bg-subtle/70 hover:bg-subtle border border-hairline flex items-center justify-between gap-2 text-left transition-colors active:scale-[0.99] group"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-ink-muted truncate">
+                <p className="type-micro truncate">
                   Reading <span className="font-semibold text-ink">{activeBook.name}</span>
                 </p>
-                <p className="text-[11px] font-medium text-accent truncate tabular-nums">
+                <p className="type-micro font-medium text-accent truncate tabular-nums">
                   Ch. {selectedSection}: {activeSectionMeta?.title ?? 'Opening Chapter'}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent shrink-0 whitespace-nowrap">
+              <span className="inline-flex items-center gap-0.5 type-micro font-semibold text-accent shrink-0 whitespace-nowrap">
                 <span>Chapters</span>
                 <CaretRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
               </span>
@@ -157,7 +157,7 @@ export const HadithCollectionIndex: React.FC<HadithCollectionIndexProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => onChangeTierFilter(opt.id)}
-                    className={`min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-[var(--ds-radius-inset)] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    className={`min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-[var(--ds-radius-inset)] type-micro text-inherit font-medium whitespace-nowrap shrink-0 transition-colors ${
                       selected
                         ? 'bg-accent/12 text-accent font-semibold'
                         : 'text-ink-muted hover:text-ink hover:bg-subtle'
@@ -184,7 +184,7 @@ export const HadithCollectionIndex: React.FC<HadithCollectionIndexProps> = ({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-ink truncate">{activeBook.name}</p>
-                  <p className="text-[11px] text-ink-muted truncate tabular-nums">
+                  <p className="type-micro truncate tabular-nums">
                     {activeBook.tier} · {sections.length}{' '}
                     {sections.length === 1 ? 'chapter' : 'chapters'}
                   </p>
@@ -240,7 +240,7 @@ export const HadithCollectionIndex: React.FC<HadithCollectionIndexProps> = ({
           {filteredSections.length === 0 ? (
             <div className="py-8 px-3 text-center space-y-2">
               <p className="text-xs font-medium text-ink">No matching chapters</p>
-              <p className="text-[11px] text-ink-muted">
+              <p className="type-micro">
                 Try another keyword or clear your chapter filter.
               </p>
               {chapterSearch && (
@@ -265,7 +265,7 @@ export const HadithCollectionIndex: React.FC<HadithCollectionIndexProps> = ({
                       active={active}
                       leading={
                         <span
-                          className={`w-6 h-6 rounded-[var(--ds-radius-inset)] text-[11px] font-semibold tabular-nums flex items-center justify-center ${
+                          className={`w-6 h-6 rounded-[var(--ds-radius-inset)] type-micro text-inherit font-semibold tabular-nums flex items-center justify-center ${
                             active
                               ? 'bg-accent text-accent-ink'
                               : 'bg-subtle text-ink-muted'
@@ -287,7 +287,7 @@ export const HadithCollectionIndex: React.FC<HadithCollectionIndexProps> = ({
               </ListContainer>
 
               {sections.length === 1 && (
-                <div className="pt-2 px-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                <div className="pt-2 px-1 flex items-center justify-between gap-2 type-micro">
                   <span>Complete anthology in a single volume.</span>
                   <button
                     type="button"

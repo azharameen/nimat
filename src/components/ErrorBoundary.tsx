@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, SurfaceCard } from './ui';
 import { reportWebError } from '../services/firebaseTelemetry';
 
 interface ErrorBoundaryState {
@@ -45,7 +46,7 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="min-h-dvh flex items-center justify-center bg-canvas p-6">
-          <div className="max-w-md w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline p-8 text-center">
+          <SurfaceCard padding="none" className="max-w-md w-full p-8 text-center">
             <h2 className="type-heading font-semibold text-ink">
               Something paused unexpectedly
             </h2>
@@ -53,22 +54,22 @@ export class ErrorBoundary extends React.Component<
               {this.state.message}
             </p>
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={this.handleReset}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[var(--ds-radius-control)] border border-hairline-strong bg-canvas text-ink text-sm font-medium hover:border-accent/45 transition-colors"
+                className="w-full sm:w-auto"
               >
                 Try Again
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={() => window.location.reload()}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink text-sm font-medium hover:opacity-92 transition-opacity"
+                className="w-full sm:w-auto"
               >
                 Reload App
-              </button>
+              </Button>
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       );
     }

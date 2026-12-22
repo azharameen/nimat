@@ -35,7 +35,18 @@ import type {
   SubscriptionCatalog,
   SubscriptionFeatureItem,
 } from '../../types/app';
-import { AlertBanner, Button, Input, SegmentedTabs, SurfaceCard, Switch } from '../ui';
+import {
+  AlertBanner,
+  Button,
+  ConfirmSheet,
+  FilterChip,
+  FormField,
+  Input,
+  NumberInput,
+  SegmentedTabs,
+  SurfaceCard,
+  Switch,
+} from '../ui';
 import { SubscriptionPlansView } from '../recitation/SubscriptionPlansView';
 
 export interface SubscriptionCatalogConsoleProps {
@@ -189,7 +200,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
 
   if (loading) {
     return (
-      <SurfaceCard className="p-6 text-xs text-ink-muted">
+      <SurfaceCard padding="none" className="p-6 text-xs text-ink-muted">
         Loading operational pricing &amp; quota settings…
       </SurfaceCard>
     );
@@ -198,7 +209,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
   const editorColumn = (
     <div className="space-y-5">
       {/* 1. Master Controls & Trial Policy */}
-      <SurfaceCard className="p-5 sm:p-6 space-y-4">
+      <SurfaceCard padding="none" className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-hairline">
           <Sparkle className="w-5 h-5 text-accent" weight="fill" />
           <div>
@@ -268,46 +279,47 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
             </div>
 
             {catalog.trialEnabled && (
-              <div className="flex items-center gap-2 shrink-0">
-                <label htmlFor="admin-trial-days" className="text-xs text-ink-muted">
-                  Days:
-                </label>
-                <input
+              <FormField label="Trial Days" htmlFor="admin-trial-days" className="shrink-0 w-32">
+                <NumberInput
                   id="admin-trial-days"
-                  type="number"
+                  size="sm"
                   min={1}
                   max={90}
+                  step={1}
                   value={catalog.trialDays}
-                  onChange={(e) =>
+                  onValueChange={(next) =>
                     setCatalog((prev) => ({
                       ...prev,
-                      trialDays: Math.max(1, Math.min(90, Number(e.target.value) || 1)),
+                      trialDays: Math.max(1, Math.min(90, next)),
                     }))
                   }
-                  className="w-20 min-h-[38px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2.5 py-1.5 text-sm font-medium text-ink tabular-nums text-right"
                 />
-              </div>
+              </FormField>
             )}
           </div>
 
           <div className="pt-3 border-t border-hairline">
-            <label htmlFor="admin-promo-banner" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Optional Promo / Ramadan Banner (single line, leave empty to hide)
-            </label>
-            <Input
-              id="admin-promo-banner"
-              type="text"
-              maxLength={160}
-              placeholder="e.g., Ramadan Founding Rate — Plus Core ₹79/mo"
-              value={catalog.promoBanner}
-              onChange={(e) => setCatalog((prev) => ({ ...prev, promoBanner: e.target.value }))}
-            />
+            <FormField
+              label="Promo / Ramadan Banner"
+              htmlFor="admin-promo-banner"
+              optional
+              hint="Single line, leave empty to hide."
+            >
+              <Input
+                id="admin-promo-banner"
+                type="text"
+                maxLength={160}
+                placeholder="e.g., Ramadan Founding Rate — Plus Core ₹79/mo"
+                value={catalog.promoBanner}
+                onChange={(e) => setCatalog((prev) => ({ ...prev, promoBanner: e.target.value }))}
+              />
+            </FormField>
           </div>
         </div>
       </SurfaceCard>
 
       {/* 2. Plus Core Pricing, Currency & Daily Quotas */}
-      <SurfaceCard className="p-5 sm:p-6 space-y-4">
+      <SurfaceCard padding="none" className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-hairline">
           <CurrencyDollar className="w-5 h-5 text-accent" />
           <div>
@@ -321,101 +333,85 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-ink-muted mr-1">Currency:</span>
-          {CURRENCY_PRESETS.map((preset) => {
-            const active = catalog.currencyCode.toUpperCase() === preset.code;
-            return (
-              <button
-                key={preset.code}
-                type="button"
-                onClick={() =>
-                  setCatalog((prev) => ({
-                    ...prev,
-                    currencyCode: preset.code,
-                    currencySymbol: preset.symbol,
-                  }))
-                }
-                className={`min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1 rounded-[var(--ds-radius-control)] border text-xs sm:text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  active
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-hairline bg-surface text-ink-muted hover:text-ink'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
+          <span className="type-micro font-medium mr-1">Currency:</span>
+          {CURRENCY_PRESETS.map((preset) => (
+            <FilterChip
+              key={preset.code}
+              size="sm"
+              active={catalog.currencyCode.toUpperCase() === preset.code}
+              onClick={() =>
+                setCatalog((prev) => ({
+                  ...prev,
+                  currencyCode: preset.code,
+                  currencySymbol: preset.symbol,
+                }))
+              }
+            >
+              {preset.label}
+            </FilterChip>
+          ))}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label htmlFor="admin-currency-code" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Code
-            </label>
-            <input
+          <FormField label="Code" htmlFor="admin-currency-code">
+            <Input
               id="admin-currency-code"
+              fieldSize="sm"
               type="text"
               maxLength={6}
               value={catalog.currencyCode}
               onChange={(e) =>
                 setCatalog((prev) => ({ ...prev, currencyCode: e.target.value.toUpperCase() }))
               }
-              className="w-full min-h-[40px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink uppercase"
+              className="uppercase"
             />
-          </div>
-          <div>
-            <label htmlFor="admin-currency-symbol" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Symbol
-            </label>
-            <input
+          </FormField>
+          <FormField label="Symbol" htmlFor="admin-currency-symbol">
+            <Input
               id="admin-currency-symbol"
+              fieldSize="sm"
               type="text"
               maxLength={5}
               value={catalog.currencySymbol}
               onChange={(e) => setCatalog((prev) => ({ ...prev, currencySymbol: e.target.value }))}
-              className="w-full min-h-[40px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink"
             />
-          </div>
-          <div>
-            <label htmlFor="admin-monthly-price" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Monthly ({catalog.currencyCode})
-            </label>
-            <input
+          </FormField>
+          <FormField label={`Monthly (${catalog.currencyCode})`} htmlFor="admin-monthly-price">
+            <NumberInput
               id="admin-monthly-price"
-              type="number"
+              size="sm"
+              hideSteppers
+              prefix={catalog.currencySymbol}
               min={0}
               max={50000}
-              step="any"
+              step={1}
               value={catalog.monthlyPrice}
-              onChange={(e) =>
+              onValueChange={(next) =>
                 setCatalog((prev) => ({
                   ...prev,
-                  monthlyPrice: Math.max(0, Math.min(50000, Number(e.target.value) || 0)),
+                  monthlyPrice: Math.max(0, Math.min(50000, next)),
                 }))
               }
-              className="w-full min-h-[40px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink tabular-nums"
             />
-          </div>
-          <div>
-            <label htmlFor="admin-annual-price" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Annual ({catalog.currencyCode})
-            </label>
-            <input
+          </FormField>
+          <FormField label={`Annual (${catalog.currencyCode})`} htmlFor="admin-annual-price">
+            <NumberInput
               id="admin-annual-price"
-              type="number"
+              size="sm"
+              hideSteppers
+              prefix={catalog.currencySymbol}
               min={0}
               max={500000}
-              step="any"
+              step={1}
               value={catalog.annualPrice}
-              onChange={(e) =>
+              onValueChange={(next) =>
                 setCatalog((prev) => ({
                   ...prev,
-                  annualPrice: Math.max(0, Math.min(500000, Number(e.target.value) || 0)),
+                  annualPrice: Math.max(0, Math.min(500000, next)),
                 }))
               }
-              className="w-full min-h-[40px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink tabular-nums"
             />
-          </div>
+          </FormField>
         </div>
 
         <div className="text-xs px-3 py-2 rounded-[var(--ds-radius-control)] bg-subtle border border-hairline flex flex-wrap items-center justify-between gap-2 tabular-nums">
@@ -440,10 +436,11 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="admin-monthly-url" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Plus Monthly Checkout URL (HTTPS)
-            </label>
+          <FormField
+            label="Plus Monthly Checkout URL (HTTPS)"
+            htmlFor="admin-monthly-url"
+            error={monthlyUrlInvalid ? 'Must begin with https://' : null}
+          >
             <Input
               id="admin-monthly-url"
               type="url"
@@ -454,12 +451,12 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
                 setCatalog((prev) => ({ ...prev, monthlyCheckoutUrl: e.target.value }))
               }
             />
-            {monthlyUrlInvalid && <p className="mt-1 text-[11px] text-danger">Must begin with https://</p>}
-          </div>
-          <div>
-            <label htmlFor="admin-annual-url" className="block text-[11px] font-medium text-ink-muted mb-1">
-              Plus Annual Checkout URL (HTTPS)
-            </label>
+          </FormField>
+          <FormField
+            label="Plus Annual Checkout URL (HTTPS)"
+            htmlFor="admin-annual-url"
+            error={annualUrlInvalid ? 'Must begin with https://' : null}
+          >
             <Input
               id="admin-annual-url"
               type="url"
@@ -470,8 +467,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
                 setCatalog((prev) => ({ ...prev, annualCheckoutUrl: e.target.value }))
               }
             />
-            {annualUrlInvalid && <p className="mt-1 text-[11px] text-danger">Must begin with https://</p>}
-          </div>
+          </FormField>
         </div>
 
         {/* Core AI Daily Quotas & Feature Switches */}
@@ -484,39 +480,43 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
             <div className="p-3 rounded-[var(--ds-radius-control)] border border-hairline bg-subtle/25 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink">AI Recitation Tutor</p>
-                <p className="text-[11px] text-ink-muted">Daily checks on Free Forever vs Plus Core</p>
+                <p className="type-micro">Daily checks on Free Forever vs Plus Core</p>
               </div>
               <div className="flex items-center gap-2.5 tabular-nums">
-                <label className="text-[11px] text-ink-muted">
-                  Free:
-                  <input
-                    type="number"
+                <div className="flex items-center gap-1.5">
+                  <span className="type-micro">Free:</span>
+                  <NumberInput
+                    size="sm"
                     min={0}
                     max={999}
+                    step={1}
                     value={recFeature.freeDailyQuota}
-                    onChange={(e) =>
+                    aria-label="AI Recitation Tutor free daily quota"
+                    onValueChange={(next) =>
                       updateFeature('ai_recitation_tutor', {
-                        freeDailyQuota: Math.max(0, Math.min(999, Math.round(Number(e.target.value) || 0))),
+                        freeDailyQuota: Math.max(0, Math.min(999, Math.round(next))),
                       })
                     }
-                    className="ml-1.5 w-16 min-h-[34px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink text-right"
+                    className="w-28"
                   />
-                </label>
-                <label className="text-[11px] text-ink-muted">
-                  Plus:
-                  <input
-                    type="number"
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="type-micro">Plus:</span>
+                  <NumberInput
+                    size="sm"
                     min={1}
                     max={999}
+                    step={1}
                     value={recFeature.plusDailyQuota}
-                    onChange={(e) =>
+                    aria-label="AI Recitation Tutor plus daily quota"
+                    onValueChange={(next) =>
                       updateFeature('ai_recitation_tutor', {
-                        plusDailyQuota: Math.max(1, Math.min(999, Math.round(Number(e.target.value) || 1))),
+                        plusDailyQuota: Math.max(1, Math.min(999, Math.round(next))),
                       })
                     }
-                    className="ml-1.5 w-16 min-h-[34px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink text-right"
+                    className="w-28"
                   />
-                </label>
+                </div>
                 <Switch
                   checked={recFeature.enabled}
                   ariaLabel="Enable AI Recitation Tutor"
@@ -532,39 +532,43 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
             <div className="p-3 rounded-[var(--ds-radius-control)] border border-hairline bg-subtle/25 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink">AI Scholar Source-Cited Q&amp;A</p>
-                <p className="text-[11px] text-ink-muted">Daily questions on Free Forever vs Plus Core</p>
+                <p className="type-micro">Daily questions on Free Forever vs Plus Core</p>
               </div>
               <div className="flex items-center gap-2.5 tabular-nums">
-                <label className="text-[11px] text-ink-muted">
-                  Free:
-                  <input
-                    type="number"
+                <div className="flex items-center gap-1.5">
+                  <span className="type-micro">Free:</span>
+                  <NumberInput
+                    size="sm"
                     min={0}
                     max={999}
+                    step={1}
                     value={scholarFeature.freeDailyQuota}
-                    onChange={(e) =>
+                    aria-label="AI Scholar free daily quota"
+                    onValueChange={(next) =>
                       updateFeature('ai_scholar_qa', {
-                        freeDailyQuota: Math.max(0, Math.min(999, Math.round(Number(e.target.value) || 0))),
+                        freeDailyQuota: Math.max(0, Math.min(999, Math.round(next))),
                       })
                     }
-                    className="ml-1.5 w-16 min-h-[34px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink text-right"
+                    className="w-28"
                   />
-                </label>
-                <label className="text-[11px] text-ink-muted">
-                  Plus:
-                  <input
-                    type="number"
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="type-micro">Plus:</span>
+                  <NumberInput
+                    size="sm"
                     min={1}
                     max={999}
+                    step={1}
                     value={scholarFeature.plusDailyQuota}
-                    onChange={(e) =>
+                    aria-label="AI Scholar plus daily quota"
+                    onValueChange={(next) =>
                       updateFeature('ai_scholar_qa', {
-                        plusDailyQuota: Math.max(1, Math.min(999, Math.round(Number(e.target.value) || 1))),
+                        plusDailyQuota: Math.max(1, Math.min(999, Math.round(next))),
                       })
                     }
-                    className="ml-1.5 w-16 min-h-[34px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink text-right"
+                    className="w-28"
                   />
-                </label>
+                </div>
                 <Switch
                   checked={scholarFeature.enabled}
                   ariaLabel="Enable AI Scholar Q&A"
@@ -581,7 +585,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
               <div className="p-3 rounded-[var(--ds-radius-control)] border border-hairline bg-subtle/25 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-ink">Spoken Teacher Voice (TTS)</p>
-                  <p className="text-[11px] text-ink-muted">5 voices · Voice Coach Add-On</p>
+                  <p className="type-micro">5 voices · Voice Coach Add-On</p>
                 </div>
                 <Switch
                   checked={voiceFeature.enabled}
@@ -597,7 +601,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
               <div className="p-3 rounded-[var(--ds-radius-control)] border border-hairline bg-subtle/25 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-ink">Arabic &amp; Bilingual Coaching</p>
-                  <p className="text-[11px] text-ink-muted">Included in Plus Core &amp; Voice Coach</p>
+                  <p className="type-micro">Included in Plus Core &amp; Voice Coach</p>
                 </div>
                 <Switch
                   checked={bilingualFeature.enabled}
@@ -613,7 +617,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
       </SurfaceCard>
 
       {/* 3. Modular Add-On Packs */}
-      <SurfaceCard className="p-5 sm:p-6 space-y-4">
+      <SurfaceCard padding="none" className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-hairline">
           <PuzzlePiece className="w-5 h-5 text-accent" />
           <div>
@@ -633,14 +637,16 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
             const aBad =
               pack.annualCheckoutUrl.trim().length > 0 && !isValidHttpsUrl(pack.annualCheckoutUrl);
             return (
-              <div
+              <SurfaceCard
                 key={pack.id}
-                className="p-4 rounded-[var(--ds-radius-card)] border border-hairline bg-subtle/20 space-y-3"
+                tone="custom"
+                padding="none"
+                className="p-4 border border-hairline bg-subtle/20 space-y-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-ink">{pack.title}</p>
-                    <p className="text-[11px] text-ink-muted mt-0.5">{pack.tagline}</p>
+                    <p className="type-micro mt-0.5">{pack.tagline}</p>
                   </div>
                   <Switch
                     checked={pack.enabled}
@@ -650,142 +656,125 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-                  <div>
-                    <label className="block text-[10px] font-medium text-ink-muted mb-1">
-                      Monthly ({catalog.currencyCode})
-                    </label>
-                    <input
-                      type="number"
+                  <FormField label={`Monthly (${catalog.currencyCode})`}>
+                    <NumberInput
+                      size="sm"
+                      hideSteppers
+                      prefix={catalog.currencySymbol}
                       min={0}
                       max={50000}
-                      step="any"
+                      step={1}
                       value={pack.monthlyPrice}
-                      onChange={(e) =>
+                      aria-label={`${pack.title} monthly price`}
+                      onValueChange={(next) =>
                         updateAddon(pack.id, {
-                          monthlyPrice: Math.max(0, Math.min(50000, Number(e.target.value) || 0)),
+                          monthlyPrice: Math.max(0, Math.min(50000, next)),
                         })
                       }
-                      className="w-full min-h-[36px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2.5 py-1 text-xs text-ink"
                     />
-                  </div>
+                  </FormField>
 
-                  <div>
-                    <label className="block text-[10px] font-medium text-ink-muted mb-1">
-                      Annual ({catalog.currencyCode})
-                    </label>
-                    <input
-                      type="number"
+                  <FormField label={`Annual (${catalog.currencyCode})`}>
+                    <NumberInput
+                      size="sm"
+                      hideSteppers
+                      prefix={catalog.currencySymbol}
                       min={0}
                       max={500000}
-                      step="any"
+                      step={1}
                       value={pack.annualPrice}
-                      onChange={(e) =>
+                      aria-label={`${pack.title} annual price`}
+                      onValueChange={(next) =>
                         updateAddon(pack.id, {
-                          annualPrice: Math.max(0, Math.min(500000, Number(e.target.value) || 0)),
+                          annualPrice: Math.max(0, Math.min(500000, next)),
                         })
                       }
-                      className="w-full min-h-[36px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2.5 py-1 text-xs text-ink"
                     />
-                  </div>
+                  </FormField>
 
                   {(pack.id === 'voice_coach' || pack.id === 'extra_quota') && (
-                    <div>
-                      <label className="block text-[10px] font-medium text-ink-muted mb-1">
-                        +Recitations / day
-                      </label>
-                      <input
-                        type="number"
+                    <FormField label="+Recitations / day">
+                      <NumberInput
+                        size="sm"
                         min={0}
                         max={999}
+                        step={1}
                         value={pack.recitationDailyBonus}
-                        onChange={(e) =>
+                        aria-label={`${pack.title} daily recitation bonus`}
+                        onValueChange={(next) =>
                           updateAddon(pack.id, {
-                            recitationDailyBonus: Math.max(
-                              0,
-                              Math.min(999, Math.round(Number(e.target.value) || 0)),
-                            ),
+                            recitationDailyBonus: Math.max(0, Math.min(999, Math.round(next))),
                           })
                         }
-                        className="w-full min-h-[36px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2.5 py-1 text-xs text-ink"
                       />
-                    </div>
+                    </FormField>
                   )}
 
                   {pack.id === 'voice_coach' && (
-                    <div>
-                      <label className="block text-[10px] font-medium text-ink-muted mb-1">
-                        Spoken TTS / day
-                      </label>
-                      <input
-                        type="number"
+                    <FormField label="Spoken TTS / day">
+                      <NumberInput
+                        size="sm"
                         min={0}
                         max={999}
+                        step={1}
                         value={pack.voiceDailyQuota}
-                        onChange={(e) =>
+                        aria-label={`${pack.title} daily spoken TTS quota`}
+                        onValueChange={(next) =>
                           updateAddon(pack.id, {
-                            voiceDailyQuota: Math.max(
-                              0,
-                              Math.min(999, Math.round(Number(e.target.value) || 0)),
-                            ),
+                            voiceDailyQuota: Math.max(0, Math.min(999, Math.round(next))),
                           })
                         }
-                        className="w-full min-h-[36px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2.5 py-1 text-xs text-ink"
                       />
-                    </div>
+                    </FormField>
                   )}
 
                   {(pack.id === 'deep_scholar' || pack.id === 'extra_quota') && (
-                    <div>
-                      <label className="block text-[10px] font-medium text-ink-muted mb-1">
-                        +Scholar Q&amp;A / day
-                      </label>
-                      <input
-                        type="number"
+                    <FormField label="+Scholar Q&A / day">
+                      <NumberInput
+                        size="sm"
                         min={0}
                         max={999}
+                        step={1}
                         value={pack.scholarDailyBonus}
-                        onChange={(e) =>
+                        aria-label={`${pack.title} daily scholar Q&A bonus`}
+                        onValueChange={(next) =>
                           updateAddon(pack.id, {
-                            scholarDailyBonus: Math.max(
-                              0,
-                              Math.min(999, Math.round(Number(e.target.value) || 0)),
-                            ),
+                            scholarDailyBonus: Math.max(0, Math.min(999, Math.round(next))),
                           })
                         }
-                        className="w-full min-h-[36px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-2.5 py-1 text-xs text-ink"
                       />
-                    </div>
+                    </FormField>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <Input
                     type="url"
+                    fieldSize="sm"
                     invalid={mBad}
                     placeholder={`${pack.title} Monthly URL (https://...)`}
                     value={pack.monthlyCheckoutUrl}
                     onChange={(e) => updateAddon(pack.id, { monthlyCheckoutUrl: e.target.value })}
-                    className="sm:min-h-[36px]"
                   />
                   <Input
                     type="url"
+                    fieldSize="sm"
                     invalid={aBad}
                     placeholder={`${pack.title} Annual URL (https://...)`}
                     value={pack.annualCheckoutUrl}
                     onChange={(e) => updateAddon(pack.id, { annualCheckoutUrl: e.target.value })}
-                    className="sm:min-h-[36px]"
                   />
                 </div>
-              </div>
+              </SurfaceCard>
             );
           })}
         </div>
       </SurfaceCard>
 
       {/* 4. Sacred Core Lock Summary */}
-      <SurfaceCard className="p-4 flex items-start gap-2.5 bg-subtle/30">
+      <SurfaceCard tone="custom" padding="none" className="p-4 border border-hairline bg-subtle/30 flex items-start gap-2.5">
         <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" weight="fill" />
-        <p className="text-[11px] text-ink-muted leading-relaxed">
+        <p className="type-micro leading-relaxed">
           <strong className="text-ink inline-flex items-center gap-1">
             <Lock className="w-3 h-3" /> Sacred Core Locked Free Forever:
           </strong>{' '}
@@ -802,9 +791,9 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
           <Eye className="w-4 h-4 text-accent" />
           <span>Live User-Facing Preview</span>
         </div>
-        <span className="text-[11px] text-ink-muted">Updates as you adjust numbers</span>
+        <span className="type-micro">Updates as you adjust numbers</span>
       </div>
-      <div className="p-4 rounded-[var(--ds-radius-card)] border border-hairline-strong bg-canvas">
+      <SurfaceCard tone="custom" padding="none" className="p-4 border border-hairline-strong bg-canvas">
         <SubscriptionPlansView
           catalog={catalog}
           billingCycle={previewCycle}
@@ -814,7 +803,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
           trialUsed={false}
           isAdminPreview
         />
-      </div>
+      </SurfaceCard>
     </div>
   );
 
@@ -828,7 +817,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
       )}
 
       {/* Sticky Publish & Status Bar */}
-      <SurfaceCard className="p-4 flex flex-wrap items-center justify-between gap-3">
+      <SurfaceCard padding="none" className="p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs">
           {savedSuccess ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
@@ -847,28 +836,10 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {confirmReset ? (
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setCatalog(DEFAULT_SUBSCRIPTION_CATALOG);
-                  setConfirmReset(false);
-                }}
-              >
-                Confirm Reset
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirmReset(false)}>
-                Cancel
-              </Button>
-            </div>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmReset(true)}>
-              <ArrowCounterClockwise className="w-3.5 h-3.5" />
-              <span>Reset Defaults</span>
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" onClick={() => setConfirmReset(true)}>
+            <ArrowCounterClockwise className="w-3.5 h-3.5" />
+            <span>Reset Defaults</span>
+          </Button>
 
           <Button
             variant="primary"
@@ -903,6 +874,21 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
           {livePreviewColumn}
         </div>
       </div>
+
+      <ConfirmSheet
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={() => {
+          setCatalog(DEFAULT_SUBSCRIPTION_CATALOG);
+          setConfirmReset(false);
+        }}
+        tone="danger"
+        title="Reset Catalog to Defaults?"
+        description="This replaces all unsaved and loaded draft values with the built-in default pricing, quotas, and add-on packs."
+        consequence="Changes are not live until you click Save & Publish."
+        confirmLabel="Reset Draft"
+        cancelLabel="Cancel"
+      />
     </div>
   );
 };

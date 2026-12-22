@@ -5,88 +5,131 @@ import { THEME_MAP } from '../data/themes';
 import { isNativeCapacitor, shareNativeText } from '../services/nativePlatform';
 import type { ShareableScripture, ThemeMode } from '../types/app';
 import { BottomSheet } from './ui/BottomSheet';
-import { OpenBookSeal } from './ui/BrandMark';
+import { BrandMark } from './ui/BrandMark';
 import { AtmosphereThemePicker, Button } from './ui/Primitives';
 
-function drawOpenBookSeal(
+function mixHexColors(hexA: string, weightA: number, hexB: string): string {
+  const parse = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '');
+    const full =
+      clean.length === 3
+        ? clean
+            .split('')
+            .map((ch) => ch + ch)
+            .join('')
+        : clean;
+    const value = Number.parseInt(full, 16);
+    if (Number.isNaN(value)) return [18, 91, 67];
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  };
+  const [r1, g1, b1] = parse(hexA);
+  const [r2, g2, b2] = parse(hexB);
+  const w = Math.max(0, Math.min(1, weightA));
+  const r = Math.round(r1 * w + r2 * (1 - w));
+  const g = Math.round(g1 * w + g2 * (1 - w));
+  const b = Math.round(b1 * w + b2 * (1 - w));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * Draws Nimat's official quatrefoil medallion BrandMark directly onto a 2D canvas,
+ * matching src/components/ui/BrandMark.tsx with exact theme-adaptive palette mixing.
+ */
+function drawBrandMark(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  scale: number,
-  cradleColor: string,
-  pageColor: string,
-  ruleColor: string,
+  size: number,
+  accentColor: string,
+  goldColor: string,
 ): void {
+  const scale = size / 512;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  ctx.translate(-256, -317);
+  ctx.translate(-256, -256);
 
-  // Brass/gold binding cradle
-  ctx.fillStyle = cradleColor;
-  ctx.beginPath();
-  ctx.moveTo(94, 266);
-  ctx.bezierCurveTo(94, 258, 100, 254, 108, 256);
-  ctx.bezierCurveTo(158, 268, 212, 288, 256, 364);
-  ctx.bezierCurveTo(300, 288, 354, 268, 404, 256);
-  ctx.bezierCurveTo(412, 254, 418, 258, 418, 266);
-  ctx.lineTo(418, 358);
-  ctx.bezierCurveTo(418, 366, 412, 372, 404, 372);
-  ctx.bezierCurveTo(350, 374, 300, 378, 266, 394);
-  ctx.bezierCurveTo(260, 397, 252, 397, 246, 394);
-  ctx.bezierCurveTo(212, 378, 162, 374, 108, 372);
-  ctx.bezierCurveTo(100, 372, 94, 366, 94, 358);
-  ctx.closePath();
-  ctx.fill();
+  // Four-lobed Islamic ogee quatrefoil medallion outline
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 18;
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 4;
+  ctx.stroke(
+    new Path2D(
+      'M 256 32 C 266 56 300 60 303 94 A 76 76 0 0 1 406 181 A 76 76 0 0 1 406 331 A 76 76 0 0 1 303 418 C 300 452 266 456 256 480 C 246 456 212 452 209 418 A 76 76 0 0 1 106 331 A 76 76 0 0 1 106 181 A 76 76 0 0 1 209 94 C 212 60 246 56 256 32 Z',
+    ),
+  );
 
-  // Left & Right arched pages
-  ctx.fillStyle = pageColor;
-  ctx.beginPath();
-  ctx.moveTo(256, 268);
-  ctx.bezierCurveTo(216, 238, 164, 234, 114, 244);
-  ctx.bezierCurveTo(110, 245, 108, 248, 108, 252);
-  ctx.lineTo(108, 350);
-  ctx.bezierCurveTo(108, 355, 111, 358, 116, 358);
-  ctx.bezierCurveTo(166, 356, 214, 362, 256, 380);
-  ctx.closePath();
-  ctx.fill();
+  // Back receding Rehal wing (antique gold)
+  ctx.fillStyle = goldColor;
+  ctx.fill(new Path2D('M 206 346 L 232 357 L 314 298 L 288 287 Z'));
 
-  ctx.beginPath();
-  ctx.moveTo(256, 268);
-  ctx.bezierCurveTo(296, 238, 348, 234, 398, 244);
-  ctx.bezierCurveTo(402, 245, 404, 248, 404, 252);
-  ctx.lineTo(404, 350);
-  ctx.bezierCurveTo(404, 355, 401, 358, 396, 358);
-  ctx.bezierCurveTo(346, 356, 298, 362, 256, 380);
-  ctx.closePath();
-  ctx.fill();
+  // Outer book cover cradle backing (accent)
+  ctx.fillStyle = accentColor;
+  ctx.fill(
+    new Path2D(
+      'M 94 268 C 94 252 104 234 134 198 C 154 172 168 164 188 162 L 256 296 L 324 162 C 344 164 358 172 378 198 C 408 234 418 252 418 268 C 418 278 411 285 400 289 L 256 338 L 112 289 C 101 285 94 278 94 268 Z',
+    ),
+  );
 
-  // Spine crease
-  ctx.strokeStyle = cradleColor;
-  ctx.lineWidth = 7;
+  // Foreground Rehal leg crossing to bottom-right (accent)
+  ctx.fillStyle = accentColor;
+  ctx.fill(new Path2D('M 306 346 L 280 357 L 198 298 L 224 287 Z'));
+
+  // 3D thick curved page-block edge — left & right (warm antique gold)
+  ctx.fillStyle = goldColor;
+  ctx.globalAlpha = 0.9;
+  ctx.fill(
+    new Path2D(
+      'M 122 248 L 130 272 C 176 280 218 294 256 324 L 256 298 C 218 270 174 256 122 248 Z',
+    ),
+  );
+  ctx.globalAlpha = 0.78;
+  ctx.fill(
+    new Path2D(
+      'M 390 248 L 382 272 C 336 280 294 294 256 324 L 256 298 C 294 270 338 256 390 248 Z',
+    ),
+  );
+  ctx.globalAlpha = 1;
+
+  // Secondary curved page-rim bevel
+  ctx.fillStyle = mixHexColors(goldColor, 0.62, '#FAF5E8');
+  ctx.fill(
+    new Path2D(
+      'M 122 248 C 170 240 216 258 256 300 L 256 310 C 216 270 172 254 126 260 Z',
+    ),
+  );
+  ctx.fillStyle = mixHexColors(goldColor, 0.48, '#FAF5E8');
+  ctx.fill(
+    new Path2D(
+      'M 390 248 C 342 240 296 258 256 300 L 256 310 C 296 270 340 254 386 260 Z',
+    ),
+  );
+
+  // Left open page — illuminated brighter jade-mint
+  ctx.fillStyle = mixHexColors(accentColor, 0.4, '#CBEBE0');
+  ctx.fill(
+    new Path2D(
+      'M 256 196 C 232 166 208 156 184 158 C 158 186 138 216 122 248 C 172 238 218 258 256 300 Z',
+    ),
+  );
+
+  // Right open page — shaded deeper sanctuary jade
+  ctx.fillStyle = mixHexColors(accentColor, 0.68, '#9DD9C4');
+  ctx.fill(
+    new Path2D(
+      'M 256 196 C 280 166 304 156 328 158 C 354 186 374 216 390 248 C 340 238 294 258 256 300 Z',
+    ),
+  );
+
+  // Crisp center spine crease
+  ctx.strokeStyle = accentColor;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(256, 268);
-  ctx.lineTo(256, 382);
-  ctx.stroke();
-
-  // Manuscript page rules
-  ctx.globalAlpha = 0.45;
-  ctx.strokeStyle = ruleColor;
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(138, 276);
-  ctx.lineTo(226, 284);
-  ctx.moveTo(374, 276);
-  ctx.lineTo(286, 284);
-  ctx.stroke();
-
-  ctx.globalAlpha = 0.32;
-  ctx.beginPath();
-  ctx.moveTo(138, 306);
-  ctx.lineTo(226, 314);
-  ctx.moveTo(374, 306);
-  ctx.lineTo(286, 314);
+  ctx.moveTo(256, 196);
+  ctx.lineTo(256, 300);
   ctx.stroke();
 
   ctx.restore();
@@ -170,18 +213,18 @@ async function renderShareCardBlob(
   ctx.roundRect(pad + 22, pad + 22, W - (pad + 22) * 2, H - (pad + 22) * 2, 24);
   ctx.stroke();
 
-  // 3. Top Open Mushaf Book Brand Seal
+  // 3. Top Nimat Brand Emblem
   const cx = W / 2;
   const sealY = 166;
-  drawOpenBookSeal(ctx, cx, sealY, 0.21, palette.gold, palette.canvas, palette.muted);
+  drawBrandMark(ctx, cx, sealY, 80, palette.accent, palette.gold);
 
   // Flanking brass hairlines
   ctx.strokeStyle = palette.border;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(cx - 220, sealY);
-  ctx.lineTo(cx - 52, sealY);
-  ctx.moveTo(cx + 52, sealY);
+  ctx.lineTo(cx - 56, sealY);
+  ctx.moveTo(cx + 56, sealY);
   ctx.lineTo(cx + 220, sealY);
   ctx.stroke();
 
@@ -258,10 +301,24 @@ async function renderShareCardBlob(
     ctx.fillText(item.subtitle, cx, H - 156);
   }
 
-  drawOpenBookSeal(ctx, cx - 102, H - 110, 0.082, palette.gold, palette.canvas, palette.muted);
-  ctx.fillStyle = palette.muted;
+  const brandText = 'NIMAT · LIVE WITH ISLAM';
   ctx.font = '600 20px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('NIMAT · LIVE WITH ISLAM', cx + 18, H - 110);
+  const brandWidth = ctx.measureText(brandText).width;
+  const footerSealSize = 30;
+  const footerGap = 12;
+  const footerStartX = cx - (footerSealSize + footerGap + brandWidth) / 2;
+  drawBrandMark(
+    ctx,
+    footerStartX + footerSealSize / 2,
+    H - 110,
+    footerSealSize,
+    palette.accent,
+    palette.gold,
+  );
+  ctx.textAlign = 'left';
+  ctx.fillStyle = palette.muted;
+  ctx.fillText(brandText, footerStartX + footerSealSize + footerGap, H - 110);
+  ctx.textAlign = 'center';
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -427,20 +484,19 @@ export const ShareCardSheet: React.FC = () => {
                 borderColor: palette.border,
               }}
             >
-              {/* Top Open Mushaf Book brand seal */}
+              {/* Top Nimat Brand Emblem */}
               <div className="flex items-center justify-center gap-2.5 mb-3" aria-hidden="true">
                 <span className="h-px w-10" style={{ backgroundColor: palette.border }} />
-                <OpenBookSeal
-                  className="w-8 h-[18px]"
-                  cradleColor={palette.gold}
-                  pageColor={palette.canvas}
-                  ruleColor={palette.muted}
+                <BrandMark
+                  className="w-8 h-8"
+                  accentColor={palette.accent}
+                  goldColor={palette.gold}
                 />
                 <span className="h-px w-10" style={{ backgroundColor: palette.border }} />
               </div>
 
               <p
-                className="text-[11px] font-semibold tracking-wide"
+                className="type-micro text-inherit font-semibold tracking-wide"
                 style={{ color: palette.gold }}
               >
                 {activeShare.kind === 'quran' ? 'Noble Quran' : 'Prophetic Tradition'}
@@ -472,7 +528,7 @@ export const ShareCardSheet: React.FC = () => {
                   {activeShare.citation}
                 </p>
                 {activeShare.subtitle && (
-                  <p className="text-[11px] mt-0.5" style={{ color: palette.muted }}>
+                  <p className="type-micro text-inherit mt-0.5" style={{ color: palette.muted }}>
                     {activeShare.subtitle}
                   </p>
                 )}
