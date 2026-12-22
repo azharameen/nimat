@@ -98,3 +98,8 @@ Control live behavior without redeploying via Firestore documents managed in the
 - Keep heavy tabs lazy-loaded and vendor chunks split in `vite.config.ts`.
 - Pre-index calendar and list lookups in `Map`/`Set` instead of scanning arrays per render cell.
 - Incrementally decompose 1,000+ line modules tracked in `docs/history/TECH_DEBT_AND_ROADMAP.md` before adding major new sub-features.
+
+
+## Firestore TTL Policy Setup (`tv_pairings` & `tv_pairing_codes`)
+- **Automated CLI**: Run `./scripts/setup-firestore-ttl.sh` (uses `gcloud firestore fields ttls update expireAt --collection-group=<col> --enable-ttl` across both `ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438` and `(default)`).
+- **Firebase Console UI**: **Build → Firestore Database → Indexes tab → TTL (Time-to-live) sub-tab → Create policy** on `tv_pairings` (`expireAt`) and `tv_pairing_codes` (`expireAt`).

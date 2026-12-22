@@ -222,6 +222,14 @@
           "type": "array",
           "description": "Up to 100 checked Adhkar and Masnoon Dua IDs for this date."
         },
+        "countsByDeviceAndPreset": {
+          "type": "object",
+          "description": "Per-device monotonic Pn/G-Counter counts (up to 8 device buckets)."
+        },
+        "resetEpochs": {
+          "type": "object",
+          "description": "Per-device reset epoch counters."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -522,6 +530,26 @@
     "/users/{userId}/pushTokens/{tokenId}": {
       "schema": { "$ref": "#/entities/PushToken" },
       "description": "User's FCM web push device registrations and reminder preferences."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only linked device registry records across Web, Mobile, Desktop, Watch, and TV."
+    },
+    "/shared_schedules/{scheduleId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-scoped Household or Masjid TV display schedules (read by paired TVs via Express GET /api/tv/schedule with ownerUid stripped)."
+    },
+    "/tv_pairings/{sessionId}": {
+      "schema": { "type": "object" },
+      "description": "Server-only ephemeral TV QR/6-char pairing sessions (TTL 300s on expireAt; client SDK access blocked)."
+    },
+    "/tv_pairing_codes/{code}": {
+      "schema": { "type": "object" },
+      "description": "Server-only 6-char pairing code lookup index (TTL 300s on expireAt; client SDK access blocked)."
+    },
+    "/tv_channels/{channelId}": {
+      "schema": { "type": "object" },
+      "description": "Server-only revocable TV channel token hashes (client SDK access blocked)."
     }
   }
 }

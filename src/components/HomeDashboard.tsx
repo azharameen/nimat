@@ -35,6 +35,10 @@ import {
 import { computeDailyGoalProgress } from '../services/readingHelpers';
 import { getTodayDateKey } from '../services/syncRepository';
 import {
+  getDislikedPrayerWindow,
+  getRamadanSanctuaryInfo,
+} from '../utils/companionModes';
+import {
   Button,
   ProgressTrack,
   SectionContainer,
@@ -152,6 +156,22 @@ export const HomeDashboard: React.FC<{
 
   const prayerData = useMemo(
     () => resolvePrayerSnapshot(dailySchedule, now),
+    [dailySchedule, now],
+  );
+
+  const ramadanInfo = useMemo(
+    () =>
+      getRamadanSanctuaryInfo(
+        hijriToday,
+        dailySchedule,
+        state.progress.completedJuz?.length ?? 0,
+        now,
+      ),
+    [hijriToday, dailySchedule, state.progress.completedJuz, now],
+  );
+
+  const dislikedWindow = useMemo(
+    () => getDislikedPrayerWindow(dailySchedule, now),
     [dailySchedule, now],
   );
 
@@ -479,6 +499,32 @@ export const HomeDashboard: React.FC<{
             <ArrowRight className="w-3 h-3" />
           </button>
         </div>
+
+        {(ramadanInfo || dislikedWindow.active) && (
+          <div className="px-4 sm:px-5 py-2.5 border-t border-hairline bg-subtle/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            {ramadanInfo && (
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="font-semibold text-accent">
+                  Ramadan Day {ramadanInfo.ramadanDay}
+                  {ramadanInfo.isOddNight ? ' · Odd Night' : ''}
+                </span>
+                <span className="text-ink-muted tabular-nums">
+                  {ramadanInfo.nextMilestoneLabel} in{' '}
+                  {ramadanInfo.minutesRemaining >= 60
+                    ? `${Math.floor(ramadanInfo.minutesRemaining / 60)}h ${ramadanInfo.minutesRemaining % 60}m`
+                    : `${ramadanInfo.minutesRemaining}m`}
+                </span>
+                <span className="text-ink-muted">· {ramadanInfo.khatamStatusLabel}</span>
+              </div>
+            )}
+            {dislikedWindow.active && (
+              <div className="text-[11px] text-warning leading-snug">
+                <strong className="font-semibold">{dislikedWindow.title}:</strong>{' '}
+                {dislikedWindow.guidance}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Lower Band: Daily Sanctuary Rhythm Metrics */}
         <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-hairline">

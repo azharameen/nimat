@@ -77,12 +77,25 @@ struct TVDashboardView: View {
     // MARK: - Header & Live Clock
 
     private func headerBar(now: Date, sunriseTime: String) -> some View {
-        HStack(alignment: .center) {
+        let cached = TVPairingManager.shared.loadCachedSchedule()
+        let cal = Calendar(identifier: .islamicUmmAlQura)
+        let hijriMonth = cal.component(.month, from: now)
+        let isFriday = Calendar.current.component(.weekday, from: now) == 6
+        let ambientBadge: String = {
+            if hijriMonth == 9 && isFriday { return " · Ramadan & Jumu'ah · Al-Kahf" }
+            if hijriMonth == 9 { return " · Ramadan Mubarak" }
+            if isFriday { return " · Jumu'ah · Surah Al-Kahf" }
+            return ""
+        }()
+        let titleText = cached?.displayTitle ?? "Nimat"
+        let noticeSuffix = (cached?.masjidNotice.isEmpty == false) ? " · \(cached!.masjidNotice)" : ""
+
+        return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Nimat")
+                Text(titleText)
                     .font(.system(size: 40, weight: .semibold, design: .serif))
                     .foregroundStyle(NimatTVPalette.parchment)
-                Text("Live with Islam · \(selectedCity.name), \(selectedCity.country) · Sunrise \(sunriseTime)")
+                Text("Live with Islam · \(selectedCity.name), \(selectedCity.country) · Sunrise \(sunriseTime)\(ambientBadge)\(noticeSuffix)")
                     .font(.system(size: 20, weight: .regular, design: .rounded))
                     .foregroundStyle(NimatTVPalette.parchmentMuted)
             }

@@ -123,6 +123,27 @@ export async function dispatchDesktopNotification(title: string, body: string): 
   }
 }
 
+export async function updateDesktopTrayTooltip(tooltip: string): Promise<boolean> {
+  if (!isTauriDesktop()) return false;
+  const win = getWindowRecord();
+  const internals = win?.__TAURI_INTERNALS__;
+  if (
+    typeof internals !== 'object' ||
+    internals === null ||
+    typeof (internals as { invoke?: unknown }).invoke !== 'function'
+  ) {
+    return false;
+  }
+  try {
+    const invoke = (internals as { invoke: (cmd: string, args?: unknown) => Promise<unknown> })
+      .invoke;
+    await invoke('update_tray_countdown', { tooltip: tooltip.slice(0, 120) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function setScreenKeepAwake(enabled: boolean): Promise<void> {
   if (!isNativeCapacitor()) return;
   try {

@@ -120,8 +120,16 @@ fun TvDashboardScreen(
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.4.sp
                         )
+                        val isFriday = nowZoned.dayOfWeek == java.time.DayOfWeek.FRIDAY
+                        val hijrahMonth = HijrahDate.from(currentDate).get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
+                        val ambientBadge = when {
+                            hijrahMonth == 9 && isFriday -> "  ·  Ramadan & Jumu'ah · Al-Kahf"
+                            hijrahMonth == 9 -> "  ·  Ramadan Mubarak"
+                            isFriday -> "  ·  Jumu'ah · Surah Al-Kahf"
+                            else -> ""
+                        }
                         Text(
-                            text = "$hijriDateText  ·  $gregorianDateText  ·  Sunrise ${schedule.sunriseFormatted}",
+                            text = "$hijriDateText  ·  $gregorianDateText  ·  Sunrise ${schedule.sunriseFormatted}$ambientBadge",
                             color = ParchmentMuted,
                             fontSize = 15.sp
                         )

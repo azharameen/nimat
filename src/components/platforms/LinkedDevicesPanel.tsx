@@ -537,19 +537,43 @@ export const LinkedDevicesPanel: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
             <span className="text-[11px] text-ink-muted flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-accent" weight="duotone" />
               Personal logs never sent to TVs
             </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setShowAllPlatforms(true)}
-              className="min-h-[44px]"
-            >
-              Get TV Apps
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const payload = {
+                    displayMode: 'household',
+                    displayTitle: `${state.preferences.location.name} Sanctuary`,
+                    location: state.preferences.location,
+                    prayerMethod: state.preferences.prayerMethod,
+                    asrMadhab: state.preferences.asrMadhab,
+                    prayerOffsets: state.preferences.prayerOffsets,
+                    hijriOffsetDays: state.preferences.hijriOffsetDays,
+                    autoNightMode: state.preferences.autoNightMode,
+                    elderComfort: state.preferences.elderComfort,
+                  };
+                  void navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
+                  showToast('Copied offline schedule JSON (no personal logs included).');
+                }}
+                className="min-h-[44px]"
+              >
+                Copy Offline JSON
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowAllPlatforms(true)}
+                className="min-h-[44px]"
+              >
+                Get TV Apps
+              </Button>
+            </div>
           </div>
         </SurfaceCard>
       </div>

@@ -13,9 +13,18 @@ fn focus_main_window(app: &tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+fn update_tray_countdown(app: tauri::AppHandle, tooltip: String) {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let clean: String = tooltip.chars().take(120).collect();
+        let _ = tray.set_tooltip(Some(clean));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![update_tray_countdown])
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -31,7 +40,7 @@ pub fn run() {
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
-            let mut tray = TrayIconBuilder::new()
+            let mut tray = TrayIconBuilder::with_id("main-tray")
                 .menu(&menu)
                 .tooltip("Nimat - Live with Islam")
                 .on_menu_event(|app, event| match event.id.as_ref() {

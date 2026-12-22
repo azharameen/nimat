@@ -8,6 +8,11 @@ import {
   toPublicSharedDisplaySchedule,
 } from '../server/tvPairing.ts';
 import {
+  formatDesktopTrayTooltip,
+  getDislikedPrayerWindow,
+  getRamadanSanctuaryInfo,
+} from '../src/utils/companionModes.ts';
+import {
   mergeDhikrDeviceStats,
   mergeHifzCardDeterministic,
   mergeReflectionNoteDeterministic,
@@ -1132,4 +1137,39 @@ test('hijriCalendar & isWhiteDay: suppresses White Day and Mon/Thu on Eid al-Fit
   assert.ok(eidFitr);
   assert.equal(eidFitr.isMonThu, false);
   assert.equal(eidFitr.eidName, 'Eid al-Fitr');
+});
+
+test('companionModes: Ramadan Suhoor/Iftar countdown, disliked voluntary prayer windows, and tray tooltip', () => {
+  const prefs = makePrefs();
+  const baseDate = new Date('2026-03-15T12:00:00Z');
+  const schedule = computeDailyPrayerSchedule(prefs, baseDate);
+
+  // Desktop tray tooltip
+  const asr = schedule.items.find((p) => p.key === 'asr');
+  assert.ok(asr);
+  const tooltip = formatDesktopTrayTooltip('Asr', asr.formattedTime, asr.time.getTime(), asr.time.getTime() - 24 * 60_000);
+  assert.equal(tooltip, `Nimat · Asr in 24m (${asr.formattedTime})`);
+
+  // Zawal (5m before Dhuhr)
+  const dhuhr = schedule.items.find((p) => p.key === 'dhuhr');
+  assert.ok(dhuhr);
+  const zawal = getDislikedPrayerWindow(schedule, new Date(dhuhr.time.getTime() - 5 * 60_000));
+  assert.equal(zawal.active, true);
+  assert.equal(zawal.windowId, 'zawal');
+
+  // Ramadan Sanctuary info
+  const ramadanDay23 = {
+    ...getHijriMonthCalendar(1447, 9, 0).days[22],
+  };
+  const rInfo = getRamadanSanctuaryInfo(
+    ramadanDay23,
+    schedule,
+    23,
+    new Date(dhuhr.time.getTime()),
+  );
+  assert.ok(rInfo);
+  assert.equal(rInfo.isLastTenNights, true);
+  assert.equal(rInfo.isOddNight, true);
+  assert.equal(rInfo.nextMilestoneLabel, 'Iftar (Maghrib)');
+  assert.match(rInfo.khatamStatusLabel, /23\/30 Juz complete/);
 });

@@ -23,10 +23,11 @@ import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
 import { getHijriDate } from './services/hijriCalendar';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
-import { getRuntimePlatform, isNativeCapacitor, setScreenKeepAwake, syncNativeStatusBar } from './services/nativePlatform';
+import { getRuntimePlatform, isNativeCapacitor, isTauriDesktop, setScreenKeepAwake, syncNativeStatusBar, updateDesktopTrayTooltip } from './services/nativePlatform';
 import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './services/prayerService';
 import { parsePlatformVersionPolicy } from './services/remoteConfigService';
 import { pushPrayerScheduleToWatch, subscribeWatchTasbeehUpdates } from './services/watchBridge';
+import { formatDesktopTrayTooltip } from './utils/companionModes';
 import type { AppTab } from './types/app';
 import {
   resolveLegacyRoute,
@@ -308,6 +309,29 @@ const SanctuaryRouter: React.FC = () => {
       unsubscribe();
     };
   }, [incrementDhikr, state.preferences]);
+
+  // Desktop Tauri System Tray live Next Salah countdown tooltip (offline, local timer)
+  useEffect(() => {
+    if (!isTauriDesktop()) return;
+    const updateTooltip = () => {
+      const now = new Date();
+      const schedule = computeDailyPrayerSchedule(state.preferences, now);
+      const obligatory = schedule.items.filter((p) => p.key !== 'sunrise');
+      const next = obligatory.find((p) => p.time.getTime() > now.getTime());
+      const targetLabel = next ? next.label : 'Fajr';
+      const targetTimeMs = next ? next.time.getTime() : schedule.tomorrowFajr.getTime();
+      const targetFormatted =
+        next?.formattedTime ??
+        obligatory[0]?.formattedTime ??
+        '';
+      void updateDesktopTrayTooltip(
+        formatDesktopTrayTooltip(targetLabel, targetFormatted, targetTimeMs, now.getTime()),
+      );
+    };
+    updateTooltip();
+    const timer = window.setInterval(updateTooltip, 60_000);
+    return () => window.clearInterval(timer);
+  }, [state.preferences]);
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;

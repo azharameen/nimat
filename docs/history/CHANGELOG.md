@@ -2,6 +2,12 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Phase 4 Seasonal Sanctuary, Desktop Tray Countdown, Disliked Prayer Windows & TTL Automation
+- **Companion Modes (`src/utils/companionModes.ts`, `src/components/HomeDashboard.tsx`)**: Added Ramadan Suhoor/Iftar countdown, Last-10-Nights & odd-night indicator, 30-Juz Khatam pace, and Makruh voluntary prayer window awareness (Sunrise, Solar Zenith *Zawal*, post-Asr) per Fiqh standards.
+- **Desktop Tray Countdown (`src-tauri/src/lib.rs`, `src/services/nativePlatform.ts`, `src/App.tsx`)**: Added `update_tray_countdown` Tauri command and offline 60s local timer updating the system tray tooltip (`Nimat · <Prayer> in <duration> (<time>)`).
+- **TV Ambient Mode (`android/tv/.../TvDashboardScreen.kt`)**: Added Jumu'ah Surah Al-Kahf and Ramadan ambient header badges.
+- **Firestore TTL Automation (`scripts/setup-firestore-ttl.sh`, `docs/standards/PRODUCTION_AND_RELEASE.md`)**: Added idempotent `gcloud firestore fields ttls update expireAt` script for `tv_pairings` and `tv_pairing_codes` across dev and prod databases.
+
 ## 2026-12-22 — Phase 3 Native Watch Bridges & Offline-First TV Pairing Managers
 - **Capacitor Watch Bridges (`src/services/watchBridge.ts`, `android/app/.../NimatWearBridgePlugin.java`, `MainActivity.java`, `android/app/build.gradle`, `ios/App/App/NimatWatchBridgePlugin.swift`, `src/App.tsx`)**: Added bidirectional Wear Data Layer (`NimatWearBridge`) and WatchConnectivity (`NimatWatchBridge`) plugins pushing `WatchPrayerSyncPayload` and ingesting Watch Tasbeeh deltas via `adaptWatchTasbeehMessage` with persisted `WatchAdapterCursor`.
 - **Wear OS Lossless v2 Sync (`android/wear/.../WearDataSyncManager.kt`, `WearHomeScreen.kt`)**: Emits `dailyPhraseCountsJson`, `delta`, and `resetEpoch` on tap, phrase cycle, and reset.
