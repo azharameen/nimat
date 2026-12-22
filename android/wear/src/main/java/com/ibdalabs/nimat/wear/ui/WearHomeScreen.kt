@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +78,8 @@ fun WearHomeScreen(syncManager: WearDataSyncManager) {
     var phraseIndex by rememberSaveable { mutableIntStateOf(0) }
     var count by rememberSaveable { mutableIntStateOf(0) }
     var completedRounds by rememberSaveable { mutableIntStateOf(0) }
+    var resetEpoch by rememberSaveable { mutableIntStateOf(0) }
+    val dailyPhraseCounts = remember { mutableStateMapOf<String, Int>() }
 
     val activePhrase = dhikrPhrases[phraseIndex]
     val haptics = LocalHapticFeedback.current
@@ -131,7 +135,14 @@ fun WearHomeScreen(syncManager: WearDataSyncManager) {
                     completedRounds = completedRounds,
                     onIncrement = {
                         val nextCount = count + 1
-                        syncManager.sendTasbeehUpdate(activePhrase.id, nextCount)
+                        dailyPhraseCounts[activePhrase.id] = (dailyPhraseCounts[activePhrase.id] ?: 0) + 1
+                        syncManager.sendTasbeehUpdate(
+                            phraseId = activePhrase.id,
+                            count = nextCount,
+                            delta = 1,
+                            resetEpoch = resetEpoch,
+                            dailyPhraseCounts = dailyPhraseCounts.toMap(),
+                        )
                         if (nextCount >= TASBEEH_TARGET) {
                             count = 0
                             completedRounds += 1
@@ -145,12 +156,27 @@ fun WearHomeScreen(syncManager: WearDataSyncManager) {
                     onCyclePhrase = {
                         phraseIndex = (phraseIndex + 1) % dhikrPhrases.size
                         count = 0
+                        resetEpoch += 1
+                        syncManager.sendTasbeehUpdate(
+                            phraseId = dhikrPhrases[phraseIndex].id,
+                            count = 0,
+                            delta = 0,
+                            resetEpoch = resetEpoch,
+                            dailyPhraseCounts = dailyPhraseCounts.toMap(),
+                        )
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onReset = {
                         count = 0
                         completedRounds = 0
-                        syncManager.sendTasbeehUpdate(activePhrase.id, 0)
+                        resetEpoch += 1
+                        syncManager.sendTasbeehUpdate(
+                            phraseId = activePhrase.id,
+                            count = 0,
+                            delta = 0,
+                            resetEpoch = resetEpoch,
+                            dailyPhraseCounts = dailyPhraseCounts.toMap(),
+                        )
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                 )

@@ -21,9 +21,12 @@ import { RemoteConfigProvider, useRemoteConfig } from './context/RemoteConfigCon
 import { App as CapacitorApp } from '@capacitor/app';
 import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
+import { getHijriDate } from './services/hijriCalendar';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
 import { getRuntimePlatform, isNativeCapacitor, setScreenKeepAwake, syncNativeStatusBar } from './services/nativePlatform';
+import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './services/prayerService';
 import { parsePlatformVersionPolicy } from './services/remoteConfigService';
+import { pushPrayerScheduleToWatch, subscribeWatchTasbeehUpdates } from './services/watchBridge';
 import type { AppTab } from './types/app';
 import {
   resolveLegacyRoute,
@@ -83,6 +86,7 @@ const SanctuaryRouter: React.FC = () => {
     setShortcutsModalOpen,
     targetWorshipSection,
     targetLearnSection,
+    incrementDhikr,
   } = useApp();
   const {
     chromeHidden,
@@ -245,6 +249,65 @@ const SanctuaryRouter: React.FC = () => {
   useEffect(() => {
     return installGlobalErrorListeners(() => activeTabRef.current);
   }, []);
+
+  // Native Watch Bridge: push active prayer schedule & receive Tasbeeh deltas on Capacitor
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    let cancelled = false;
+    let unsubscribe: () => void = () => undefined;
+
+    const now = new Date();
+    const tz = resolveLocationTimeZone(state.preferences.location);
+    const schedule = computeDailyPrayerSchedule(state.preferences, now);
+    const hijri = getHijriDate(now, tz, state.preferences.hijriOffsetDays);
+    const sunriseItem = schedule.items.find((p) => p.key === 'sunrise');
+    const obligatoryItems = schedule.items.filter(
+      (p): p is typeof p & { key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' } =>
+        p.key !== 'sunrise',
+    );
+    const nextItem =
+      obligatoryItems.find((p) => p.time.getTime() > now.getTime()) ?? obligatoryItems[0];
+
+    void pushPrayerScheduleToWatch({
+      schemaVersion: 2,
+      dateKey: hijri.dateKey,
+      cityName: state.preferences.location.name,
+      hijriDate: hijri.formatted,
+      calculationMethod: state.preferences.prayerMethod,
+      asrMadhab: state.preferences.asrMadhab,
+      sunrise: sunriseItem?.formattedTime ?? '',
+      prayers: obligatoryItems.map((p) => ({
+        id: p.key,
+        name: p.label,
+        arabicName: p.arabicLabel,
+        time: p.formattedTime,
+        isNext: p.key === nextItem?.key,
+      })),
+      nextPrayerName: nextItem?.label ?? 'Fajr',
+      nextPrayerTime: nextItem?.formattedTime ?? '',
+      qiblaBearing: schedule.qiblaDegrees,
+      latitude: state.preferences.location.latitude,
+      longitude: state.preferences.location.longitude,
+      updatedAtMs: Date.now(),
+    });
+
+    void subscribeWatchTasbeehUpdates((payload) => {
+      if (!cancelled && payload.delta > 0) {
+        incrementDhikr(payload.phraseId, payload.delta);
+      }
+    }).then((unsub) => {
+      if (cancelled) {
+        unsub();
+      } else {
+        unsubscribe = unsub;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [incrementDhikr, state.preferences]);
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;

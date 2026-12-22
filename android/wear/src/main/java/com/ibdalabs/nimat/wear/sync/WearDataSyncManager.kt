@@ -103,12 +103,28 @@ class WearDataSyncManager(context: Context) {
         }
     }
 
-    fun sendTasbeehUpdate(phraseId: String, count: Int) {
+    fun sendTasbeehUpdate(
+        phraseId: String,
+        count: Int,
+        delta: Int = 1,
+        resetEpoch: Int = 0,
+        dailyPhraseCounts: Map<String, Int>? = null,
+    ) {
         if (phraseId.isBlank() || count < 0) return
         try {
             val request = PutDataMapRequest.create(PATH_TASBEEH).apply {
                 dataMap.putString(KEY_PHRASE_ID, phraseId)
                 dataMap.putInt(KEY_COUNT, count)
+                dataMap.putInt(KEY_DELTA, delta.coerceAtLeast(0))
+                dataMap.putInt(KEY_RESET_EPOCH, resetEpoch.coerceAtLeast(0))
+                if (!dailyPhraseCounts.isNullOrEmpty()) {
+                    val jsonBody = dailyPhraseCounts.entries.joinToString(
+                        prefix = "{",
+                        postfix = "}",
+                        separator = ",",
+                    ) { (k, v) -> "\"$k\":${v.coerceAtLeast(0)}" }
+                    dataMap.putString(KEY_DAILY_PHRASE_COUNTS_JSON, jsonBody)
+                }
                 dataMap.putLong(KEY_TIMESTAMP, System.currentTimeMillis())
             }.asPutDataRequest().setUrgent()
 
@@ -257,6 +273,9 @@ class WearDataSyncManager(context: Context) {
         private const val KEY_LON = "lon"
         private const val KEY_PHRASE_ID = "phraseId"
         private const val KEY_COUNT = "count"
+        private const val KEY_DELTA = "delta"
+        private const val KEY_RESET_EPOCH = "resetEpoch"
+        private const val KEY_DAILY_PHRASE_COUNTS_JSON = "dailyPhraseCountsJson"
         private const val KEY_TIMESTAMP = "timestamp"
 
         const val KAABA_LAT = 21.4225

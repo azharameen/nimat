@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Phase 3 Native Watch Bridges & Offline-First TV Pairing Managers
+- **Capacitor Watch Bridges (`src/services/watchBridge.ts`, `android/app/.../NimatWearBridgePlugin.java`, `MainActivity.java`, `android/app/build.gradle`, `ios/App/App/NimatWatchBridgePlugin.swift`, `src/App.tsx`)**: Added bidirectional Wear Data Layer (`NimatWearBridge`) and WatchConnectivity (`NimatWatchBridge`) plugins pushing `WatchPrayerSyncPayload` and ingesting Watch Tasbeeh deltas via `adaptWatchTasbeehMessage` with persisted `WatchAdapterCursor`.
+- **Wear OS Lossless v2 Sync (`android/wear/.../WearDataSyncManager.kt`, `WearHomeScreen.kt`)**: Emits `dailyPhraseCountsJson`, `delta`, and `resetEpoch` on tap, phrase cycle, and reset.
+- **TV Optional Pairing Managers (`android/tv/.../TvPairingManager.kt`, `ios/TVApp/TVPairingManager.swift`)**: Added `/api/tv/pair/{init,poll}`, `GET /api/tv/schedule` (`<channelId>.<secret>`), and 30-day offline schedule caching while preserving standalone offline boot as the default.
+
 ## 2026-12-22 — Phase 2 Server TV Pairing (`/api/tv/*`), Prohibited-Fasting Guards & Conflict-Resolution Merges
 - **Firestore Rules (`firestore.rules`)**: Locked `/tv_pairings/{sessionId}`, `/tv_pairing_codes/{code}`, and `/tv_channels/{channelId}` as server-only (`allow read, write: if false`), added owner-scoped `/shared_schedules/{scheduleId}`, and permitted `lastReviewedAt` on `hifzCards` plus `countsByDeviceAndPreset` / `resetEpochs` on `dhikrStats`.
 - **Server TV Pairing & Schedule API (`server/tvPairing.ts`, `server.ts`, `src/types/app.ts`)**: Added `POST /api/tv/pair/{init,claim,poll}`, `GET /api/tv/schedule` (`<channelId>.<secret>` token auth with `ownerUid` stripped), and `POST /api/tv/channel/revoke` using IAM OAuth2 service credentials, 300s TTL, rate limiters, and 5-attempt lockout. Wired pairing & revocation into `LinkedDevicesPanel.tsx`.

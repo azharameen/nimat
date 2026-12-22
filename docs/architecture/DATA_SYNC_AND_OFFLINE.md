@@ -60,3 +60,13 @@ Configured in `vite.config.ts`:
 - Precaches built JS, CSS, HTML, icons, fonts, and WebP assets (excluding `src/assets/**` and `og-card.jpg`; `navigateFallbackDenylist` protects `/api/` and `/firebase-messaging-sw.js`).
 - `registerType: 'prompt'` lets `PWAUpdatePrompt` notify users before reloading.
 - Runtime caching: Google Fonts (`CacheFirst`) and scripture APIs (`StaleWhileRevalidate`, 200 entries, 30 days).
+
+
+## Multi-Device Sync, Watch Normalization & Conflict Resolution (Phases 1–3)
+- **Linked Devices Registry (`/users/{uid}/devices/{deviceId}`)**: Managed via `src/services/syncRepository.ts` (`listLinkedDevicesCloud`, `upsertLinkedDeviceCloud`, `deleteLinkedDeviceCloud`) and `Hub → Devices` (`LinkedDevicesPanel.tsx`).
+- **Watch Normalization (`src/utils/watchSyncAdapter.ts`, `src/services/watchBridge.ts`)**: Normalizes Wear OS (`NimatWearBridgePlugin.java`) and watchOS (`NimatWatchBridgePlugin.swift`) Tasbeeh events into `WatchTasbeehDeltaPayload` using persisted `WatchAdapterCursor` (`nimat_watch_cursor_v1_<deviceId>`).
+- **Deterministic Conflict Resolution (`src/utils/syncConflictMerge.ts`)**:
+  - `dhikrStats/{dateKey}` uses per-device Pn/G-Counter (`countsByDeviceAndPreset`) with automatic `> 8` device bucket folding into `'legacy'` and multi-day dirty write-back.
+  - `hifzCards/{cardId}` uses lexicographic `(lastReviewedAt, repetitions)` dominance with winning local write-back.
+  - `notes/{noteId}` uses `updatedAt` Last-Write-Wins with winning local write-back.
+- **TV Offline-First Cache**: `TvPairingManager.kt` and `TVPairingManager.swift` always boot standalone offline and optionally cache `SharedDisplaySchedule` for 30 days.
