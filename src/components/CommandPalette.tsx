@@ -705,6 +705,21 @@ export const CommandPalette: React.FC = () => {
         },
       },
       {
+        keywords: 'devices sync watch wear tv pair masjid household linked',
+        item: {
+          id: 'act-devices',
+          group: 'Quick Actions',
+          title: 'Hub · Linked Devices & TV Pairing',
+          subtitle: 'Manage cloud devices, Watch sync & standalone TV displays',
+          icon: 'worship',
+          run: () =>
+            closeAnd(() => {
+              setPendingHubTab('devices');
+              setActiveTab('hub');
+            }),
+        },
+      },
+      {
         keywords: 'hub overview study practice library alerts tools',
         item: {
           id: 'act-hub-overview',

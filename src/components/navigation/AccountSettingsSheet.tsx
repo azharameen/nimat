@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   DeviceMobile,
+  LinkSimple,
   MoonStars,
   ShieldCheck,
   SignIn,
@@ -261,6 +262,29 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                   {state.preferences.notificationsEnabled
                     ? 'Active · Manage prayer, Hifz, fasting & event alerts in Hub → Alerts'
                     : 'Paused · Configure prayer, Hifz, fasting & event alerts in Hub → Alerts'}
+                </span>
+              </span>
+            </span>
+            <CaretRight className="w-4 h-4 text-ink-muted shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPendingHubTab('devices');
+              setActiveTab('hub');
+              onClose();
+            }}
+            className="w-full min-h-[48px] px-3.5 py-2.5 rounded-[var(--ds-radius-control)] bg-subtle/60 hover:bg-subtle border border-hairline text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <LinkSimple className="w-4 h-4 text-accent shrink-0" weight="duotone" />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold text-ink">
+                  Linked Devices &amp; Sync
+                </span>
+                <span className="block text-[11px] text-ink-muted truncate">
+                  Manage cloud devices, Watch bridge &amp; TV pairing
                 </span>
               </span>
             </span>

@@ -49,6 +49,12 @@ import {
 } from '../src/utils/appVersion.ts';
 import { resolveApiUrl } from '../src/utils/apiUrl.ts';
 import {
+  adaptWatchTasbeehMessage,
+  getDefaultSyncCategoriesForTier,
+  normalizeWatchPhraseId,
+  normalizeWatchTimestampMs,
+} from '../src/utils/watchSyncAdapter.ts';
+import {
   checkFeatureAccessServer,
   verifyFirebaseIdToken,
   type ServerCatalogPolicy,
@@ -916,4 +922,65 @@ test('platformsCatalog: covers all categories with valid HTTPS links or empty pl
       );
     }
   }
+});
+
+test('watchSyncAdapter: normalizes Wear OS / watchOS phrases, epoch seconds, and v1/v2 deltas idempotently', () => {
+  assert.equal(normalizeWatchPhraseId('Allahu Akbar'), 'allahuakbar');
+  assert.equal(normalizeWatchPhraseId('allahu_akbar'), 'allahuakbar');
+  assert.equal(normalizeWatchPhraseId('SubhanAllah'), 'subhanallah');
+  assert.equal(normalizeWatchTimestampMs(1_760_000_000), 1_760_000_000_000);
+  assert.equal(normalizeWatchTimestampMs(1_760_000_000_123), 1_760_000_000_123);
+
+  // First watchOS message (epoch seconds)
+  const r1 = adaptWatchTasbeehMessage(
+    {
+      deviceId: 'watch_ios_1',
+      phraseRaw: 'Allahu Akbar',
+      count: 10,
+      timestampRaw: 1_760_000_000,
+      dateKey: '2026-12-22',
+    },
+    undefined,
+  );
+  assert.equal(r1.payload?.phraseId, 'allahuakbar');
+  assert.equal(r1.payload?.delta, 10);
+  assert.equal(r1.payload?.updatedAtMs, 1_760_000_000_000);
+
+  // Duplicate snapshot is idempotent (returns null payload)
+  const dup = adaptWatchTasbeehMessage(
+    {
+      deviceId: 'watch_ios_1',
+      phraseRaw: 'Allahu Akbar',
+      count: 10,
+      timestampRaw: 1_760_000_000,
+      dateKey: '2026-12-22',
+    },
+    r1.nextCursor,
+  );
+  assert.equal(dup.payload, null);
+
+  // v1 wrap after 33 increments resetEpoch
+  const r2 = adaptWatchTasbeehMessage(
+    {
+      deviceId: 'watch_ios_1',
+      phraseRaw: 'allahu_akbar',
+      count: 2,
+      timestampRaw: 1_760_000_050_000,
+      dateKey: '2026-12-22',
+    },
+    r1.nextCursor,
+  );
+  assert.equal(r2.payload?.delta, 2);
+  assert.equal(r2.payload?.resetEpoch, 1);
+
+  // TV default sync categories lock personal logs off
+  const tvCats = getDefaultSyncCategoriesForTier('android_tv');
+  assert.equal(tvCats.prayerSchedule, true);
+  assert.equal(tvCats.salahAndFastingLogs, false);
+  assert.equal(tvCats.hifzAndBookmarks, false);
+
+  // Route adapter resolves Hub -> Devices
+  const route = resolveLegacyRoute('hub', 'devices');
+  assert.equal(route?.tab, 'hub');
+  assert.equal(route?.hubTab, 'devices');
 });

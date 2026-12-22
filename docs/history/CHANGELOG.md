@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Phase 1 Multi-Device Linking, Watch Normalization Adapter & Linked Devices UI
+- **Firestore Rules (`firestore.rules`)**: Added `/users/{userId}/devices/{deviceId}` single-owner schema & bounds validation and expanded `isValidPushToken` platform whitelist (`web`, `pwa`, `android`, `ios`, `desktop`).
+- **Types, Watch Adapter & Sync (`src/types/app.ts`, `src/utils/watchSyncAdapter.ts`, `src/services/syncRepository.ts`)**: Added `LinkedDeviceRecord`, `WatchPrayerSyncPayload`, `WatchTasbeehDeltaPayload`, `adaptWatchTasbeehMessage` (v1/v2 normalization + idempotent cursor), and `/users/{uid}/devices` CRUD helpers.
+- **Linked Devices UI & Deep Links (`src/components/platforms/LinkedDevicesPanel.tsx`, `HubView.tsx`, `AccountSettingsSheet.tsx`, `CommandPalette.tsx`, `navigationRoutes.ts`, `App.tsx`)**: Added `?tab=hub&section=devices` with device cards, 8-state semantic status badges, rename/unlink/sync-scope `BottomSheet` controls, TV pairing code hook (`setPendingTvPairTarget`), and unit tests in `tests/core.test.ts`.
+
 ## 2026-12-22 — Linked Wear OS (`:wear`) & Android TV (`:tv`) into Android Gradle & CI
 - Included `:wear` (`com.ibdalabs.nimat.wear`) and `:tv` (`com.ibdalabs.nimat.tv`) in `android/settings.gradle`, added Kotlin/Compose Gradle plugins (`2.2.10`) in `android/build.gradle`, and configured `.debug` suffix + `key.properties` signing + `proguard-rules.pro` for both modules (zero Firebase app registration needed for `:wear` / `:tv`).
 - Updated `.github/workflows/ci-dev.yml` (`dev-latest`) and `.github/workflows/release-multiplatform.yml` (`watch-tv-release`) to build and upload `nimat-wear-*` and `nimat-tv-*` APKs automatically.

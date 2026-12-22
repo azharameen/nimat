@@ -28,6 +28,7 @@ import type { AppTab } from './types/app';
 import {
   resolveLegacyRoute,
   setPendingHubTab,
+  setPendingTvPairTarget,
   setPendingWorshipTarget,
 } from './utils/navigationRoutes';
 
@@ -123,6 +124,14 @@ const SanctuaryRouter: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    const pairCode = params.get('pairCode');
+    if (pairCode && pairCode.trim()) {
+      setPendingTvPairTarget({
+        code: pairCode,
+        sessionId: params.get('sessionId') ?? undefined,
+        env: params.get('env') ?? undefined,
+      });
+    }
     const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
     if (!resolved) return;
 
@@ -178,6 +187,19 @@ const SanctuaryRouter: React.FC = () => {
     void CapacitorApp.addListener('appUrlOpen', (event) => {
       try {
         const parsed = new URL(event.url);
+        const pairCode = parsed.searchParams.get('pairCode') || parsed.searchParams.get('code');
+        const isPairTvPath =
+          parsed.hostname === 'pair-tv' || parsed.pathname.includes('pair-tv');
+        if (isPairTvPath && pairCode) {
+          setPendingTvPairTarget({
+            code: pairCode,
+            sessionId: parsed.searchParams.get('sessionId') ?? undefined,
+            env: parsed.searchParams.get('env') ?? undefined,
+          });
+          setPendingHubTab('devices');
+          setActiveTab('hub');
+          return;
+        }
         const resolved = resolveLegacyRoute(
           parsed.searchParams.get('tab'),
           parsed.searchParams.get('section'),

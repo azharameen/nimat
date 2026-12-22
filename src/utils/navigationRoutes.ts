@@ -1,4 +1,4 @@
-import type { AppTab } from '../types/app';
+import type { AppTab, PendingTvPairTarget } from '../types/app';
 
 export type PillarId = 'home' | 'quran' | 'hadith' | 'worship' | 'hub' | 'admin';
 
@@ -10,6 +10,7 @@ export type HubSubTab =
   | 'goals'
   | 'stats'
   | 'reminders'
+  | 'devices'
   | 'guides'
   | 'lessons'
   | 'topics'
@@ -75,6 +76,7 @@ const VALID_HUB_SUBTABS: ReadonlySet<string> = new Set<HubSubTab>([
   'goals',
   'stats',
   'reminders',
+  'devices',
   'guides',
   'lessons',
   'topics',
@@ -127,6 +129,7 @@ export function getHubGroupForSubTab(sub: HubSubTab): HubGroupId {
     case 'stats':
       return 'library';
     case 'reminders':
+    case 'devices':
       return 'alerts';
     case 'overview':
     default:
@@ -383,6 +386,9 @@ export function resolveLegacyRoute(
       if (section === 'alerts' || section === 'reminders') {
         return { tab: 'hub', pillar: 'hub', hubGroup: 'alerts', hubTab: 'reminders' };
       }
+      if (section === 'devices' || section === 'linked-devices') {
+        return { tab: 'hub', pillar: 'hub', hubGroup: 'alerts', hubTab: 'devices' };
+      }
       return { tab: 'hub', pillar: 'hub', hubGroup: 'overview', hubTab: 'overview' };
     }
 
@@ -449,6 +455,46 @@ export function consumePendingHubTab(): HubSubTab | null {
       return raw as HubSubTab;
     }
     return null;
+  } catch {
+    return null;
+  }
+}
+
+const PENDING_TV_PAIR_TARGET_KEY = 'nimat_pending_tv_pair_target_v1';
+
+export function setPendingTvPairTarget(target: PendingTvPairTarget): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const code = target.code.trim().toUpperCase().slice(0, 12);
+    if (!code) return;
+    sessionStorage.setItem(
+      PENDING_TV_PAIR_TARGET_KEY,
+      JSON.stringify({
+        code,
+        ...(target.sessionId ? { sessionId: target.sessionId.trim().slice(0, 64) } : {}),
+        ...(target.env ? { env: target.env.trim().slice(0, 24) } : {}),
+      }),
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function consumePendingTvPairTarget(): PendingTvPairTarget | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(PENDING_TV_PAIR_TARGET_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(PENDING_TV_PAIR_TARGET_KEY);
+    const parsed = JSON.parse(raw) as Partial<PendingTvPairTarget>;
+    if (!parsed || typeof parsed.code !== 'string' || !parsed.code.trim()) return null;
+    return {
+      code: parsed.code.trim().toUpperCase(),
+      ...(typeof parsed.sessionId === 'string' && parsed.sessionId.trim()
+        ? { sessionId: parsed.sessionId.trim() }
+        : {}),
+      ...(typeof parsed.env === 'string' && parsed.env.trim() ? { env: parsed.env.trim() } : {}),
+    };
   } catch {
     return null;
   }

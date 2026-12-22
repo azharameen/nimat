@@ -545,12 +545,107 @@ service cloud.firestore {
         && data.token is string
         && data.token.size() >= 20
         && data.token.size() <= 512
-        && data.platform in ['web', 'pwa']
+        && data.platform in ['web', 'pwa', 'android', 'ios', 'desktop']
         && data.prayerReminderMinutes is number
         && data.prayerReminderMinutes in [0, 10, 15]
         && data.hifzReminderEnabled is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidLinkedDevice(data, userId, deviceId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'deviceName',
+          'platformTier',
+          'appVersion',
+          'syncTransport',
+          'pairingMode',
+          'connectionState',
+          'capabilities',
+          'syncCategories',
+          'revoked',
+          'lastSyncedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'deviceName',
+          'platformTier',
+          'appVersion',
+          'syncTransport',
+          'pairingMode',
+          'connectionState',
+          'capabilities',
+          'syncCategories',
+          'revoked',
+          'lastSyncedAt',
+          'createdAt',
+          'updatedAt',
+          'hostDeviceId',
+          'scheduleId',
+          'channelId'
+        ])
+        && data.id is string
+        && data.id == deviceId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.deviceName is string
+        && data.deviceName.size() >= 1
+        && data.deviceName.size() <= 60
+        && data.platformTier in [
+          'web_pwa',
+          'android',
+          'ios',
+          'desktop_win',
+          'desktop_mac',
+          'desktop_linux',
+          'wear_os',
+          'apple_watch',
+          'android_tv',
+          'apple_tv'
+        ]
+        && data.appVersion is string
+        && data.appVersion.size() <= 32
+        && data.syncTransport in [
+          'cloud_firestore',
+          'wear_data_layer',
+          'watch_connectivity',
+          'tv_paired_channel'
+        ]
+        && data.pairingMode in [
+          'account',
+          'tethered',
+          'household_tv',
+          'masjid_tv'
+        ]
+        && data.connectionState in [
+          'connected_live',
+          'synced_cached',
+          'syncing',
+          'standalone_offline',
+          'pairing_pending',
+          'stale_offline',
+          'degraded_firestore',
+          'auth_required',
+          'revoked'
+        ]
+        && data.capabilities is list
+        && data.capabilities.size() <= 12
+        && data.syncCategories is map
+        && data.syncCategories.keys().size() <= 8
+        && data.revoked is bool
+        && data.lastSyncedAt is int
+        && data.lastSyncedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isOptionalString(data, 'hostDeviceId', 64)
+        && isOptionalString(data, 'scheduleId', 64)
+        && isOptionalString(data, 'channelId', 64);
     }
 
     function isValidUserAddonGrant(item) {
@@ -1018,6 +1113,33 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId)
           && isValidId(tokenId)
+          && isVerifiedOwner(userId);
+      }
+
+      // Linked Devices & Companion/Display Registry
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(deviceId)
+          && isVerifiedOwner(userId)
+          && isValidLinkedDevice(incoming(), userId, deviceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(deviceId)
+          && isVerifiedOwner(userId)
+          && isValidLinkedDevice(incoming(), userId, deviceId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+
+        allow delete: if isValidId(userId)
+          && isValidId(deviceId)
           && isVerifiedOwner(userId);
       }
     }

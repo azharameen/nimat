@@ -16,6 +16,7 @@ import {
   FolderSimple,
   GraduationCap,
   Lightbulb,
+  LinkSimple,
   Microphone,
   NotePencil,
   PencilSimple,
@@ -42,6 +43,7 @@ import {
   type HubSubTab,
 } from '../utils/navigationRoutes';
 import { ReminderCategoriesCard } from './worship/ReminderCategoriesCard';
+import { LinkedDevicesPanel } from './platforms/LinkedDevicesPanel';
 import { PlatformsDownloadSheet } from './platforms/PlatformsDownloadSheet';
 import {
   Button,
@@ -110,10 +112,16 @@ export interface HubViewProps {
   resetSignal?: number;
 }
 
-type LocalHubView = 'overview' | 'saved' | 'goals' | 'stats' | 'reminders';
+type LocalHubView = 'overview' | 'saved' | 'goals' | 'stats' | 'reminders' | 'devices';
 
 function toLocalHubView(tab: HubSubTab): LocalHubView {
-  if (tab === 'saved' || tab === 'goals' || tab === 'stats' || tab === 'reminders') {
+  if (
+    tab === 'saved' ||
+    tab === 'goals' ||
+    tab === 'stats' ||
+    tab === 'reminders' ||
+    tab === 'devices'
+  ) {
     return tab;
   }
   return 'overview';
@@ -464,6 +472,24 @@ export const HubView: React.FC<HubViewProps> = ({
                   </span>
                   <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSection('devices')}
+                  className="w-full min-h-[54px] py-2.5 border-t border-hairline flex items-center justify-between gap-3 text-left group"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <LinkSimple className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
+                        Linked Devices &amp; Sync
+                      </span>
+                      <span className="block text-[11px] text-ink-muted truncate">
+                        Primary hubs, Watch bridges &amp; TV Masjid pairing
+                      </span>
+                    </span>
+                  </span>
+                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
+                </button>
               </div>
             </SurfaceCard>
 
@@ -544,6 +570,24 @@ export const HubView: React.FC<HubViewProps> = ({
                       </span>
                       <span className="block text-[11px] text-ink-muted truncate tabular-nums">
                         {alertSummaryText} · Prayer, Hifz, Fasting &amp; Events
+                      </span>
+                    </span>
+                  </span>
+                  <CaretRight className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSection('devices')}
+                  className="w-full min-h-[54px] py-2.5 border-t border-hairline flex items-center justify-between gap-3 text-left group"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <LinkSimple className="w-[18px] h-[18px] text-accent shrink-0" weight="duotone" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-ink group-hover:text-accent truncate">
+                        Linked Devices &amp; Sync
+                      </span>
+                      <span className="block text-[11px] text-ink-muted truncate">
+                        Primary hubs, Watch bridges &amp; TV Masjid pairing
                       </span>
                     </span>
                   </span>
@@ -1360,6 +1404,23 @@ export const HubView: React.FC<HubViewProps> = ({
           </SurfaceCard>
 
           <ReminderCategoriesCard />
+        </div>
+      )}
+
+      {section === 'devices' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setSection('overview')}
+              className="min-h-[44px]"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Hub</span>
+            </Button>
+          </div>
+          <LinkedDevicesPanel />
         </div>
       )}
 
