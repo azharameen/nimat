@@ -46,3 +46,9 @@ Line counts recorded during the 2026-12-18 audit. Do **not** perform risky big-b
 ### Long-Term (Future Releases)
 1. Automated visual regression checks across all 8 themes (`mushaf`, `light`, `sepia`, `sage`, `elder`, `kids`, `dark`, `oled`) and RTL views.
 2. Expanded Capacitor native verification checklists and store-release automation for `noor.al.huda.app`.
+
+### Deferred Multi-Device Hardware & OS Extras (Phases 3–4 Follow-Ups)
+1. **Wear OS Jetpack Glance Tiles & watchOS WidgetKit Complications**: Glanceable `Next Salah` + `Tasbeeh Quick Launch` watch-face tiles and `AccessoryCircular` / `AccessoryRectangular` complications (requires Wear Tile & WidgetKit Xcode extension targets + physical/emulator verification).
+2. **CarPlay & Android Auto Eyes-Free Pure-Vocal Audio Queue**: OS MediaSession / CarPlay / Android Auto integration for Quran recitation, Hadith narration, and Masnoon travel Duas.
+3. **One-Time Firestore TTL Policy Activation**: Run `./scripts/setup-firestore-ttl.sh` in Google Cloud Shell (or enable TTL on `tv_pairings.expireAt` & `tv_pairing_codes.expireAt` in Firebase Console → Firestore → Indexes → TTL).
+4. **Native TV Pairing Modal Polish (`TvPairingManager.kt` / `TVPairingManager.swift`)**: Wire a D-pad/Siri Remote QR & 6-character code modal inside `TvDashboardScreen.kt` and `TVDashboardView.swift` (both managers and 30-day offline caches are already implemented).
