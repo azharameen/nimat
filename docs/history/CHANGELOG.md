@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-22 — Direct GitHub Releases Links & Signed APK Release Artifact
+- Updated `src/data/platformsCatalog.ts` directly (avoiding unnecessary Remote Config JSON overhead): `web-pwa` links to `https://nimat-678270213339.asia-southeast1.run.app`, and `android`, `windows`, `macos`, and `linux` link directly to `https://github.com/azharameen/nimat/releases/latest` (`beta` status until official Play/Store launch). Kept `ios-ipados`, `wear-os`, `apple-watch`, `android-tv`, and `apple-tv` as `coming_soon`.
+- Updated `android-release` in `.github/workflows/release-multiplatform.yml` to build and attach **both** signed `.aab` and signed `.apk` (+ `.sha256`) to every GitHub Release.
+- Documented all platform download links and release artifacts in `docs/standards/PRODUCTION_AND_RELEASE.md`.
+
 ## 2026-12-21 — Native Crashlytics, Push Notifications & Analytics Measurement ID Wiring
 - Installed `@capacitor-firebase/crashlytics@9.0.0` and `@capacitor/push-notifications@9.0.2`.
 - Wired native Crashlytics (`setEnabled` + `recordException` respecting `telemetryOptOut`) in `src/services/firebaseTelemetry.ts` and conditional `com.google.firebase.crashlytics` Gradle plugin in `android/build.gradle` + `android/app/build.gradle`.

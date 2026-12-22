@@ -35,6 +35,11 @@ See [ADR-0016](../decisions/0016-single-project-nimat-ai-dual-app-release.md).
 - **Android Builds (Capacitor)**:
   - Debug (dev DB): `npm run build:mobile:debug`
   - Release (`(default)` prod DB): `VITE_FIREBASE_APP_ID=1:678270213339:web:<NIMAT_WEB_APP_ID> npm run build:mobile:release`
+- **Multi-Platform Release Links & Artifacts (`platformsCatalog.ts` + `release-multiplatform.yml`)**:
+  - **Web / PWA**: `https://nimat-678270213339.asia-southeast1.run.app` (plus `nimat-web-<tag>.tar.gz` + `.sha256` on GitHub Releases)
+  - **Android (`com.ibdalabs.nimat`)**: Signed `nimat-android-<tag>.apk` + `.aab` + `.sha256` at `https://github.com/azharameen/nimat/releases/latest` (and Google Play Internal Track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is set)
+  - **Desktop (Windows `.msi`/`.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`)**: Tauri v2 installers at `https://github.com/azharameen/nimat/releases/latest`
+  - **iOS, Watch & TV**: Kept `coming_soon` until App Store / TestFlight signing and Phase 4 Watch/TV builds are live
 
 ## 2. Production Runtime & Caching
 

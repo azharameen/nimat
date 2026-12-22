@@ -241,24 +241,28 @@ jobs:
           umask 077
           trap 'rm -f android/app/google-services.json android/app/upload-keystore.jks android/key.properties' EXIT
 
-          printf '%s' "$GOOGLE_SERVICES_B64" | base64 --decode > android/app/google-services.json
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.jks
+          printf '%s' "$GOOGLE_SERVICES_B64" | tr -d '\r\n ' | base64 -d > android/app/google-services.json
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
             "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
 
           chmod +x android/gradlew
-          (cd android && ./gradlew bundleRelease --no-daemon)
+          (cd android && ./gradlew bundleRelease assembleRelease --no-daemon)
 
           AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
-          if [ ! -f "$AAB_PATH" ]; then
-            echo "::error::Expected Release AAB not found at ${AAB_PATH}"
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$AAB_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected Release AAB or APK not found (${AAB_PATH}, ${APK_PATH})"
             exit 1
           fi
 
           OUT_AAB="nimat-android-${TAG}.aab"
+          OUT_APK="nimat-android-${TAG}.apk"
           cp "$AAB_PATH" "$OUT_AAB"
+          cp "$APK_PATH" "$OUT_APK"
           sha256sum "$OUT_AAB" > "${OUT_AAB}.sha256"
-          gh release upload "$TAG" "$OUT_AAB" "${OUT_AAB}.sha256" --clobber
+          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          gh release upload "$TAG" "$OUT_AAB" "${OUT_AAB}.sha256" "$OUT_APK" "${OUT_APK}.sha256" --clobber
           echo "aab_path=${AAB_PATH}" >> "$GITHUB_OUTPUT"
 
       - name: Upload AAB to Google Play Internal Track

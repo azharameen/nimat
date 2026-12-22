@@ -29,6 +29,9 @@ export const PLATFORM_CATEGORY_ORDER: readonly PlatformCategory[] = [
   'tv',
 ];
 
+export const GITHUB_RELEASES_LATEST_URL = 'https://github.com/azharameen/nimat/releases/latest';
+export const WEB_APP_URL = 'https://nimat-678270213339.asia-southeast1.run.app';
+
 export const PLATFORMS_CATALOG: readonly PlatformCatalogItem[] = [
   {
     id: 'web-pwa',
@@ -36,18 +39,18 @@ export const PLATFORMS_CATALOG: readonly PlatformCatalogItem[] = [
     category: 'web',
     subtitle: 'Instant offline-capable app for Chrome, Edge, Safari, and Firefox',
     availability: 'install_pwa',
-    downloadUrl: '',
+    downloadUrl: WEB_APP_URL,
     notes: 'Install directly from your browser with zero store download required.',
   },
   {
     id: 'android',
     name: 'Android',
     category: 'mobile',
-    subtitle: 'Phones & tablets via Google Play',
-    availability: 'coming_soon',
-    downloadUrl: '',
+    subtitle: 'Signed APK via GitHub Releases (Google Play launch soon)',
+    availability: 'beta',
+    downloadUrl: GITHUB_RELEASES_LATEST_URL,
     appId: 'com.ibdalabs.nimat',
-    notes: 'Offline Quran, Hadith, Prayer Times & Adhan reminders.',
+    notes: 'Offline Quran, Hadith, Prayer Times, Adhan reminders & native Google Sign-In.',
   },
   {
     id: 'ios-ipados',
@@ -63,27 +66,30 @@ export const PLATFORMS_CATALOG: readonly PlatformCatalogItem[] = [
     id: 'windows',
     name: 'Windows',
     category: 'desktop',
-    subtitle: '.msi / .exe desktop app (Tauri v2)',
-    availability: 'coming_soon',
-    downloadUrl: '',
+    subtitle: '.msi / .exe desktop app via GitHub Releases (Tauri v2)',
+    availability: 'beta',
+    downloadUrl: GITHUB_RELEASES_LATEST_URL,
+    appId: 'com.ibdalabs.nimat',
     notes: 'Lightweight native shell for Windows 10 & 11.',
   },
   {
     id: 'macos',
     name: 'macOS',
     category: 'desktop',
-    subtitle: '.dmg desktop app (Tauri v2)',
-    availability: 'coming_soon',
-    downloadUrl: '',
+    subtitle: '.dmg desktop app via GitHub Releases (Tauri v2)',
+    availability: 'beta',
+    downloadUrl: GITHUB_RELEASES_LATEST_URL,
+    appId: 'com.ibdalabs.nimat',
     notes: 'Universal build for Apple Silicon & Intel Macs.',
   },
   {
     id: 'linux',
     name: 'Linux',
     category: 'desktop',
-    subtitle: '.AppImage / .deb desktop app (Tauri v2)',
-    availability: 'coming_soon',
-    downloadUrl: '',
+    subtitle: '.AppImage / .deb desktop app via GitHub Releases (Tauri v2)',
+    availability: 'beta',
+    downloadUrl: GITHUB_RELEASES_LATEST_URL,
+    appId: 'com.ibdalabs.nimat',
     notes: 'Packaged for Ubuntu, Debian, Fedora, and Arch-based distributions.',
   },
   {
