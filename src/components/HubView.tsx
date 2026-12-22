@@ -196,7 +196,7 @@ export const HubView: React.FC<HubViewProps> = ({
     return () => {
       active = false;
     };
-  }, [section]);
+  }, [section, user?.uid, state.preferences.notificationsEnabled]);
 
   const completedJuzCount = state.progress.completedJuz.length;
   const khatamPercent = Math.round((completedJuzCount / 30) * 100);

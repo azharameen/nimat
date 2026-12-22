@@ -21,6 +21,7 @@ import {
   sanitizeBillingCycle,
   sanitizeBookmarkFolders,
   sanitizeDailySalahLogs,
+  sanitizeFardDutiesAlerts,
   sanitizeFastingLog,
   sanitizeGoalUnit,
   sanitizeGraceDates,
@@ -30,12 +31,15 @@ import {
   sanitizeLocation,
   sanitizeMembershipStatus,
   sanitizeMembershipTier,
+  sanitizePerPrayerAlerts,
   sanitizePinnedVerses,
+  sanitizePrayerSoundMode,
   sanitizeQadaCounts,
   sanitizeRecitationLanguage,
   sanitizeRecitationMistakeLog,
   sanitizeRecitationPace,
   sanitizeRecitationVoice,
+  sanitizeReminderCategories,
   sanitizeScript,
   sanitizeTheme,
   sanitizeTimestampMs,
@@ -56,6 +60,11 @@ export function mergePreferencesWithCloud(
   const resolvedTier = sanitizeMembershipTier(
     cloudPreferences?.membershipTier,
     localPreferences.membershipTier,
+  );
+  const localSoundMode = sanitizePrayerSoundMode(
+    localPreferences.prayerSoundMode,
+    localPreferences.prayerChimeEnabled,
+    'chime',
   );
 
   return {
@@ -130,8 +139,36 @@ export function mergePreferencesWithCloud(
       cloudPreferences?.recitationPace,
       localPreferences.recitationPace ?? 'tadwir',
     ),
+    prayerSoundMode: sanitizePrayerSoundMode(
+      cloudPreferences?.prayerSoundMode,
+      cloudPreferences?.prayerSoundMode === undefined
+        ? cloudPreferences?.prayerChimeEnabled
+        : undefined,
+      localSoundMode,
+    ),
     prayerChimeEnabled:
       cloudPreferences?.prayerChimeEnabled ?? Boolean(localPreferences.prayerChimeEnabled),
+    fardDndBypassEnabled: Boolean(
+      cloudPreferences?.fardDndBypassEnabled ?? localPreferences.fardDndBypassEnabled,
+    ),
+    fardSilentVibrateOnly:
+      cloudPreferences?.fardSilentVibrateOnly ?? localPreferences.fardSilentVibrateOnly ?? true,
+    perPrayerAlerts: sanitizePerPrayerAlerts(
+      cloudPreferences?.perPrayerAlerts ?? localPreferences.perPrayerAlerts,
+    ),
+    fardDutiesAlerts: sanitizeFardDutiesAlerts(
+      cloudPreferences?.fardDutiesAlerts ?? localPreferences.fardDutiesAlerts,
+    ),
+    reminderCategories: sanitizeReminderCategories(
+      cloudPreferences?.reminderCategories ?? localPreferences.reminderCategories,
+    ),
+    masjidQuietEnabled: Boolean(
+      cloudPreferences?.masjidQuietEnabled ?? localPreferences.masjidQuietEnabled,
+    ),
+    masjidAutoSilenceDevice: Boolean(
+      cloudPreferences?.masjidAutoSilenceDevice ?? localPreferences.masjidAutoSilenceDevice,
+    ),
+    hapticsEnabled: cloudPreferences?.hapticsEnabled ?? localPreferences.hapticsEnabled ?? true,
     mercifulConsistencyEnabled:
       cloudPreferences?.mercifulConsistencyEnabled ??
       localPreferences.mercifulConsistencyEnabled ??

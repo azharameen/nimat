@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Bell } from '@phosphor-icons/react';
 import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import type { ReminderCategoryPrefs } from '../../types/app';
-import {
-  loadReminderCategoryPrefs,
-  saveReminderCategoryPrefs,
-} from '../../utils/islamicContentHelpers';
+import { saveReminderCategoryPrefs } from '../../utils/islamicContentHelpers';
+import { sanitizeReminderCategories } from '../../utils/syncStateSanitizers';
 import { SurfaceCard } from '../ui';
 
 const REMINDER_ITEMS: ReadonlyArray<{
@@ -19,35 +17,61 @@ const REMINDER_ITEMS: ReadonlyArray<{
     description: 'White Days (13–15), Ashura, Arafah, Shawwal window & Mon/Thu reminders.',
   },
   {
+    key: 'suhoorIftarVoluntary',
+    title: 'Voluntary Suhoor & Iftar',
+    description: '40m pre-Fajr Suhoor and Maghrib Iftar nudges on fast days.',
+  },
+  {
     key: 'jumuah',
     title: "Jumu'ah & Surah Al-Kahf",
-    description: 'Gentle Friday reminder to recite Surah Al-Kahf and send abundant Salawat.',
+    description: 'Friday morning reminder to recite Surah Al-Kahf and send abundant Salawat.',
+  },
+  {
+    key: 'jumuahKahfAndHour',
+    title: "Jumu'ah Hour of Acceptance",
+    description: 'Final 45 minutes before Friday Maghrib for sincere personal Dua.',
   },
   {
     key: 'dailyAdhkar',
     title: 'Morning & Evening Adhkar',
-    description: 'Optional gentle nudge for daily protection and remembrance.',
+    description: 'Gentle post-Fajr and post-Asr nudges for daily protection and remembrance.',
+  },
+  {
+    key: 'tahajjud',
+    title: 'Tahajjud (Last Third of Night)',
+    description: 'Opt-in quiet alert when the blessed final third of the night begins.',
+  },
+  {
+    key: 'quranDailyGoal',
+    title: 'Daily Quran Goal Protection',
+    description: 'Evening check-in to keep your daily Quran reading target steady.',
+  },
+  {
+    key: 'allCalendarEvents',
+    title: 'All Islamic & Custom Calendar Dates',
+    description: 'Notify on every canonical and custom Hijri event you keep enabled.',
   },
   {
     key: 'historicalMilestones',
     title: 'Historical, Sahaba & Shuhada Dates',
-    description: 'Off by default. Enable to receive reminders on verified historical milestones.',
+    description: 'Off by default. Enable to receive reminders on verified historical dates.',
   },
 ];
 
 export const ReminderCategoriesCard: React.FC = () => {
   const { preferences } = useAppPreferences();
-  const { showToast } = useAppActions();
-  const [prefs, setPrefs] = useState<ReminderCategoryPrefs>(() => loadReminderCategoryPrefs());
+  const { showToast, updatePreferences } = useAppActions();
+
+  const prefs = sanitizeReminderCategories(preferences.reminderCategories);
 
   const handleToggle = (key: keyof ReminderCategoryPrefs) => {
-    const next = { ...prefs, [key]: !prefs[key] };
-    setPrefs(next);
+    const next: ReminderCategoryPrefs = { ...prefs, [key]: !prefs[key] };
     saveReminderCategoryPrefs(next);
+    updatePreferences({ reminderCategories: next });
     showToast(
       preferences.notificationsEnabled
         ? 'Updated reminder category preference'
-        : 'Saved locally — enable Notifications in Settings to receive alerts',
+        : 'Saved — enable Notifications above to receive alerts',
     );
   };
 
@@ -57,10 +81,10 @@ export const ReminderCategoriesCard: React.FC = () => {
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-ink flex items-center gap-1.5">
             <Bell className="w-4 h-4 text-accent" weight="duotone" />
-            <span>Reminder Categories (On This Device)</span>
+            <span>Optional Sunnah &amp; Calendar Categories</span>
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
-            Control which optional worship and calendar alerts trigger when notifications are on.
+            Synced across devices. Choose which recommended worship and Islamic calendar alerts trigger.
           </p>
         </div>
       </div>

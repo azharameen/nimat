@@ -5,6 +5,7 @@ import {
   sanitizeBillingCycle,
   sanitizeBookmarkFolders,
   sanitizeDailySalahLogs,
+  sanitizeFardDutiesAlerts,
   sanitizeFastingLog,
   sanitizeGoalUnit,
   sanitizeGraceDates,
@@ -14,12 +15,15 @@ import {
   sanitizeLocation,
   sanitizeMembershipStatus,
   sanitizeMembershipTier,
+  sanitizePerPrayerAlerts,
   sanitizePinnedVerses,
+  sanitizePrayerSoundMode,
   sanitizeQadaCounts,
   sanitizeRecitationLanguage,
   sanitizeRecitationMistakeLog,
   sanitizeRecitationPace,
   sanitizeRecitationVoice,
+  sanitizeReminderCategories,
   sanitizeScript,
   sanitizeTheme,
   sanitizeTimestampMs,
@@ -151,3 +155,31 @@ test('syncStateSanitizers: folders, pins, translations, grace dates, mistakes, I
   assert.equal(clamped.longitude, -180);
   assert.equal(clamped.recommendedMethod, 'UmmAlQura');
 });
+
+test('syncStateSanitizers: alert sound mode, per-prayer, fard duties, and reminder categories enforce safe defaults', () => {
+  assert.equal(sanitizePrayerSoundMode('adhan'), 'adhan');
+  assert.equal(sanitizePrayerSoundMode('invalid', true), 'chime');
+  assert.equal(sanitizePrayerSoundMode(undefined, false), 'system');
+  assert.equal(sanitizePrayerSoundMode('unknown', undefined, 'silent'), 'silent');
+
+  assert.deepEqual(sanitizePerPrayerAlerts({ asr: false, fajr: 'bad' }), {
+    fajr: true,
+    dhuhr: true,
+    asr: false,
+    maghrib: true,
+    isha: true,
+  });
+
+  assert.deepEqual(sanitizeFardDutiesAlerts({ jumuahFard: false, qadaNudge: true }), {
+    jumuahFard: false,
+    ramadanSuhoorIftar: true,
+    zakatHawl: true,
+    qadaNudge: true,
+  });
+
+  const cats = sanitizeReminderCategories({ dailyAdhkar: true, tahajjud: 'invalid' });
+  assert.equal(cats.dailyAdhkar, true);
+  assert.equal(cats.tahajjud, false);
+  assert.equal(cats.sunnahFasts, true);
+});
+

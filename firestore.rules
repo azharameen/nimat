@@ -81,7 +81,10 @@ service cloud.firestore {
         && isOptionalBoundedList(prefs, 'pinnedVerses', 12)
         && isOptionalBoundedList(prefs, 'customIslamicEvents', 50)
         && isOptionalBoundedList(prefs, 'disabledEventReminders', 50)
-        && isOptionalBoundedMap(prefs, 'prayerOffsets', 6);
+        && isOptionalBoundedMap(prefs, 'prayerOffsets', 6)
+        && isOptionalBoundedMap(prefs, 'perPrayerAlerts', 5)
+        && isOptionalBoundedMap(prefs, 'fardDutiesAlerts', 6)
+        && isOptionalBoundedMap(prefs, 'reminderCategories', 12);
     }
 
     function isValidUserProgressMap(prog) {

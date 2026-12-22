@@ -126,6 +126,41 @@ test('mergePreferencesWithCloud handles legacy dailyVerseGoal, trial monotonicit
   assert.equal('dailyVerseGoal' in (merged as unknown as Record<string, unknown>), false);
 });
 
+test('mergePreferencesWithCloud preserves alert sound mode, Fard DND, Masjid quiet, haptics, and nested alert maps', () => {
+  const local = basePrefs();
+  local.prayerSoundMode = 'adhan';
+  local.fardDndBypassEnabled = true;
+  local.masjidQuietEnabled = true;
+  local.hapticsEnabled = false;
+
+  const merged = mergePreferencesWithCloud(local, {
+    prayerSoundMode: 'invalid' as UserPreferences['prayerSoundMode'],
+    perPrayerAlerts: { fajr: true, dhuhr: false, asr: true, maghrib: true, isha: true },
+    fardDutiesAlerts: {
+      jumuahFard: true,
+      ramadanSuhoorIftar: true,
+      zakatHawl: true,
+      qadaNudge: true,
+    },
+    reminderCategories: {
+      sunnahFasts: true,
+      jumuah: true,
+      dailyAdhkar: true,
+      tahajjud: true,
+      historicalMilestones: false,
+    },
+  });
+
+  assert.equal(merged.prayerSoundMode, 'adhan');
+  assert.equal(merged.fardDndBypassEnabled, true);
+  assert.equal(merged.masjidQuietEnabled, true);
+  assert.equal(merged.hapticsEnabled, false);
+  assert.equal(merged.perPrayerAlerts?.dhuhr, false);
+  assert.equal(merged.fardDutiesAlerts?.qadaNudge, true);
+  assert.equal(merged.reminderCategories?.dailyAdhkar, true);
+  assert.equal(merged.reminderCategories?.tahajjud, true);
+});
+
 test('mergeProgressWithCloud unions salah logs, streaks, mastered names, jumuah checklist, and takes max AI quotas today', () => {
   const merged = mergeProgressWithCloud(
     baseProgress(),

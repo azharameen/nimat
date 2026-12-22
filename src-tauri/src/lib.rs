@@ -37,14 +37,28 @@ pub fn run() {
         )
         .setup(|app| {
             let show_item = MenuItem::with_id(app, "show", "Open Nimat", true, None::<&str>)?;
+            let masjid_quiet_item = MenuItem::with_id(
+                app,
+                "masjid_quiet",
+                "Toggle Masjid Quiet (45m)",
+                true,
+                None::<&str>,
+            )?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            let menu = Menu::with_items(app, &[&show_item, &masjid_quiet_item, &quit_item])?;
 
             let mut tray = TrayIconBuilder::with_id("main-tray")
                 .menu(&menu)
                 .tooltip("Nimat - Live with Islam")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => focus_main_window(app),
+                    "masjid_quiet" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.eval(
+                                "window.dispatchEvent(new CustomEvent('nimat-masjid-quiet-toggle'));",
+                            );
+                        }
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })

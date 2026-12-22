@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { auth } from '../services/firebase';
 import { logAppEvent } from '../services/firebaseTelemetry';
+import { triggerNativeHaptic } from '../services/nativePlatform';
 import { createInitialHifzCard, reviewHifzCard, type ReviewQuality } from '../services/sm2';
 import {
   deleteBookmarkCloud,
@@ -53,6 +54,7 @@ export function useAppStudyLibrarySlice({
       );
 
       if (exists) {
+        void triggerNativeHaptic('light');
         const removedSnapshot = exists;
         const nextState: LocalAppState = {
           ...prev,
@@ -89,6 +91,7 @@ export function useAppStudyLibrarySlice({
           runCloudMutation(() => deleteBookmarkCloud(uid, exists.id));
         }
       } else {
+        void triggerNativeHaptic('light');
         const created: BookmarkItem = { ...item, id: safeId, createdAt: Date.now() };
         const nextState: LocalAppState = {
           ...prev,
@@ -121,6 +124,7 @@ export function useAppStudyLibrarySlice({
       const current = stateRef.current.preferences.pinnedVerses;
       const exists = current.some((p) => p.verseKey === verse.verseKey);
       if (exists) {
+        void triggerNativeHaptic('light');
         updatePreferences({
           pinnedVerses: current.filter((p) => p.verseKey !== verse.verseKey),
         });
@@ -134,6 +138,7 @@ export function useAppStudyLibrarySlice({
           });
           return;
         }
+        void triggerNativeHaptic('light');
         const pinned: PinnedVerse = { ...verse, pinnedAt: Date.now() };
         updatePreferences({ pinnedVerses: [pinned, ...current] });
         showToast({

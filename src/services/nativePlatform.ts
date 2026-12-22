@@ -1,9 +1,35 @@
 import { KeepAwake } from '@capacitor-community/keep-awake';
+import { registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 export type RuntimePlatform = 'web' | 'android' | 'ios' | 'desktop';
+
+const HAPTICS_ENABLED_STORAGE_KEY = 'nimat_haptics_enabled_v1';
+
+let globalHapticsEnabledCache: boolean | null = null;
+
+export interface DeviceNotificationCapabilities {
+  exactAlarmGranted: boolean;
+  dndPolicyGranted: boolean;
+  timeSensitiveGranted: boolean;
+  dndActive: boolean;
+  ringerMode: 'normal' | 'vibrate' | 'silent' | 'unknown';
+  wifiSsid?: string;
+}
+
+interface NimatAlertBridgePlugin {
+  getDeviceNotificationCapabilities(): Promise<DeviceNotificationCapabilities>;
+  syncNotificationChannels?: (options: { bypassDnd: boolean }) => Promise<{ synced: boolean }>;
+  applyMasjidAutoSilence?: () => Promise<{ applied: boolean; reason?: string }>;
+  restoreDeviceSound?: () => Promise<{ restored: boolean }>;
+  openExactAlarmSettings?: () => Promise<void>;
+  openDndPolicySettings?: () => Promise<void>;
+  openAppNotificationSettings?: () => Promise<void>;
+}
+
+const NimatAlertBridge = registerPlugin<NimatAlertBridgePlugin>('NimatAlertBridge');
 
 interface CapacitorLike {
   isNativePlatform?: () => unknown;
@@ -64,9 +90,37 @@ export function getRuntimePlatform(): RuntimePlatform {
   return 'web';
 }
 
+export function isGlobalHapticsEnabled(): boolean {
+  if (globalHapticsEnabledCache !== null) {
+    return globalHapticsEnabledCache;
+  }
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = localStorage.getItem(HAPTICS_ENABLED_STORAGE_KEY);
+    globalHapticsEnabledCache = raw === '0' ? false : true;
+    return globalHapticsEnabledCache;
+  } catch {
+    return true;
+  }
+}
+
+export function setGlobalHapticsEnabled(enabled: boolean): void {
+  globalHapticsEnabledCache = enabled;
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(HAPTICS_ENABLED_STORAGE_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export async function triggerNativeHaptic(
   kind: 'light' | 'medium' | 'success' = 'light',
 ): Promise<void> {
+  if (!isGlobalHapticsEnabled()) {
+    return;
+  }
+
   if (isNativeCapacitor()) {
     try {
       if (kind === 'success') {
@@ -100,8 +154,8 @@ export async function syncNativeStatusBar(isDark: boolean): Promise<void> {
   }
 }
 
-export async function dispatchDesktopNotification(title: string, body: string): Promise<boolean> {
-  if (!isTauriDesktop()) return false;
+function getTauriInvoke(): ((cmd: string, args?: unknown) => Promise<unknown>) | null {
+  if (!isTauriDesktop()) return null;
   const win = getWindowRecord();
   const internals = win?.__TAURI_INTERNALS__;
   if (
@@ -109,13 +163,53 @@ export async function dispatchDesktopNotification(title: string, body: string): 
     internals === null ||
     typeof (internals as { invoke?: unknown }).invoke !== 'function'
   ) {
+    return null;
+  }
+  return (internals as { invoke: (cmd: string, args?: unknown) => Promise<unknown> }).invoke;
+}
+
+export async function getDesktopNotificationPermission(): Promise<NotificationPermission> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return 'default';
+  try {
+    const granted = await invoke('plugin:notification|is_permission_granted');
+    return granted === true ? 'granted' : 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+export async function requestDesktopNotificationPermission(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    const alreadyGranted = await invoke('plugin:notification|is_permission_granted');
+    if (alreadyGranted === true) return true;
+    const requested = await invoke('plugin:notification|request_permission');
+    return requested === 'granted' || requested === true;
+  } catch {
     return false;
   }
+}
+
+export async function dispatchDesktopNotification(
+  title: string,
+  body: string,
+  options?: { silent?: boolean },
+): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
   try {
-    const invoke = (internals as { invoke: (cmd: string, args?: unknown) => Promise<unknown> })
-      .invoke;
+    const allowed = await requestDesktopNotificationPermission();
+    if (!allowed) {
+      return false;
+    }
     await invoke('plugin:notification|notify', {
-      options: { title, body },
+      options: {
+        title,
+        body,
+        ...(options?.silent ? { silent: true } : {}),
+      },
     });
     return true;
   } catch {
@@ -124,20 +218,114 @@ export async function dispatchDesktopNotification(title: string, body: string): 
 }
 
 export async function updateDesktopTrayTooltip(tooltip: string): Promise<boolean> {
-  if (!isTauriDesktop()) return false;
-  const win = getWindowRecord();
-  const internals = win?.__TAURI_INTERNALS__;
-  if (
-    typeof internals !== 'object' ||
-    internals === null ||
-    typeof (internals as { invoke?: unknown }).invoke !== 'function'
-  ) {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    await invoke('update_tray_countdown', { tooltip: tooltip.slice(0, 120) });
+    return true;
+  } catch {
     return false;
   }
+}
+
+export async function getNativeNotificationCapabilities(): Promise<DeviceNotificationCapabilities | null> {
+  if (!isNativeCapacitor()) return null;
   try {
-    const invoke = (internals as { invoke: (cmd: string, args?: unknown) => Promise<unknown> })
-      .invoke;
-    await invoke('update_tray_countdown', { tooltip: tooltip.slice(0, 120) });
+    return await NimatAlertBridge.getDeviceNotificationCapabilities();
+  } catch {
+    return null;
+  }
+}
+
+export async function syncNativeNotificationChannels(bypassDnd: boolean): Promise<void> {
+  if (getRuntimePlatform() !== 'android') return;
+  try {
+    await NimatAlertBridge.syncNotificationChannels?.({ bypassDnd });
+  } catch {
+    // Non-fatal
+  }
+}
+
+export async function applyMasjidAutoSilenceDevice(): Promise<boolean> {
+  if (getRuntimePlatform() !== 'android') return false;
+  try {
+    const res = await NimatAlertBridge.applyMasjidAutoSilence?.();
+    return Boolean(res?.applied);
+  } catch {
+    return false;
+  }
+}
+
+export async function restoreDeviceSoundAfterMasjid(): Promise<boolean> {
+  if (getRuntimePlatform() !== 'android') return false;
+  try {
+    const res = await NimatAlertBridge.restoreDeviceSound?.();
+    return Boolean(res?.restored);
+  } catch {
+    return false;
+  }
+}
+
+export async function openNativeExactAlarmSettings(): Promise<boolean> {
+  if (getRuntimePlatform() !== 'android') return false;
+  try {
+    await NimatAlertBridge.openExactAlarmSettings?.();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function openNativeDndPolicySettings(): Promise<boolean> {
+  const platform = getRuntimePlatform();
+  if (platform === 'android') {
+    try {
+      await NimatAlertBridge.openDndPolicySettings?.();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (platform === 'ios') {
+    try {
+      await NimatAlertBridge.openAppNotificationSettings?.();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export async function syncAppBadgeCount(count: number): Promise<void> {
+  if (typeof navigator === 'undefined') return;
+  const nav = navigator as Navigator & {
+    setAppBadge?: (contents?: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  try {
+    if (count > 0 && typeof nav.setAppBadge === 'function') {
+      await nav.setAppBadge(count);
+    } else if (count <= 0 && typeof nav.clearAppBadge === 'function') {
+      await nav.clearAppBadge();
+    }
+  } catch {
+    // Non-fatal on browsers without Badging API
+  }
+}
+
+export function downloadIcsFile(filename: string, content: string): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  try {
+    const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   } catch {
     return false;

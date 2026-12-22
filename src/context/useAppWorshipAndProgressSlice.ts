@@ -6,6 +6,7 @@ import {
   sanitizeQadaCounts,
   toSafeFirestoreId,
 } from '../services/syncRepository';
+import { triggerNativeHaptic } from '../services/nativePlatform';
 import type {
   DailyDhikrStat,
   DailySalahRecord,
@@ -220,8 +221,10 @@ export function useAppWorshipAndProgressSlice({
     (juzNumber: number) => {
       const prev = stateRef.current;
       const set = new Set(prev.progress.completedJuz);
-      if (set.has(juzNumber)) set.delete(juzNumber);
-      else set.add(juzNumber);
+      const added = !set.has(juzNumber);
+      if (added) set.add(juzNumber);
+      else set.delete(juzNumber);
+      void triggerNativeHaptic(added && set.size === 30 ? 'success' : 'light');
       const nextProgress: ReadingProgress = {
         ...prev.progress,
         completedJuz: Array.from(set).sort((a, b) => a - b),
@@ -354,12 +357,25 @@ export function useAppWorshipAndProgressSlice({
         prayers: { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false },
         sunnahCount: 0,
       };
+      const nextDone = !existing.prayers[prayer];
+      const nextPrayers = {
+        ...existing.prayers,
+        [prayer]: nextDone,
+      };
+      const allFiveDone =
+        nextPrayers.fajr &&
+        nextPrayers.dhuhr &&
+        nextPrayers.asr &&
+        nextPrayers.maghrib &&
+        nextPrayers.isha;
+      if (nextDone) {
+        void triggerNativeHaptic(allFiveDone ? 'success' : 'medium');
+      } else {
+        void triggerNativeHaptic('light');
+      }
       const updatedRecord: DailySalahRecord = {
         ...existing,
-        prayers: {
-          ...existing.prayers,
-          [prayer]: !existing.prayers[prayer],
-        },
+        prayers: nextPrayers,
       };
       const mergedEntries = Object.entries({ ...logs, [dateKey]: updatedRecord })
         .sort(([a], [b]) => a.localeCompare(b))

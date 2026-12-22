@@ -30,6 +30,7 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'sounds/nimat_chime.wav',
         ],
         manifest: {
           id: '/',
@@ -95,7 +96,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp,wav}'],
           globIgnores: ['src/assets/**', 'og-card.jpg'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/firebase-messaging-sw\.js$/, /^\/api\//],

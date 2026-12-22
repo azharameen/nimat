@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
+  BellSlash,
   CalendarPlus,
   Check,
   Crosshair,
@@ -14,6 +15,11 @@ import { useApp, type WorshipSubTab } from '../context/AppContext';
 import { useFilteredList } from '../hooks/useReusableLogic';
 import { clampHijriOffset, getHijriDate } from '../services/hijriCalendar';
 import {
+  evaluateDeviceMasjidQuiet,
+  setManualMasjidQuietTimer,
+} from '../services/masjidQuietService';
+import { playPrayerAlertSound } from '../services/prayerAudioEngine';
+import {
   computeDailyPrayerSchedule,
   formatTimeZoneShort,
   getCardinalDirection,
@@ -25,7 +31,8 @@ import {
   resolvePrayerSnapshot,
 } from '../services/prayerService';
 import { getTodayDateKey } from '../services/syncRepository';
-import type { AsrMadhab, PrayerMethodKey, SalahPrayerKey } from '../types/app';
+import type { AsrMadhab, PrayerMethodKey, PrayerSoundMode, SalahPrayerKey } from '../types/app';
+import { sanitizePrayerSoundMode } from '../utils/syncStateSanitizers';
 import {
   AlertBanner,
   Button,
@@ -112,38 +119,6 @@ const SALAH_PRAYER_LABELS: ReadonlyArray<{ key: SalahPrayerKey; label: string }>
   { key: 'isha', label: 'Isha' },
 ];
 
-function playGentlePrayerChime(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const nowTime = ctx.currentTime;
-
-    const notes = [528, 660];
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, nowTime + idx * 0.24);
-      gain.gain.setValueAtTime(0.0001, nowTime + idx * 0.24);
-      gain.gain.exponentialRampToValueAtTime(0.11, nowTime + idx * 0.24 + 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.0001, nowTime + idx * 0.24 + 0.95);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(nowTime + idx * 0.24);
-      osc.stop(nowTime + idx * 0.24 + 1.0);
-    });
-    window.setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, 1800);
-  } catch {
-    // Audio playback may be blocked until user interaction
-  }
-}
-
 export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
   initialSection = 'prayer',
 }) => {
@@ -187,6 +162,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
   const [cityQuery, setCityQuery] = useState('');
   const [showPrayerSettings, setShowPrayerSettings] = useState(false);
   const [addEventModalOpen, setAddEventModalOpen] = useState(false);
+  const [masjidRevision, setMasjidRevision] = useState(0);
   const citySearchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -238,35 +214,22 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
     [dailySchedule, now],
   );
 
-  const secondsToNextPrayer = Math.max(
-    -1,
-    Math.round((prayerData.nextPrayer.time.getTime() - now.getTime()) / 1000),
-  );
-
-  const chimedPrayerKeyRef = useRef<string>('');
-  useEffect(() => {
-    if (!state.preferences.prayerChimeEnabled) return;
-    if (secondsToNextPrayer <= 1 && secondsToNextPrayer >= 0) {
-      const eventKey = `${dayKey}_${prayerData.nextPrayer.label}`;
-      if (chimedPrayerKeyRef.current !== eventKey) {
-        chimedPrayerKeyRef.current = eventKey;
-        playGentlePrayerChime();
-        showToast({
-          title: `${prayerData.nextPrayer.label} time entering`,
-          description: `${prayerData.nextPrayer.formattedTime} · ${state.preferences.location.name}`,
-          variant: 'info',
-        });
-      }
-    }
-  }, [
-    dayKey,
-    prayerData.nextPrayer.formattedTime,
-    prayerData.nextPrayer.label,
-    secondsToNextPrayer,
-    showToast,
-    state.preferences.location.name,
+  const activeSoundMode = sanitizePrayerSoundMode(
+    state.preferences.prayerSoundMode,
     state.preferences.prayerChimeEnabled,
-  ]);
+    'chime',
+  );
+  const masjidQuietEval = useMemo(
+    () =>
+      evaluateDeviceMasjidQuiet(
+        Boolean(state.preferences.masjidQuietEnabled),
+        dailySchedule,
+        undefined,
+        now.getTime(),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.preferences.masjidQuietEnabled, dailySchedule, masjidRevision, Math.floor(now.getTime() / 15_000)],
+  );
 
   const completedSalahCount = useMemo(
     () => SALAH_PRAYER_LABELS.filter((p) => todaySalah.prayers[p.key]).length,
@@ -604,39 +567,97 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
               </FormField>
             </div>
 
-            {/* Opt-In Gentle Web Audio Prayer Chime */}
-            <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2.5">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-ink flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-accent" />
-                  <span>Gentle Prayer Arrival Chime</span>
-                </p>
-                <p className="type-micro">
-                  Synthesized calm chime when a prayer starts while open (no external audio ads)
-                </p>
+            {/* Unified Prayer Audio Mode & Masjid Quiet Quick Controls */}
+            <div className="pt-3 border-t border-hairline space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-ink flex items-center gap-1.5">
+                    <Bell className="w-3.5 h-3.5 text-accent" />
+                    <span>Prayer Audio &amp; Masjid Quiet</span>
+                  </p>
+                  <p className="type-micro">
+                    {masjidQuietEval.quietActive
+                      ? `Masjid Quiet active (${masjidQuietEval.matchedName ?? 'Muted'})`
+                      : 'Global across Mobile, Desktop, and Web/PWA'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      void playPrayerAlertSound(activeSoundMode, {
+                        isMasjidQuiet: masjidQuietEval.quietActive,
+                        isPreview: true,
+                      });
+                      showToast(
+                        masjidQuietEval.quietActive
+                          ? 'Masjid Quiet is active — audio muted respectfully'
+                          : `Previewed ${activeSoundMode} prayer sound`,
+                      );
+                    }}
+                  >
+                    <SpeakerHigh className="w-3.5 h-3.5 text-accent" />
+                    <span>Test</span>
+                  </Button>
+                  <Button
+                    variant={masjidQuietEval.reason === 'manual_timer' ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => {
+                      const next = setManualMasjidQuietTimer(
+                        masjidQuietEval.reason === 'manual_timer' ? null : 45,
+                      );
+                      setMasjidRevision((n) => n + 1);
+                      if (next.manualQuietUntilMs > Date.now()) {
+                        updatePreferences({ masjidQuietEnabled: true });
+                        showToast('Masjid Quiet active for 45m');
+                      } else {
+                        showToast('Masjid Quiet cleared');
+                      }
+                    }}
+                  >
+                    <BellSlash className="w-3.5 h-3.5" />
+                    <span>{masjidQuietEval.reason === 'manual_timer' ? 'Quiet On' : '45m Quiet'}</span>
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'system', label: 'System' },
+                      { id: 'chime', label: 'Soft Chime' },
+                      { id: 'adhan', label: 'Vocal Adhan' },
+                      { id: 'silent', label: 'Silent' },
+                    ] as Array<{ id: PrayerSoundMode; label: string }>
+                  ).map((modeOpt) => (
+                    <FilterChip
+                      key={modeOpt.id}
+                      size="sm"
+                      active={activeSoundMode === modeOpt.id}
+                      onClick={() =>
+                        updatePreferences({
+                          prayerSoundMode: modeOpt.id,
+                          prayerChimeEnabled: modeOpt.id === 'chime' || modeOpt.id === 'adhan',
+                        })
+                      }
+                    >
+                      {modeOpt.label}
+                    </FilterChip>
+                  ))}
+                </div>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
+                  className="text-accent"
                   onClick={() => {
-                    playGentlePrayerChime();
-                    showToast('Played gentle prayer arrival chime');
+                    setPendingHubTab('reminders');
+                    setActiveTab('hub');
                   }}
                 >
-                  <SpeakerHigh className="w-3.5 h-3.5 text-accent" />
-                  <span>Test</span>
+                  All Alert Settings
                 </Button>
-                <FilterChip
-                  active={Boolean(state.preferences.prayerChimeEnabled)}
-                  onClick={() =>
-                    updatePreferences({
-                      prayerChimeEnabled: !state.preferences.prayerChimeEnabled,
-                    })
-                  }
-                >
-                  {state.preferences.prayerChimeEnabled ? 'On' : 'Off'}
-                </FilterChip>
               </div>
             </div>
 

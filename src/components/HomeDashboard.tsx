@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  BellSlash,
   BookOpen,
   Brain,
+  Check,
   Compass,
   Flame,
   Heart,
@@ -31,6 +33,8 @@ import { HomeDailyReflectionSection } from './home/HomeDailyReflectionSection';
 import { HomeStudyTrioSection } from './home/HomeStudyTrioSection';
 import { computeDailyGoalProgress } from '../services/readingHelpers';
 import { getTodayDateKey } from '../services/syncRepository';
+import { evaluateDeviceMasjidQuiet } from '../services/masjidQuietService';
+import { computeActiveDueAlerts } from '../utils/alertInboxHelpers';
 import {
   getDislikedPrayerWindow,
   getRamadanSanctuaryInfo,
@@ -98,6 +102,7 @@ export const HomeDashboard: React.FC<{
     addToHifz,
     todayDhikr,
     todaySalah,
+    toggleSalahPrayer,
     useGraceDayForToday,
     updatePreferences,
     askScholarWithContext,
@@ -168,6 +173,29 @@ export const HomeDashboard: React.FC<{
     () => getDislikedPrayerWindow(dailySchedule, now),
     [dailySchedule, now],
   );
+
+  const masjidQuietEval = useMemo(
+    () =>
+      evaluateDeviceMasjidQuiet(
+        Boolean(state.preferences.masjidQuietEnabled),
+        dailySchedule,
+        undefined,
+        now.getTime(),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.preferences.masjidQuietEnabled, dailySchedule, Math.floor(now.getTime() / 30_000)],
+  );
+
+  const nextDueSalahAlert = useMemo(() => {
+    const due = computeActiveDueAlerts({
+      state,
+      masjidQuietActive: masjidQuietEval.quietActive,
+      masjidName: masjidQuietEval.matchedName,
+      now,
+    });
+    return due.find((item) => item.actionType === 'mark_salah' && item.prayerKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, masjidQuietEval.quietActive, masjidQuietEval.matchedName, Math.floor(now.getTime() / 30_000)]);
 
   const daySeed = useMemo(() => {
     const today = new Date();
@@ -424,23 +452,42 @@ export const HomeDashboard: React.FC<{
         </div>
 
         {/* Today's Salah Progress Summary (full interactive log lives in Worship -> Prayer) */}
-        <div className="px-4 sm:px-5 py-2.5 border-t border-hairline bg-subtle/35 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs min-w-0">
+        <div className="px-4 sm:px-5 py-2.5 border-t border-hairline bg-subtle/35 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
             <span className="font-semibold text-ink">Today&apos;s Salah</span>
             <span className="text-ink-muted tabular-nums">
               {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).filter((k) => todaySalah.prayers[k]).length}
               /5 Fard logged
             </span>
+            {masjidQuietEval.quietActive && (
+              <span className="inline-flex items-center gap-1 text-accent font-medium">
+                <BellSlash className="w-3.5 h-3.5" weight="duotone" />
+                <span>Masjid Quiet</span>
+              </span>
+            )}
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenWorshipSection('prayer')}
-            className="text-accent hover:border-accent/50 shrink-0"
-          >
-            <span>Log Salah</span>
-            <ArrowRight className="w-3 h-3" />
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {nextDueSalahAlert?.prayerKey && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => toggleSalahPrayer(nextDueSalahAlert.prayerKey!)}
+                className="text-accent border-accent/35 hover:border-accent/60"
+              >
+                <Check className="w-3.5 h-3.5" weight="bold" />
+                <span>Mark {nextDueSalahAlert.prayerKey.charAt(0).toUpperCase() + nextDueSalahAlert.prayerKey.slice(1)}</span>
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onOpenWorshipSection('prayer')}
+              className="text-accent hover:border-accent/50 shrink-0"
+            >
+              <span>Log Salah</span>
+              <ArrowRight className="w-3 h-3" />
+            </Button>
+          </div>
         </div>
 
         {(ramadanInfo || dislikedWindow.active) && (

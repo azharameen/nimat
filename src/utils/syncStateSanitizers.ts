@@ -6,13 +6,16 @@ import type {
   CityLocation,
   DailyGoalUnit,
   DailySalahRecord,
+  FardDutiesAlerts,
   FastingCategory,
   FastingEntry,
   JumuahChecklistState,
   MembershipStatus,
   MembershipTier,
+  PerPrayerAlerts,
   PinnedVerse,
   PrayerMethodKey,
+  PrayerSoundMode,
   QadaCounts,
   QadaKey,
   ReadingLayout,
@@ -21,6 +24,7 @@ import type {
   RecitationMistakeEntry,
   RecitationPace,
   RecitationVoiceName,
+  ReminderCategoryPrefs,
   SalahPrayerKey,
   ThemeMode,
 } from '../types/app';
@@ -97,6 +101,90 @@ export const DEFAULT_QADA_COUNTS: QadaCounts = {
   isha: 0,
   fasts: 0,
 };
+
+export const DEFAULT_PER_PRAYER_ALERTS: PerPrayerAlerts = {
+  fajr: true,
+  dhuhr: true,
+  asr: true,
+  maghrib: true,
+  isha: true,
+};
+
+export const DEFAULT_FARD_DUTIES_ALERTS: FardDutiesAlerts = {
+  jumuahFard: true,
+  ramadanSuhoorIftar: true,
+  zakatHawl: true,
+  qadaNudge: false,
+};
+
+export const DEFAULT_SYNCED_REMINDER_CATEGORIES: Required<ReminderCategoryPrefs> = {
+  sunnahFasts: true,
+  suhoorIftarVoluntary: true,
+  jumuah: true,
+  jumuahKahfAndHour: true,
+  dailyAdhkar: false,
+  tahajjud: false,
+  allCalendarEvents: true,
+  quranDailyGoal: false,
+  historicalMilestones: false,
+};
+
+const VALID_PRAYER_SOUND_MODES: ReadonlySet<string> = new Set<PrayerSoundMode>([
+  'system',
+  'chime',
+  'adhan',
+  'silent',
+]);
+
+export function sanitizePrayerSoundMode(
+  value: unknown,
+  legacyPrayerChimeEnabled?: unknown,
+  fallback: PrayerSoundMode = 'chime',
+): PrayerSoundMode {
+  if (typeof value === 'string' && VALID_PRAYER_SOUND_MODES.has(value)) {
+    return value as PrayerSoundMode;
+  }
+  if (legacyPrayerChimeEnabled === true) return 'chime';
+  if (legacyPrayerChimeEnabled === false) return 'system';
+  return fallback;
+}
+
+export function sanitizePerPrayerAlerts(value: unknown): PerPrayerAlerts {
+  const out: PerPrayerAlerts = { ...DEFAULT_PER_PRAYER_ALERTS };
+  if (!value || typeof value !== 'object') return out;
+  const raw = value as Partial<Record<SalahPrayerKey, unknown>>;
+  for (const key of SALAH_PRAYER_KEYS) {
+    if (typeof raw[key] === 'boolean') {
+      out[key] = raw[key];
+    }
+  }
+  return out;
+}
+
+export function sanitizeFardDutiesAlerts(value: unknown): FardDutiesAlerts {
+  const out: FardDutiesAlerts = { ...DEFAULT_FARD_DUTIES_ALERTS };
+  if (!value || typeof value !== 'object') return out;
+  const raw = value as Partial<Record<keyof FardDutiesAlerts, unknown>>;
+  if (typeof raw.jumuahFard === 'boolean') out.jumuahFard = raw.jumuahFard;
+  if (typeof raw.ramadanSuhoorIftar === 'boolean') out.ramadanSuhoorIftar = raw.ramadanSuhoorIftar;
+  if (typeof raw.zakatHawl === 'boolean') out.zakatHawl = raw.zakatHawl;
+  if (typeof raw.qadaNudge === 'boolean') out.qadaNudge = raw.qadaNudge;
+  return out;
+}
+
+export function sanitizeReminderCategories(value: unknown): Required<ReminderCategoryPrefs> {
+  const out: Required<ReminderCategoryPrefs> = { ...DEFAULT_SYNCED_REMINDER_CATEGORIES };
+  if (!value || typeof value !== 'object') return out;
+  const raw = value as Partial<Record<keyof ReminderCategoryPrefs, unknown>>;
+  for (const key of Object.keys(DEFAULT_SYNCED_REMINDER_CATEGORIES) as Array<
+    keyof ReminderCategoryPrefs
+  >) {
+    if (typeof raw[key] === 'boolean') {
+      out[key] = raw[key];
+    }
+  }
+  return out;
+}
 
 export function sanitizeTheme(value: unknown, fallback: ThemeMode = DEFAULT_THEME_ID): ThemeMode {
   return typeof value === 'string' && VALID_THEMES.has(value) ? (value as ThemeMode) : fallback;

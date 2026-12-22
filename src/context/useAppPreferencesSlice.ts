@@ -85,7 +85,8 @@ export function useAppPreferencesSlice({
       }
       if (
         patch.prayerReminderMinutes !== undefined ||
-        patch.hifzReminderEnabled !== undefined
+        patch.hifzReminderEnabled !== undefined ||
+        patch.notificationsEnabled !== undefined
       ) {
         void syncPushPreferencesIfActive(auth.currentUser?.uid ?? null, nextPrefs);
       }

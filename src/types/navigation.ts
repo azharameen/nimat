@@ -20,11 +20,16 @@ import type {
   CityLocation,
   DailyDhikrStat,
   DailySalahRecord,
+  FardDutiesAlerts,
   FastingEntry,
   JumuahChecklistState,
+  PerPrayerAlerts,
   PrayerMethodKey,
   QadaCounts,
+  ReminderCategoryPrefs,
 } from './worship';
+
+export type PrayerSoundMode = 'system' | 'chime' | 'adhan' | 'silent';
 
 export type AppTab =
   | 'home'
@@ -95,6 +100,15 @@ export interface UserPreferences {
   recitationFeedbackLanguage: RecitationFeedbackLanguage;
   recitationPace?: RecitationPace;
   prayerChimeEnabled?: boolean;
+  prayerSoundMode?: PrayerSoundMode;
+  fardDndBypassEnabled?: boolean;
+  fardSilentVibrateOnly?: boolean;
+  perPrayerAlerts?: PerPrayerAlerts;
+  fardDutiesAlerts?: FardDutiesAlerts;
+  reminderCategories?: ReminderCategoryPrefs;
+  masjidQuietEnabled?: boolean;
+  masjidAutoSilenceDevice?: boolean;
+  hapticsEnabled?: boolean;
   mercifulConsistencyEnabled?: boolean;
   hijriOffsetDays?: number;
   autoNightMode?: boolean;
@@ -157,6 +171,11 @@ export interface PushRegistrationState {
   vapidConfigured: boolean;
   permission: NotificationPermission | 'unsupported';
   tokenRegistered: boolean;
+  exactAlarmGranted?: boolean;
+  dndPolicyGranted?: boolean;
+  timeSensitiveGranted?: boolean;
+  ringerMode?: 'normal' | 'vibrate' | 'silent' | 'unknown';
+  dndActive?: boolean;
 }
 
 export interface ReadingProgress {

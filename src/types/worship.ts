@@ -196,10 +196,24 @@ export interface IslamicPracticeGuide {
   subTabs?: GuideSubTab[];
 }
 
+export type PerPrayerAlerts = Record<SalahPrayerKey, boolean>;
+
+export interface FardDutiesAlerts {
+  jumuahFard: boolean;
+  ramadanSuhoorIftar: boolean;
+  zakatHawl: boolean;
+  qadaNudge: boolean;
+}
+
 export interface ReminderCategoryPrefs {
   sunnahFasts: boolean;
+  suhoorIftarVoluntary?: boolean;
   jumuah: boolean;
+  jumuahKahfAndHour?: boolean;
   dailyAdhkar: boolean;
+  tahajjud?: boolean;
+  allCalendarEvents?: boolean;
+  quranDailyGoal?: boolean;
   historicalMilestones: boolean;
 }
 

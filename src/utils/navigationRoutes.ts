@@ -223,7 +223,7 @@ export function resolveLegacyRoute(
           legacyWorshipSection: 'tasbeeh',
         };
       }
-      if (section === 'fasting' || section === 'fasting_zakat') {
+      if (section === 'fasting' || section === 'fasting_zakat' || section === 'qada') {
         return {
           tab: 'worship',
           pillar: 'worship',

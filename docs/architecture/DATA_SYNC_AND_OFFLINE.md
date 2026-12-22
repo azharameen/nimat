@@ -7,7 +7,7 @@
 The app boots immediately from `localStorage` (`loadLocalState()` in `src/services/syncRepository.ts`) so zero network access or sign-in is required for core worship and scripture features.
 
 Top-level `LocalAppState` slices (`src/types/app.ts`):
-- `preferences` — Reader, theme, typography, translations (max 3), reciter, prayer settings, location, bookmark folders (max 16), pinned verses (max 12), notifications, membership metadata, recitation voice settings, `hijriOffsetDays` (`-2..+2`), `autoNightMode`, `elderComfort`, `customIslamicEvents` (max 50), `disabledEventReminders` (max 50).
+- `preferences` — Reader, theme, typography, translations (max 3), reciter, prayer settings, location, bookmark folders (max 16), pinned verses (max 12), notifications (`prayerSoundMode`, `fardDndBypassEnabled`, `fardSilentVibrateOnly`, `perPrayerAlerts`, `fardDutiesAlerts`, `reminderCategories`, `masjidQuietEnabled`, `masjidAutoSilenceDevice`, `hapticsEnabled`), membership metadata, recitation voice settings, `hijriOffsetDays` (`-2..+2`), `autoNightMode`, `elderComfort`, `customIslamicEvents` (max 50), `disabledEventReminders` (max 50).
 - `progress` — Streaks, reading counters, last Surah/Ayah, completed Juz, mastered 99 Names, daily AI usage mirrors, `dailySalahLogs`, `recitationMistakeLog`, `graceDates`, `totalHasanatEstimate`, `fastingLog`, `qadaCounts`, `jumuahCheck`.
 - `bookmarks`, `hifzCards`, `notes`, `dhikrByDate` — Stored locally and mirrored into strict single-owner Firestore subcollections when signed in with a verified email.
 
@@ -28,12 +28,13 @@ Every persisted structure is sanitized on **local load**, **before cloud writes*
 
 - `src/services/hijriCalendar.ts` computes JDN-based Hijri dates, month grids, and `clampHijriOffset` (`-2..+2`).
 - `src/components/worship/HijriAndJumuahSection.tsx` pre-indexes canonical + custom events into a `Map<string, IslamicEventItem[]>` keyed by `${hijriMonth}:${hijriDay}` for O(1) cell lookups.
-- `src/services/messagingService.ts` (`startLocalReminderScheduler`) checks every 60s when `notificationsEnabled` is true:
-  1. Obligatory prayer reminders based on `prayerReminderMinutes` (`0`, `10`, or `15`).
-  2. Daily Hifz review reminder once after `09:00` local time if due cards > 0.
-  3. Enabled canonical Islamic events (gated by `isEventReminderAllowed()`, which honors `ev.reminderEnabled === false`, `disabledEventReminders`, and `ReminderCategoryPrefs`) and active custom events (`reminderEnabled && !completed`) once after `08:00` local time on the matching Hijri month/day.
-  4. Optional category reminders stored in `localStorage` (`noor_al_huda_reminder_categories_v1`, keeping `firestore.rules` untouched): Sunnah White Days (13–15), Friday Jumu'ah Surah Al-Kahf, Morning/Evening Adhkar, and Historical Milestones (off by default).
-- Sent reminder keys are deduplicated per local day in `localStorage` (`SENT_REMINDERS_KEY`).
+- `src/utils/notificationPlanner.ts` (`generateRollingNotificationPlan`, `resolveNotificationDeliveryPolicy`, `buildIcsCalendarExport`) builds a 7-day rolling plan (capped at 56 notifications for iOS `64`-pending safety) across 11 categories: 5 daily Fard prayers + lead times (`0/10/15m`), Friday Jumu'ah Fard + Kahf + pre-Maghrib Hour of Acceptance, Ramadan & voluntary Suhoor/Iftar, Last Third of Night (Tahajjud), Morning/Evening Adhkar, Hifz due reviews, Daily Quran goal protection, White Days (13–15 Hijri excluding forbidden Eid/Tashreeq days), canonical & custom Hijri events, Wajib Zakat al-Fitr (27 Ramadan) / Hawl, and Qada makeup nudges.
+- `src/services/messagingService.ts` + `src/utils/notificationActionHelpers.ts` coordinate:
+  1. **Offline Native 7-Day Scheduling** (`syncScheduledLocalNotifications`): schedules up to 56 local notifications via Capacitor with Android channels (`fard_dnd_bypass`, `fard_vibrate_only`, `fard_system`, `fard_standard`, `sunnah_gentle`, `sunnah_system`) and iOS `interruptionLevel` (`timeSensitive` for opt-in Fard only, `active`/`passive` otherwise), debounced on state changes and re-synced on foreground resume.
+  2. **FCM Push Lifecycle & Sign-Out Isolation** (`syncActivePushSession`, `revokePushTokenOnSignOut`, `registerNotificationActionListeners`): preserves Capacitor `pushNotificationActionPerformed` and `localNotificationActionPerformed` handles, forwards iOS APNs device tokens via `AppDelegate.swift`, auto-registers verified signed-in sessions, revokes cloud `/users/{uid}/pushTokens` on sign-out without wiping offline local prayer alarms, and routes all taps/URL `?markPrayed=` params idempotently via `parseSalahPrayerKey` + `resolveNotificationNavigationTarget` + `resolveLegacyRoute` (including `qada`, `zakat`, `hifz`, `quran`, and `calendar`).
+  3. **60s Foreground Scheduler** (`startLocalReminderScheduler`): triggers Web/PWA `ServiceWorkerRegistration.showNotification` / Tauri desktop notifications / foreground vocal Adhan or chime playback, updates Desktop tray countdown (`syncDesktopTrayCountdownSnapshot`) & PWA app icon badge (`navigator.setAppBadge`), and applies/restores Android ringer snapshots during Smart Masjid Quiet windows.
+  4. **Smart Masjid Auto-Silent Vault & Audio Cache**: `src/services/masjidQuietService.ts` persists personal GPS pins, Android saved Masjid Wi-Fi SSIDs, manual 45m timer, and 14-day regional OpenStreetMap Overpass caches (8km radius, zero paid Maps API) in `localStorage` (`nimat_masjid_quiet_vault_v1`). `src/services/prayerAudioEngine.ts` synthesizes pure sine chimes cleanly (resuming suspended `AudioContext`s) and caches offline vocal Adhan MP3 in `CacheStorage` (`nimat-prayer-audio-v1`).
+- Sent reminder keys are deduplicated per local day in `localStorage` (`SENT_REMINDERS_KEY`), while synced `reminderCategories` mirror to `noor_al_huda_reminder_categories_v1`.
 
 ## 4. Bundled Offline JSON & Remote Config Overlays
 
@@ -57,7 +58,7 @@ To avoid repeated hangs or Firestore SDK `INTERNAL ASSERTION FAILED` (`ca9`/`b81
 ## 6. Offline Caching Strategy (Workbox PWA)
 
 Configured in `vite.config.ts`:
-- Precaches built JS, CSS, HTML, icons, fonts, and WebP assets (excluding `src/assets/**` and `og-card.jpg`; `navigateFallbackDenylist` protects `/api/` and `/firebase-messaging-sw.js`).
+- Precaches built JS, CSS, HTML, icons, fonts, WAV chime (`sounds/nimat_chime.wav`), and WebP assets (excluding `src/assets/**` and `og-card.jpg`; `navigateFallbackDenylist` protects `/api/` and `/firebase-messaging-sw.js`).
 - `registerType: 'prompt'` lets `PWAUpdatePrompt` notify users before reloading.
 - Runtime caching: Google Fonts (`CacheFirst`) and scripture APIs (`StaleWhileRevalidate`, 200 entries, 30 days).
 

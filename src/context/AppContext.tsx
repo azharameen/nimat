@@ -29,9 +29,21 @@ import {
   setTelemetryOptOut,
 } from '../services/firebaseTelemetry';
 import {
-  disableNotificationsAndPush,
+  registerNotificationActionListeners,
+  revokePushTokenOnSignOut,
   startLocalReminderScheduler,
+  syncActivePushSession,
+  syncScheduledLocalNotifications,
 } from '../services/messagingService';
+import {
+  resolveLegacyRoute,
+  setPendingHubTab,
+  setPendingWorshipTarget,
+} from '../utils/navigationRoutes';
+import { setManualMasjidQuietTimer } from '../services/masjidQuietService';
+import { isNativeCapacitor, setGlobalHapticsEnabled } from '../services/nativePlatform';
+import { calculateZakat, loadZakatVault } from '../services/zakatCalculator';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   getCloudPaginationState,
   getTodayDateKey,
@@ -433,20 +445,16 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }
   }, [scholarMessages]);
 
-  // Initialize Firebase Telemetry, Performance, App Check, and local prayer/Hifz reminders
+  // Initialize Firebase Telemetry and sync global haptics preference
   useEffect(() => {
     setTelemetryOptOut(stateRef.current.preferences.telemetryOptOut);
+    setGlobalHapticsEnabled(stateRef.current.preferences.hapticsEnabled !== false);
     void initializeFirebaseTelemetry();
+  }, []);
 
-    return startLocalReminderScheduler({
-      getPreferences: () => stateRef.current.preferences,
-      getDueHifzCount: () =>
-        stateRef.current.hifzCards.filter((c) => c.nextReviewAt <= Date.now()).length,
-      onReminderToast: (title, description) => {
-        showToast({ title, description, variant: 'info', durationMs: 6000 });
-      },
-    });
-  }, [showToast]);
+  useEffect(() => {
+    setGlobalHapticsEnabled(state.preferences.hapticsEnabled !== false);
+  }, [state.preferences.hapticsEnabled]);
 
   // Keep Firebase Telemetry opt-out flag synchronized with synced preferences
   useEffect(() => {
@@ -738,7 +746,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     cancelPendingSyncTimers();
     const uidBeforeSignOut = auth.currentUser?.uid;
     try {
-      await disableNotificationsAndPush(uidBeforeSignOut ?? null);
+      await revokePushTokenOnSignOut(uidBeforeSignOut ?? null);
     } catch {
       // Non-fatal cleanup
     }
@@ -943,6 +951,162 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     scheduleDhikrCloudSync,
     showToast,
   });
+
+  // Re-attach foreground FCM listener on boot & persist FCM token upon verified sign-in
+  useEffect(() => {
+    if (!authReady || !state.preferences.notificationsEnabled) return;
+    void syncActivePushSession({
+      uid: user?.uid ?? null,
+      emailVerified: Boolean(user?.emailVerified),
+      preferences: stateRef.current.preferences,
+      onForegroundPush: (title, body) => {
+        showToast({ title, description: body, variant: 'info', durationMs: 6500 });
+      },
+    });
+  }, [
+    authReady,
+    user?.uid,
+    user?.emailVerified,
+    state.preferences.notificationsEnabled,
+    state.preferences.prayerReminderMinutes,
+    state.preferences.hifzReminderEnabled,
+    showToast,
+  ]);
+
+  // Mount cross-platform alert scheduler, notification action buttons, & Desktop Masjid quiet shortcut
+  useEffect(() => {
+    const markSalahIfUnlogged = (prayerKey: SalahPrayerKey) => {
+      const dateKey = getTodayDateKey();
+      const alreadyDone = Boolean(
+        stateRef.current.progress.dailySalahLogs?.[dateKey]?.prayers?.[prayerKey],
+      );
+      if (!alreadyDone) {
+        toggleSalahPrayer(prayerKey, dateKey);
+      }
+      showToast({ title: `${prayerKey.toUpperCase()} marked completed`, variant: 'success' });
+    };
+
+    const stopScheduler = startLocalReminderScheduler({
+      getState: () => stateRef.current,
+      getZakatDueNow: () => calculateZakat(loadZakatVault().assets).zakatDue > 0,
+      onReminderToast: (title, description, prayerKey) => {
+        showToast({
+          title,
+          description,
+          variant: 'info',
+          durationMs: 6500,
+          ...(prayerKey
+            ? {
+                action: {
+                  label: 'Mark Prayed',
+                  onClick: () => markSalahIfUnlogged(prayerKey),
+                },
+              }
+            : {}),
+        });
+      },
+    });
+
+    let cleanupActions: (() => void) | null = null;
+    void registerNotificationActionListeners({
+      onMarkSalahPrayed: markSalahIfUnlogged,
+      onNavigateTarget: (target) => {
+        const resolved = resolveLegacyRoute(target.tab, target.section);
+        if (!resolved) {
+          openWorshipSection('prayer');
+          return;
+        }
+        if (resolved.worshipTab) {
+          setPendingWorshipTarget({
+            tab: resolved.worshipTab,
+            prayerMode: resolved.prayerMode,
+            dhikrMode: resolved.dhikrMode,
+            fastingZakatMode: resolved.fastingZakatMode,
+          });
+          openWorshipSection(resolved.legacyWorshipSection ?? 'prayer');
+          return;
+        }
+        if (resolved.hubTab) {
+          setPendingHubTab(resolved.hubTab);
+        }
+        if (resolved.legacyLearnSection) {
+          openLearnSection(resolved.legacyLearnSection);
+          return;
+        }
+        setActiveTab(resolved.tab);
+      },
+    }).then((fn) => {
+      cleanupActions = fn;
+    });
+
+    const onDesktopMasjidToggle = () => {
+      const nextVault = setManualMasjidQuietTimer(45);
+      const active = nextVault.manualQuietUntilMs > Date.now();
+      updatePreferences({ masjidQuietEnabled: true });
+      if (active) {
+        showToast({
+          title: 'Masjid Quiet Mode On (45m)',
+          description: 'Prayer chime and Vocal Adhan muted from desktop tray.',
+          variant: 'info',
+        });
+      }
+    };
+    window.addEventListener('nimat-masjid-quiet-toggle', onDesktopMasjidToggle);
+
+    return () => {
+      stopScheduler();
+      cleanupActions?.();
+      window.removeEventListener('nimat-masjid-quiet-toggle', onDesktopMasjidToggle);
+    };
+  }, [openLearnSection, openWorshipSection, setActiveTab, showToast, toggleSalahPrayer, updatePreferences]);
+
+  // Synchronize 7-day rolling native local notifications whenever alert preferences, Hifz, or Qada change
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    const zakatDueNow = calculateZakat(loadZakatVault().assets).zakatDue > 0;
+    const timer = window.setTimeout(() => {
+      void syncScheduledLocalNotifications({ state: stateRef.current, zakatDueNow });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [
+    state.preferences.notificationsEnabled,
+    state.preferences.prayerReminderMinutes,
+    state.preferences.prayerSoundMode,
+    state.preferences.prayerChimeEnabled,
+    state.preferences.fardDndBypassEnabled,
+    state.preferences.fardSilentVibrateOnly,
+    state.preferences.perPrayerAlerts,
+    state.preferences.fardDutiesAlerts,
+    state.preferences.reminderCategories,
+    state.preferences.masjidQuietEnabled,
+    state.preferences.location,
+    state.preferences.prayerMethod,
+    state.preferences.asrMadhab,
+    state.preferences.prayerOffsets,
+    state.preferences.hijriOffsetDays,
+    state.preferences.hifzReminderEnabled,
+    state.preferences.customIslamicEvents,
+    state.preferences.disabledEventReminders,
+    state.hifzCards.length,
+    state.progress.qadaCounts,
+  ]);
+
+  // Re-sync native rolling schedule when returning to foreground so 7-day window never goes stale
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    let appStateHandle: { remove: () => Promise<void> } | null = null;
+    void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        const zakatDueNow = calculateZakat(loadZakatVault().assets).zakatDue > 0;
+        void syncScheduledLocalNotifications({ state: stateRef.current, zakatDueNow });
+      }
+    }).then((handle) => {
+      appStateHandle = handle;
+    });
+    return () => {
+      void appStateHandle?.remove();
+    };
+  }, []);
 
   const askScholarWithContext = useCallback(
     (prompt: string, context: string, label: string) => {

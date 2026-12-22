@@ -3,10 +3,15 @@ import type { ReminderCategoryPrefs } from '../types/app';
 
 const REMINDER_CATEGORY_PREFS_KEY = 'noor_al_huda_reminder_categories_v1';
 
-export const DEFAULT_REMINDER_CATEGORY_PREFS: ReminderCategoryPrefs = {
+export const DEFAULT_REMINDER_CATEGORY_PREFS: Required<ReminderCategoryPrefs> = {
   sunnahFasts: true,
+  suhoorIftarVoluntary: true,
   jumuah: true,
+  jumuahKahfAndHour: true,
   dailyAdhkar: false,
+  tahajjud: false,
+  allCalendarEvents: true,
+  quranDailyGoal: false,
   historicalMilestones: false,
 };
 
@@ -56,7 +61,7 @@ export function isWhiteDay(hijriDay: number, hijriMonth?: number): boolean {
   return hijriDay === 13 || hijriDay === 14 || hijriDay === 15;
 }
 
-export function loadReminderCategoryPrefs(): ReminderCategoryPrefs {
+export function loadReminderCategoryPrefs(): Required<ReminderCategoryPrefs> {
   if (typeof window === 'undefined') return { ...DEFAULT_REMINDER_CATEGORY_PREFS };
   try {
     const raw = localStorage.getItem(REMINDER_CATEGORY_PREFS_KEY);
@@ -67,14 +72,34 @@ export function loadReminderCategoryPrefs(): ReminderCategoryPrefs {
         typeof parsed.sunnahFasts === 'boolean'
           ? parsed.sunnahFasts
           : DEFAULT_REMINDER_CATEGORY_PREFS.sunnahFasts,
+      suhoorIftarVoluntary:
+        typeof parsed.suhoorIftarVoluntary === 'boolean'
+          ? parsed.suhoorIftarVoluntary
+          : DEFAULT_REMINDER_CATEGORY_PREFS.suhoorIftarVoluntary,
       jumuah:
         typeof parsed.jumuah === 'boolean'
           ? parsed.jumuah
           : DEFAULT_REMINDER_CATEGORY_PREFS.jumuah,
+      jumuahKahfAndHour:
+        typeof parsed.jumuahKahfAndHour === 'boolean'
+          ? parsed.jumuahKahfAndHour
+          : DEFAULT_REMINDER_CATEGORY_PREFS.jumuahKahfAndHour,
       dailyAdhkar:
         typeof parsed.dailyAdhkar === 'boolean'
           ? parsed.dailyAdhkar
           : DEFAULT_REMINDER_CATEGORY_PREFS.dailyAdhkar,
+      tahajjud:
+        typeof parsed.tahajjud === 'boolean'
+          ? parsed.tahajjud
+          : DEFAULT_REMINDER_CATEGORY_PREFS.tahajjud,
+      allCalendarEvents:
+        typeof parsed.allCalendarEvents === 'boolean'
+          ? parsed.allCalendarEvents
+          : DEFAULT_REMINDER_CATEGORY_PREFS.allCalendarEvents,
+      quranDailyGoal:
+        typeof parsed.quranDailyGoal === 'boolean'
+          ? parsed.quranDailyGoal
+          : DEFAULT_REMINDER_CATEGORY_PREFS.quranDailyGoal,
       historicalMilestones:
         typeof parsed.historicalMilestones === 'boolean'
           ? parsed.historicalMilestones
@@ -102,11 +127,14 @@ export function isEventReminderAllowed(
   if (event.isCustom) {
     return Boolean(event.reminderEnabled && !event.completed);
   }
-  if (disabledCanonicalIds.has(event.id)) {
+  if (disabledCanonicalIds.has(event.id) || event.reminderEnabled === false) {
     return false;
   }
   if (event.category === 'historical' || event.category === 'birthday') {
     return categoryPrefs.historicalMilestones;
+  }
+  if (categoryPrefs.allCalendarEvents === false) {
+    return false;
   }
   if (
     event.rulingType === 'sunnah_nafl' &&
@@ -118,7 +146,7 @@ export function isEventReminderAllowed(
   ) {
     return false;
   }
-  return Boolean(event.reminderEnabled);
+  return Boolean(event.reminderEnabled || categoryPrefs.allCalendarEvents);
 }
 
 export function filterEventsByCategory(

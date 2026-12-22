@@ -23,11 +23,17 @@ import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
 import { getHijriDate } from './services/hijriCalendar';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
-import { getRuntimePlatform, isNativeCapacitor, isTauriDesktop, setScreenKeepAwake, syncNativeStatusBar, updateDesktopTrayTooltip } from './services/nativePlatform';
+import { syncDesktopTrayCountdownSnapshot } from './services/messagingService';
+import {
+  getRuntimePlatform,
+  isNativeCapacitor,
+  isTauriDesktop,
+  setScreenKeepAwake,
+  syncNativeStatusBar,
+} from './services/nativePlatform';
 import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './services/prayerService';
 import { parsePlatformVersionPolicy } from './services/remoteConfigService';
 import { pushPrayerScheduleToWatch, subscribeWatchTasbeehUpdates } from './services/watchBridge';
-import { formatDesktopTrayTooltip } from './utils/companionModes';
 import type { AppTab } from './types/app';
 import {
   resolveLegacyRoute,
@@ -35,6 +41,7 @@ import {
   setPendingTvPairTarget,
   setPendingWorshipTarget,
 } from './utils/navigationRoutes';
+import { parseSalahPrayerKey } from './utils/notificationActionHelpers';
 
 const QuranReader = lazy(() =>
   import('./components/QuranReader').then((m) => ({ default: m.QuranReader })),
@@ -88,6 +95,8 @@ const SanctuaryRouter: React.FC = () => {
     targetWorshipSection,
     targetLearnSection,
     incrementDhikr,
+    todaySalah,
+    toggleSalahPrayer,
   } = useApp();
   const {
     chromeHidden,
@@ -105,6 +114,8 @@ const SanctuaryRouter: React.FC = () => {
   const [previousTab, setPreviousTab] = useState<AppTab>('home');
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
+  const todaySalahRef = useRef(todaySalah);
+  todaySalahRef.current = todaySalah;
 
   // Prevent browser auto-restoring stale scroll offsets across views
   useEffect(() => {
@@ -137,33 +148,40 @@ const SanctuaryRouter: React.FC = () => {
         env: params.get('env') ?? undefined,
       });
     }
+    const markPrayer = parseSalahPrayerKey(params.get('markPrayed'));
+    if (markPrayer) {
+      if (!todaySalahRef.current.prayers[markPrayer]) {
+        toggleSalahPrayer(markPrayer);
+      }
+      showToast({ title: `${markPrayer.toUpperCase()} marked completed`, variant: 'success' });
+    }
     const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
-    if (!resolved) return;
+    if (resolved) {
+      if (resolved.worshipTab) {
+        setPendingWorshipTarget({
+          tab: resolved.worshipTab,
+          prayerMode: resolved.prayerMode,
+          dhikrMode: resolved.dhikrMode,
+          fastingZakatMode: resolved.fastingZakatMode,
+        });
+      }
+      if (resolved.legacyWorshipSection) {
+        setWorshipSubSection(resolved.legacyWorshipSection);
+      }
+      if (resolved.legacyLearnSection) {
+        setLearnSubSection(resolved.legacyLearnSection);
+      }
+      if (resolved.hubTab) {
+        setPendingHubTab(resolved.hubTab);
+      }
+      setActiveTab(resolved.tab);
+    }
 
-    if (resolved.worshipTab) {
-      setPendingWorshipTarget({
-        tab: resolved.worshipTab,
-        prayerMode: resolved.prayerMode,
-        dhikrMode: resolved.dhikrMode,
-        fastingZakatMode: resolved.fastingZakatMode,
-      });
-    }
-    if (resolved.legacyWorshipSection) {
-      setWorshipSubSection(resolved.legacyWorshipSection);
-    }
-    if (resolved.legacyLearnSection) {
-      setLearnSubSection(resolved.legacyLearnSection);
-    }
-    if (resolved.hubTab) {
-      setPendingHubTab(resolved.hubTab);
-    }
-    setActiveTab(resolved.tab);
-
-    if (window.history?.replaceState) {
+    if ((resolved || markPrayer || pairCode) && window.history?.replaceState) {
       const cleanUrl = `${window.location.pathname}${window.location.hash}`;
       window.history.replaceState({}, document.title, cleanUrl);
     }
-  }, [setActiveTab]);
+  }, [setActiveTab, showToast, toggleSalahPrayer]);
 
   // Handle native Capacitor StatusBar theme sync, Keep-Awake during Quran/Hifz/Recitation, deep links, & back button
   useEffect(() => {
@@ -204,6 +222,13 @@ const SanctuaryRouter: React.FC = () => {
           setPendingHubTab('devices');
           setActiveTab('hub');
           return;
+        }
+        const markPrayer = parseSalahPrayerKey(parsed.searchParams.get('markPrayed'));
+        if (markPrayer) {
+          if (!todaySalahRef.current.prayers[markPrayer]) {
+            toggleSalahPrayer(markPrayer);
+          }
+          showToast({ title: `${markPrayer.toUpperCase()} marked completed`, variant: 'success' });
         }
         const resolved = resolveLegacyRoute(
           parsed.searchParams.get('tab'),
@@ -310,27 +335,11 @@ const SanctuaryRouter: React.FC = () => {
     };
   }, [incrementDhikr, state.preferences]);
 
-  // Desktop Tauri System Tray live Next Salah countdown tooltip (offline, local timer)
+  // Keep Desktop Tauri tray tooltip synchronized immediately when preferences change
+  // (periodic 60s countdown updates run in startLocalReminderScheduler with Masjid Quiet awareness)
   useEffect(() => {
     if (!isTauriDesktop()) return;
-    const updateTooltip = () => {
-      const now = new Date();
-      const schedule = computeDailyPrayerSchedule(state.preferences, now);
-      const obligatory = schedule.items.filter((p) => p.key !== 'sunrise');
-      const next = obligatory.find((p) => p.time.getTime() > now.getTime());
-      const targetLabel = next ? next.label : 'Fajr';
-      const targetTimeMs = next ? next.time.getTime() : schedule.tomorrowFajr.getTime();
-      const targetFormatted =
-        next?.formattedTime ??
-        obligatory[0]?.formattedTime ??
-        '';
-      void updateDesktopTrayTooltip(
-        formatDesktopTrayTooltip(targetLabel, targetFormatted, targetTimeMs, now.getTime()),
-      );
-    };
-    updateTooltip();
-    const timer = window.setInterval(updateTooltip, 60_000);
-    return () => window.clearInterval(timer);
+    syncDesktopTrayCountdownSnapshot(state.preferences);
   }, [state.preferences]);
 
   useLayoutEffect(() => {

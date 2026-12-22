@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Compass, MapPin } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
 import mushafStudyStillImg from '../../assets/images/mushaf_study_still_1797237567626.webp';
+import { triggerNativeHaptic } from '../../services/nativePlatform';
 import { getCardinalDirection } from '../../services/prayerService';
 import type { CityLocation } from '../../types/app';
 import { Button, COMPASS_SPRING, SERENE_SPRING, Slider, SurfaceCard } from '../ui';
@@ -24,6 +25,7 @@ export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
   const [deviceHeading, setDeviceHeading] = useState<number>(0);
   const [smoothHeading, setSmoothHeading] = useState<number>(0);
   const smoothHeadingRef = useRef<number>(0);
+  const qiblaLockedRef = useRef<boolean>(false);
   const [sensorActive, setSensorActive] = useState<boolean>(false);
   const [sensorNote, setSensorNote] = useState<string>(
     'Enable live magnetometer on mobile, or rotate the calibration dial below to align North.',
@@ -120,7 +122,17 @@ export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
   }, [sensorActive]);
 
   const relativeQiblaAngle = (qiblaDegrees - deviceHeading + 360) % 360;
-  const alignedWithQibla = relativeQiblaAngle <= 8 || relativeQiblaAngle >= 352;
+  const deviationDegrees = Math.min(relativeQiblaAngle, 360 - relativeQiblaAngle);
+  const alignedWithQibla = deviationDegrees <= 8;
+
+  useEffect(() => {
+    if (deviationDegrees <= 3 && !qiblaLockedRef.current) {
+      qiblaLockedRef.current = true;
+      void triggerNativeHaptic('success');
+    } else if (deviationDegrees > 8 && qiblaLockedRef.current) {
+      qiblaLockedRef.current = false;
+    }
+  }, [deviationDegrees]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-stretch">

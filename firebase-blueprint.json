@@ -301,7 +301,7 @@
         },
         "platform": {
           "type": "string",
-          "enum": ["web", "pwa"]
+          "enum": ["web", "pwa", "android", "ios", "desktop"]
         },
         "prayerReminderMinutes": {
           "type": "number"
