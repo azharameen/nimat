@@ -23,7 +23,10 @@ import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
 import { getHijriDate } from './services/hijriCalendar';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
-import { syncDesktopTrayCountdownSnapshot } from './services/messagingService';
+import {
+  syncBrowserTabCountdownTitle,
+  syncDesktopTrayCountdownSnapshot,
+} from './services/messagingService';
 import {
   getRuntimePlatform,
   isNativeCapacitor,
@@ -335,11 +338,14 @@ const SanctuaryRouter: React.FC = () => {
     };
   }, [incrementDhikr, state.preferences]);
 
-  // Keep Desktop Tauri tray tooltip synchronized immediately when preferences change
+  // Keep Desktop Tauri tray tooltip and Web/PWA tab countdown synced when preferences change
   // (periodic 60s countdown updates run in startLocalReminderScheduler with Masjid Quiet awareness)
   useEffect(() => {
-    if (!isTauriDesktop()) return;
-    syncDesktopTrayCountdownSnapshot(state.preferences);
+    if (isTauriDesktop()) {
+      syncDesktopTrayCountdownSnapshot(state.preferences);
+    } else if (!isNativeCapacitor()) {
+      syncBrowserTabCountdownTitle(state.preferences);
+    }
   }, [state.preferences]);
 
   useLayoutEffect(() => {

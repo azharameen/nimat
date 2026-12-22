@@ -12,6 +12,8 @@ import {
 } from '../src/utils/masjidQuietEngine.ts';
 import { resolveLegacyRoute } from '../src/utils/navigationRoutes.ts';
 import {
+  DEFAULT_APP_TITLE,
+  formatTabCountdownTitle,
   parseSalahPrayerKey,
   resolveNotificationNavigationTarget,
 } from '../src/utils/notificationActionHelpers.ts';
@@ -406,4 +408,20 @@ test('resolveNotificationNavigationTarget and resolveLegacyRoute map notificatio
   assert.equal(zakatRoute?.tab, 'worship');
   assert.equal(zakatRoute?.worshipTab, 'fasting_zakat');
   assert.equal(zakatRoute?.fastingZakatMode, 'zakat');
+});
+
+test('formatTabCountdownTitle displays clean next-prayer countdown and Masjid Quiet status on Web/PWA', () => {
+  assert.equal(
+    formatTabCountdownTitle('Dhuhr', '18m', { enabled: true, isMasjidQuiet: false }),
+    'Dhuhr in 18m · Nimat',
+  );
+  assert.equal(
+    formatTabCountdownTitle('Fajr', '01h 12m', { enabled: true, isMasjidQuiet: true }),
+    'Fajr in 01h 12m · Quiet · Nimat',
+  );
+  assert.equal(
+    formatTabCountdownTitle('Asr', '10m', { enabled: false, isMasjidQuiet: false }),
+    DEFAULT_APP_TITLE,
+  );
+  assert.equal(formatTabCountdownTitle('', '10m', { enabled: true }), DEFAULT_APP_TITLE);
 });

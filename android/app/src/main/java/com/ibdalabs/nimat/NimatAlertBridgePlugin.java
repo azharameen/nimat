@@ -31,6 +31,7 @@ public class NimatAlertBridgePlugin extends Plugin {
     public void load() {
         super.load();
         ensureChannelsInternal(false);
+        MasjidQuietRestoreReceiver.reconcileIfExpired(getContext());
     }
 
     private Uri getChimeUri() {
@@ -204,9 +205,17 @@ public class NimatAlertBridgePlugin extends Plugin {
         }
 
         try {
+            long defaultRestoreMs = System.currentTimeMillis() + 45L * 60_000L;
+            Long restoreArg = call.getLong("restoreAtMs");
+            long restoreAtMs = (restoreArg != null && restoreArg > System.currentTimeMillis())
+                ? restoreArg
+                : defaultRestoreMs;
+            String masjidName = call.getString("masjidName", "");
+
             SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences.Editor editor = prefs.edit();
             if (!prefs.getBoolean(KEY_RINGER_ACTIVE, false)) {
-                prefs.edit()
+                editor
                     .putBoolean(KEY_RINGER_ACTIVE, true)
                     .putInt(KEY_PREV_RINGER, am.getRingerMode())
                     .putInt(
@@ -214,10 +223,17 @@ public class NimatAlertBridgePlugin extends Plugin {
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                             ? nm.getCurrentInterruptionFilter()
                             : 1
-                    )
-                    .apply();
+                    );
             }
+            editor
+                .putLong(MasjidQuietRestoreReceiver.KEY_RESTORE_AT, restoreAtMs)
+                .putString(MasjidQuietRestoreReceiver.KEY_MASJID_NAME, masjidName != null ? masjidName : "")
+                .apply();
+
             am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
+            MasjidQuietRestoreReceiver.scheduleRestoreAlarm(ctx, restoreAtMs);
+            MasjidQuietRestoreReceiver.showOngoingMasjidNotification(ctx, masjidName);
+
             JSObject res = new JSObject();
             res.put("applied", true);
             call.resolve(res);
@@ -230,36 +246,18 @@ public class NimatAlertBridgePlugin extends Plugin {
 
     @PluginMethod
     public void restoreDeviceSound(PluginCall call) {
-        Context ctx = getContext();
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-        SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        boolean restored = MasjidQuietRestoreReceiver.restoreSoundNow(getContext());
+        JSObject res = new JSObject();
+        res.put("restored", restored);
+        call.resolve(res);
+    }
 
-        if (!prefs.getBoolean(KEY_RINGER_ACTIVE, false)) {
-            JSObject res = new JSObject();
-            res.put("restored", false);
-            call.resolve(res);
-            return;
-        }
-
-        try {
-            int prevRinger = prefs.getInt(KEY_PREV_RINGER, AudioManager.RINGER_MODE_NORMAL);
-            int prevFilter = prefs.getInt(KEY_PREV_FILTER, 1);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && nm.isNotificationPolicyAccessGranted()) {
-                nm.setInterruptionFilter(prevFilter);
-            }
-            if (am != null) {
-                am.setRingerMode(prevRinger);
-            }
-            prefs.edit().putBoolean(KEY_RINGER_ACTIVE, false).apply();
-            JSObject res = new JSObject();
-            res.put("restored", true);
-            call.resolve(res);
-        } catch (Exception e) {
-            JSObject res = new JSObject();
-            res.put("restored", false);
-            call.resolve(res);
-        }
+    @PluginMethod
+    public void reconcileMasjidAutoSilence(PluginCall call) {
+        boolean restored = MasjidQuietRestoreReceiver.reconcileIfExpired(getContext());
+        JSObject res = new JSObject();
+        res.put("restored", restored);
+        call.resolve(res);
     }
 
     @PluginMethod

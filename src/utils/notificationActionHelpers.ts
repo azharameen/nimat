@@ -89,3 +89,21 @@ export function resolveNotificationNavigationTarget(payload?: {
   }
   return safeSection ? { tab, section: safeSection } : { tab };
 }
+
+export const DEFAULT_APP_TITLE = 'Nimat - Live with Islam';
+
+/**
+ * Formats a calm browser tab countdown title on Web/PWA without adding visual noise.
+ */
+export function formatTabCountdownTitle(
+  nextPrayerLabel: string | null | undefined,
+  countdownText: string | null | undefined,
+  options?: { isMasjidQuiet?: boolean; enabled?: boolean },
+): string {
+  if (!options?.enabled) return DEFAULT_APP_TITLE;
+  const label = typeof nextPrayerLabel === 'string' ? nextPrayerLabel.trim() : '';
+  const countdown = typeof countdownText === 'string' ? countdownText.trim() : '';
+  if (!label || !countdown) return DEFAULT_APP_TITLE;
+  const quiet = options.isMasjidQuiet ? ' · Quiet' : '';
+  return `${label} in ${countdown}${quiet} · Nimat`;
+}

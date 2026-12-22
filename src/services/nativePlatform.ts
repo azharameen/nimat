@@ -22,8 +22,12 @@ export interface DeviceNotificationCapabilities {
 interface NimatAlertBridgePlugin {
   getDeviceNotificationCapabilities(): Promise<DeviceNotificationCapabilities>;
   syncNotificationChannels?: (options: { bypassDnd: boolean }) => Promise<{ synced: boolean }>;
-  applyMasjidAutoSilence?: () => Promise<{ applied: boolean; reason?: string }>;
+  applyMasjidAutoSilence?: (options?: {
+    restoreAtMs?: number;
+    masjidName?: string;
+  }) => Promise<{ applied: boolean; reason?: string }>;
   restoreDeviceSound?: () => Promise<{ restored: boolean }>;
+  reconcileMasjidAutoSilence?: () => Promise<{ restored: boolean }>;
   openExactAlarmSettings?: () => Promise<void>;
   openDndPolicySettings?: () => Promise<void>;
   openAppNotificationSettings?: () => Promise<void>;
@@ -246,10 +250,13 @@ export async function syncNativeNotificationChannels(bypassDnd: boolean): Promis
   }
 }
 
-export async function applyMasjidAutoSilenceDevice(): Promise<boolean> {
+export async function applyMasjidAutoSilenceDevice(options?: {
+  restoreAtMs?: number;
+  masjidName?: string;
+}): Promise<boolean> {
   if (getRuntimePlatform() !== 'android') return false;
   try {
-    const res = await NimatAlertBridge.applyMasjidAutoSilence?.();
+    const res = await NimatAlertBridge.applyMasjidAutoSilence?.(options);
     return Boolean(res?.applied);
   } catch {
     return false;
@@ -260,6 +267,16 @@ export async function restoreDeviceSoundAfterMasjid(): Promise<boolean> {
   if (getRuntimePlatform() !== 'android') return false;
   try {
     const res = await NimatAlertBridge.restoreDeviceSound?.();
+    return Boolean(res?.restored);
+  } catch {
+    return false;
+  }
+}
+
+export async function reconcileMasjidAutoSilence(): Promise<boolean> {
+  if (getRuntimePlatform() !== 'android') return false;
+  try {
+    const res = await NimatAlertBridge.reconcileMasjidAutoSilence?.();
     return Boolean(res?.restored);
   } catch {
     return false;

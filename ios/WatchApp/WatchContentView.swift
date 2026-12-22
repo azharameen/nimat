@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 #if canImport(WatchKit)
 import WatchKit
@@ -72,6 +73,8 @@ struct WatchContentView: View {
 
 struct PrayerSummaryView: View {
     @ObservedObject var syncManager: WatchSyncManager
+    @State private var lastAlertSlotKey = ""
+    private let alertTimer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private var nextPrayer: WatchPrayerItem? {
         syncManager.prayers.first(where: {
@@ -209,6 +212,40 @@ struct PrayerSummaryView: View {
             .padding(.bottom, 8)
         }
         .background(NimatWatchPalette.background)
+        .onReceive(alertTimer) { now in
+            let calendar = Calendar.current
+            let nowComps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+            guard let nowHour = nowComps.hour, let nowMinute = nowComps.minute else { return }
+            let dayKey = "\(nowComps.year ?? 0)-\(nowComps.month ?? 0)-\(nowComps.day ?? 0)"
+
+            let parsers: [DateFormatter] = ["HH:mm", "H:mm", "h:mm a", "hh:mm a"].map { fmt in
+                let df = DateFormatter()
+                df.locale = Locale(identifier: "en_US_POSIX")
+                df.dateFormat = fmt
+                return df
+            }
+
+            if let match = syncManager.prayers.first(where: { item in
+                let clean = item.time.trimmingCharacters(in: .whitespacesAndNewlines)
+                for parser in parsers {
+                    if let parsed = parser.date(from: clean) {
+                        let comps = calendar.dateComponents([.hour, .minute], from: parsed)
+                        if comps.hour == nowHour && comps.minute == nowMinute {
+                            return true
+                        }
+                    }
+                }
+                return false
+            }) {
+                let slotKey = "\(dayKey)_\(match.id)"
+                if slotKey != lastAlertSlotKey {
+                    lastAlertSlotKey = slotKey
+                    #if canImport(WatchKit)
+                    WKInterfaceDevice.current().play(.notification)
+                    #endif
+                }
+            }
+        }
     }
 }
 

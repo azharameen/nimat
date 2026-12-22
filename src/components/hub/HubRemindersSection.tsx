@@ -11,6 +11,7 @@ import {
   SpeakerSlash,
   Trash,
   Vibrate,
+  Watch,
 } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
 import type { ShowToastOptions } from '../../context/ToastContext';
@@ -34,10 +35,14 @@ import {
 import {
   downloadIcsFile,
   getRuntimePlatform,
+  isNativeCapacitor,
   openNativeDndPolicySettings,
   openNativeExactAlarmSettings,
   restoreDeviceSoundAfterMasjid,
 } from '../../services/nativePlatform';
+import { getHijriDate } from '../../services/hijriCalendar';
+import { resolveLocationTimeZone } from '../../services/prayerService';
+import { pushPrayerScheduleToWatch } from '../../services/watchBridge';
 import {
   cacheVocalAdhanAudio,
   clearVocalAdhanCache,
@@ -314,6 +319,49 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
         ? 'Import into Apple Calendar, Google Calendar, or Outlook for OS-level backup alarms.'
         : undefined,
       variant: saved ? 'success' : 'warning',
+    });
+  };
+
+  const handleSyncWatchAlerts = async () => {
+    const now = new Date();
+    const tz = resolveLocationTimeZone(preferences.location);
+    const hijri = getHijriDate(now, tz, preferences.hijriOffsetDays);
+    const sunriseItem = schedule.items.find((p) => p.key === 'sunrise');
+    const obligatoryItems = schedule.items.filter(
+      (p): p is typeof p & { key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' } =>
+        p.key !== 'sunrise',
+    );
+    const nextItem =
+      obligatoryItems.find((p) => p.time.getTime() > now.getTime()) ?? obligatoryItems[0];
+
+    const ok = await pushPrayerScheduleToWatch({
+      schemaVersion: 2,
+      dateKey: hijri.dateKey,
+      cityName: preferences.location.name,
+      hijriDate: hijri.formatted,
+      calculationMethod: preferences.prayerMethod,
+      asrMadhab: preferences.asrMadhab,
+      sunrise: sunriseItem?.formattedTime ?? '',
+      prayers: obligatoryItems.map((p) => ({
+        id: p.key,
+        name: p.label,
+        arabicName: p.arabicLabel,
+        time: p.formattedTime,
+        isNext: p.key === nextItem?.key,
+      })),
+      nextPrayerName: nextItem?.label ?? 'Fajr',
+      nextPrayerTime: nextItem?.formattedTime ?? '',
+      qiblaBearing: schedule.qiblaDegrees,
+      latitude: preferences.location.latitude,
+      longitude: preferences.location.longitude,
+      updatedAtMs: Date.now(),
+    });
+    onShowToast({
+      title: ok ? 'Synced prayer alerts to watch' : 'No paired watch reachable right now',
+      description: ok
+        ? 'Your Wear OS or Apple Watch schedule and wrist alerts are updated.'
+        : 'Open Nimat on your paired watch with Bluetooth active to sync.',
+      variant: ok ? 'success' : 'warning',
     });
   };
 
@@ -749,11 +797,13 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
           <Switch
             checked={Boolean(preferences.masjidQuietEnabled)}
             ariaLabel="Toggle Smart Masjid Auto-Silent"
-            onChange={() =>
-              onUpdatePreferences({
-                masjidQuietEnabled: !preferences.masjidQuietEnabled,
-              })
-            }
+            onChange={() => {
+              const nextEnabled = !preferences.masjidQuietEnabled;
+              onUpdatePreferences({ masjidQuietEnabled: nextEnabled });
+              if (!nextEnabled) {
+                void restoreDeviceSoundAfterMasjid();
+              }
+            }}
           />
         </div>
 
@@ -778,6 +828,7 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
                 onUpdatePreferences({ masjidQuietEnabled: true });
                 onShowToast('Masjid Quiet active for 45 minutes');
               } else {
+                void restoreDeviceSoundAfterMasjid();
                 onShowToast('Masjid Quiet timer cleared');
               }
             }}
@@ -819,11 +870,13 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
               <Switch
                 checked={Boolean(preferences.masjidAutoSilenceDevice)}
                 ariaLabel="Toggle Android Masjid Auto-Silence Ringer"
-                onChange={() =>
-                  onUpdatePreferences({
-                    masjidAutoSilenceDevice: !preferences.masjidAutoSilenceDevice,
-                  })
-                }
+                onChange={() => {
+                  const nextAuto = !preferences.masjidAutoSilenceDevice;
+                  onUpdatePreferences({ masjidAutoSilenceDevice: nextAuto });
+                  if (!nextAuto) {
+                    void restoreDeviceSoundAfterMasjid();
+                  }
+                }}
               />
             </div>
             {masjidVault.ringerSnapshot?.active && (
@@ -845,9 +898,14 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
         )}
 
         {runtimePlatform === 'ios' && (
-          <p className="type-micro text-ink-muted">
-            iOS does not permit third-party apps to flip the hardware Silent switch automatically. Nimat silences its own alerts inside the Masjid and respects iOS Focus modes.
-          </p>
+          <div className="rounded-[var(--ds-radius-inset)] bg-subtle/60 border border-hairline p-2.5 space-y-1">
+            <p className="text-xs font-medium text-ink">
+              iOS Focus Automation Tip (Free Native Mute)
+            </p>
+            <p className="type-micro leading-snug">
+              Apple does not let third-party apps flip the hardware Silent switch. Nimat automatically silences its own Chime &amp; Adhan inside a Masjid; to silence all other apps automatically on arrival, open <strong>Shortcuts → Automation → Arrive at Masjid → Set Focus (Do Not Disturb)</strong>.
+            </p>
+          </div>
         )}
 
         {/* Manual Masjid Pin Form */}
@@ -912,7 +970,7 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
       {/* 5. OPTIONAL SUNNAH & ISLAMIC CALENDAR CATEGORIES */}
       <ReminderCategoriesCard />
 
-      {/* 6. OFFLINE CALENDAR BACKUP (.ics) */}
+      {/* 6. OFFLINE CALENDAR BACKUP (.ics) & WATCH SYNC */}
       <SurfaceCard
         padding="md"
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -920,16 +978,24 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-ink flex items-center gap-1.5">
             <CalendarPlus className="w-4 h-4 text-accent" weight="duotone" />
-            <span>Offline OS Calendar Alarms Backup (.ics)</span>
+            <span>Offline Calendar Backup (.ics) &amp; Watch Alerts</span>
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
             Download the next 7 days of Fard prayers, Ramadan &amp; calendar alerts to Apple, Google, or Outlook Calendar — works even if the browser is closed.
           </p>
         </div>
-        <Button variant="secondary" size="sm" className="shrink-0" onClick={handleDownloadIcs}>
-          <CloudArrowDown className="w-4 h-4 text-accent" />
-          <span>Export .ics Backup</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isNativeCapacitor() && (
+            <Button variant="secondary" size="sm" onClick={() => void handleSyncWatchAlerts()}>
+              <Watch className="w-4 h-4 text-accent" />
+              <span>Sync Watch Alerts</span>
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" onClick={handleDownloadIcs}>
+            <CloudArrowDown className="w-4 h-4 text-accent" />
+            <span>Export .ics Backup</span>
+          </Button>
+        </div>
       </SurfaceCard>
     </div>
   );

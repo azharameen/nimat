@@ -29,10 +29,12 @@ import {
   setTelemetryOptOut,
 } from '../services/firebaseTelemetry';
 import {
+  reconcileExpiredMasjidRingerSnapshot,
   registerNotificationActionListeners,
   revokePushTokenOnSignOut,
   startLocalReminderScheduler,
   syncActivePushSession,
+  syncDesktopTrayCountdownSnapshot,
   syncScheduledLocalNotifications,
 } from '../services/messagingService';
 import {
@@ -40,7 +42,7 @@ import {
   setPendingHubTab,
   setPendingWorshipTarget,
 } from '../utils/navigationRoutes';
-import { setManualMasjidQuietTimer } from '../services/masjidQuietService';
+import { loadMasjidVault, setManualMasjidQuietTimer } from '../services/masjidQuietService';
 import { isNativeCapacitor, setGlobalHapticsEnabled } from '../services/nativePlatform';
 import { calculateZakat, loadZakatVault } from '../services/zakatCalculator';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -1040,16 +1042,23 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     });
 
     const onDesktopMasjidToggle = () => {
-      const nextVault = setManualMasjidQuietTimer(45);
+      const currentlyManual = loadMasjidVault().manualQuietUntilMs > Date.now();
+      const nextVault = setManualMasjidQuietTimer(currentlyManual ? null : 45);
       const active = nextVault.manualQuietUntilMs > Date.now();
-      updatePreferences({ masjidQuietEnabled: true });
+      const nextPrefs = active
+        ? { ...stateRef.current.preferences, masjidQuietEnabled: true }
+        : stateRef.current.preferences;
       if (active) {
-        showToast({
-          title: 'Masjid Quiet Mode On (45m)',
-          description: 'Prayer chime and Vocal Adhan muted from desktop tray.',
-          variant: 'info',
-        });
+        updatePreferences({ masjidQuietEnabled: true });
       }
+      syncDesktopTrayCountdownSnapshot(nextPrefs, active);
+      showToast({
+        title: active ? 'Masjid Quiet Mode On (45m)' : 'Masjid Quiet Cleared',
+        description: active
+          ? 'Prayer chime and Vocal Adhan muted from desktop tray.'
+          : 'Normal prayer audio alerts resumed.',
+        variant: 'info',
+      });
     };
     window.addEventListener('nimat-masjid-quiet-toggle', onDesktopMasjidToggle);
 
@@ -1098,6 +1107,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         const zakatDueNow = calculateZakat(loadZakatVault().assets).zakatDue > 0;
+        void reconcileExpiredMasjidRingerSnapshot(stateRef.current.preferences);
         void syncScheduledLocalNotifications({ state: stateRef.current, zakatDueNow });
       }
     }).then((handle) => {

@@ -21,6 +21,8 @@ import type {
 } from '../types/app';
 import { computeActiveDueAlerts } from '../utils/alertInboxHelpers';
 import {
+  DEFAULT_APP_TITLE,
+  formatTabCountdownTitle,
   parseSalahPrayerKey,
   resolveNotificationNavigationTarget,
   type NotificationNavigationTarget,
@@ -46,6 +48,7 @@ import {
   getRuntimePlatform,
   isNativeCapacitor,
   isTauriDesktop,
+  reconcileMasjidAutoSilence,
   requestDesktopNotificationPermission,
   restoreDeviceSoundAfterMasjid,
   syncAppBadgeCount,
@@ -992,13 +995,17 @@ export function startLocalReminderScheduler(options: {
       const vault = loadMasjidVault();
       if (prefs.masjidQuietEnabled && prefs.masjidAutoSilenceDevice && masjidQuiet.quietActive) {
         if (!vault.ringerSnapshot?.active) {
-          const applied = await applyMasjidAutoSilenceDevice();
+          const restoreAtMs = masjidQuiet.endsAtMs ?? nowMs + 45 * 60_000;
+          const applied = await applyMasjidAutoSilenceDevice({
+            restoreAtMs,
+            masjidName: masjidQuiet.matchedName ?? undefined,
+          });
           if (applied) {
             vault.ringerSnapshot = {
               active: true,
               previousRingerMode: 2,
               previousInterruptionFilter: 1,
-              restoreAtMs: masjidQuiet.endsAtMs ?? nowMs + 40 * 60_000,
+              restoreAtMs,
               masjidName: masjidQuiet.matchedName ?? undefined,
             };
             saveMasjidVault(vault);
@@ -1021,7 +1028,7 @@ export function startLocalReminderScheduler(options: {
       }
     }
 
-    // Update Desktop tray tooltip & PWA app icon badge
+    // Update Desktop tray tooltip, Web/PWA browser tab countdown & PWA app icon badge
     const zakatDueNow = options.getZakatDueNow?.() ?? false;
     const dueInbox = computeActiveDueAlerts({
       state,
@@ -1034,6 +1041,8 @@ export function startLocalReminderScheduler(options: {
 
     if (isTauriDesktop()) {
       syncDesktopTrayCountdownSnapshot(prefs, masjidQuiet.quietActive, schedule, now);
+    } else if (!isNativeCapacitor()) {
+      syncBrowserTabCountdownTitle(prefs, masjidQuiet.quietActive, schedule, now);
     }
 
     if (!prefs.notificationsEnabled) return;
@@ -1095,7 +1104,63 @@ export function startLocalReminderScheduler(options: {
   return () => {
     window.clearTimeout(initialTimer);
     window.clearInterval(intervalId);
+    if (!isNativeCapacitor() && !isTauriDesktop() && typeof document !== 'undefined') {
+      document.title = DEFAULT_APP_TITLE;
+    }
   };
+}
+
+export async function reconcileExpiredMasjidRingerSnapshot(
+  preferences: UserPreferences,
+): Promise<boolean> {
+  if (getRuntimePlatform() !== 'android') return false;
+  const vault = loadMasjidVault();
+  const shouldClearExplicitly =
+    Boolean(vault.ringerSnapshot?.active) &&
+    (!preferences.masjidQuietEnabled ||
+      !preferences.masjidAutoSilenceDevice ||
+      (vault.ringerSnapshot?.restoreAtMs ?? 0) <= Date.now());
+
+  if (shouldClearExplicitly) {
+    const restored = await restoreDeviceSoundAfterMasjid();
+    vault.ringerSnapshot = null;
+    saveMasjidVault(vault);
+    return restored;
+  }
+
+  const nativeRestored = await reconcileMasjidAutoSilence();
+  if (nativeRestored && vault.ringerSnapshot?.active) {
+    vault.ringerSnapshot = null;
+    saveMasjidVault(vault);
+  }
+  return nativeRestored;
+}
+
+export function syncBrowserTabCountdownTitle(
+  preferences: UserPreferences,
+  masjidQuietOverride?: boolean,
+  precomputedSchedule?: ReturnType<typeof computeDailyPrayerSchedule>,
+  now: Date = new Date(),
+): void {
+  if (isNativeCapacitor() || isTauriDesktop() || typeof document === 'undefined') return;
+  if (!preferences.notificationsEnabled) {
+    document.title = DEFAULT_APP_TITLE;
+    return;
+  }
+  const schedule = precomputedSchedule ?? computeDailyPrayerSchedule(preferences, now);
+  const quietActive =
+    masjidQuietOverride ??
+    evaluateDeviceMasjidQuiet(
+      Boolean(preferences.masjidQuietEnabled),
+      schedule,
+      cachedWifiSsid,
+      now.getTime(),
+    ).quietActive;
+  const next = resolvePrayerSnapshot(schedule, now).nextPrayer;
+  document.title = formatTabCountdownTitle(next?.label, next?.countdownText, {
+    enabled: preferences.notificationsEnabled,
+    isMasjidQuiet: quietActive,
+  });
 }
 
 export function syncDesktopTrayCountdownSnapshot(

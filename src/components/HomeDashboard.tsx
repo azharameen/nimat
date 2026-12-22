@@ -33,7 +33,11 @@ import { HomeDailyReflectionSection } from './home/HomeDailyReflectionSection';
 import { HomeStudyTrioSection } from './home/HomeStudyTrioSection';
 import { computeDailyGoalProgress } from '../services/readingHelpers';
 import { getTodayDateKey } from '../services/syncRepository';
-import { evaluateDeviceMasjidQuiet } from '../services/masjidQuietService';
+import {
+  evaluateDeviceMasjidQuiet,
+  setManualMasjidQuietTimer,
+} from '../services/masjidQuietService';
+import { restoreDeviceSoundAfterMasjid } from '../services/nativePlatform';
 import { computeActiveDueAlerts } from '../utils/alertInboxHelpers';
 import {
   getDislikedPrayerWindow,
@@ -114,10 +118,12 @@ export const HomeDashboard: React.FC<{
     locationLocating,
     locationPermissionState,
     locationStatusNote,
+    showToast,
   } = useApp();
   const { config: remoteConfig, dismissedBannerIds, dismissBanner } = useRemoteConfig();
 
   const [now, setNow] = useState<Date>(() => new Date());
+  const [masjidRevision, setMasjidRevision] = useState(0);
   const [guestNudgeDismissed, setGuestNudgeDismissed] = useLocalStorageState<boolean>(
     'noor_guest_sync_nudge_dismissed',
     false,
@@ -183,7 +189,7 @@ export const HomeDashboard: React.FC<{
         now.getTime(),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.preferences.masjidQuietEnabled, dailySchedule, Math.floor(now.getTime() / 30_000)],
+    [state.preferences.masjidQuietEnabled, dailySchedule, masjidRevision, Math.floor(now.getTime() / 30_000)],
   );
 
   const nextDueSalahAlert = useMemo(() => {
@@ -466,7 +472,28 @@ export const HomeDashboard: React.FC<{
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <Button
+              variant={masjidQuietEval.reason === 'manual_timer' ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => {
+                const turningOff = masjidQuietEval.reason === 'manual_timer';
+                const nextVault = setManualMasjidQuietTimer(turningOff ? null : 45);
+                setMasjidRevision((v) => v + 1);
+                if (nextVault.manualQuietUntilMs > Date.now()) {
+                  updatePreferences({ masjidQuietEnabled: true });
+                  showToast('Masjid Quiet active for 45 minutes');
+                } else {
+                  void restoreDeviceSoundAfterMasjid();
+                  showToast('Masjid Quiet cleared');
+                }
+              }}
+            >
+              <BellSlash className="w-3.5 h-3.5" />
+              <span>
+                {masjidQuietEval.reason === 'manual_timer' ? 'Quiet On' : '45m Quiet'}
+              </span>
+            </Button>
             {nextDueSalahAlert?.prayerKey && (
               <Button
                 variant="secondary"

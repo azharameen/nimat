@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,7 +41,24 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.ibdalabs.nimat.wear.sync.WearDataSyncManager
 import com.ibdalabs.nimat.wear.sync.WearPrayerState
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+private fun matchesCurrentPrayerMinute(rawTime: String, nowCal: Calendar): Boolean {
+    val clean = rawTime.trim().uppercase(Locale.US)
+    val match = Regex("""^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$""").find(clean) ?: return false
+    val rawHour = match.groupValues[1].toIntOrNull() ?: return false
+    val minute = match.groupValues[2].toIntOrNull() ?: return false
+    val amPm = match.groupValues[3]
+    val hour24 = when (amPm) {
+        "AM" -> if (rawHour == 12) 0 else rawHour
+        "PM" -> if (rawHour < 12) rawHour + 12 else rawHour
+        else -> rawHour
+    }
+    return nowCal.get(Calendar.HOUR_OF_DAY) == hour24 && nowCal.get(Calendar.MINUTE) == minute
+}
 
 private const val TASBEEH_TARGET = 33
 
@@ -83,6 +102,23 @@ fun WearHomeScreen(syncManager: WearDataSyncManager) {
 
     val activePhrase = dhikrPhrases[phraseIndex]
     val haptics = LocalHapticFeedback.current
+    var lastHapticSlot by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(prayerState.prayers) {
+        while (true) {
+            val cal = Calendar.getInstance()
+            val dayKey = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
+            val matching = prayerState.prayers.firstOrNull { matchesCurrentPrayerMinute(it.time, cal) }
+            if (matching != null) {
+                val slotKey = "${dayKey}_${matching.id}"
+                if (slotKey != lastHapticSlot) {
+                    lastHapticSlot = slotKey
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+            }
+            delay(30_000L)
+        }
+    }
 
     ScreenScaffold(scrollState = listState) {
         ScalingLazyColumn(
