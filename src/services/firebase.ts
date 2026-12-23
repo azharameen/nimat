@@ -35,7 +35,8 @@ const {
   isOverride: isFirebaseEnvOverride,
 } = resolveFirebaseClientConfig(
   defaultFirebaseConfig as FirebaseClientConfig,
-  import.meta.env as Readonly<Record<string, string | undefined>>,
+  ((typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string | undefined> }).env) ||
+    (typeof process !== 'undefined' ? process.env : {})) as Readonly<Record<string, string | undefined>>,
 );
 
 export const activeFirebaseConfig = {
@@ -240,7 +241,12 @@ export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code ?? '')
       : '';
-  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  const rawMessage =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message?: unknown }).message ?? '')
+        : String(error ?? '');
 
   if (
     code === 'auth/popup-closed-by-user' ||
@@ -261,15 +267,46 @@ export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
 
   if (
     code === 'auth/missing-id-token' ||
+    code === 'auth/native-config-error' ||
     rawMessage.includes('10:') ||
-    rawMessage.toLowerCase().includes('developer_error')
+    rawMessage.includes('Developer Error 10') ||
+    rawMessage.toLowerCase().includes('developer_error') ||
+    rawMessage.toLowerCase().includes('developer error') ||
+    rawMessage.toLowerCase().includes('sha-1')
   ) {
     return {
       cancelled: false,
       code: code || 'auth/native-config-error',
       title: 'Android Google Sign-In configuration mismatch',
       description:
-        'Verify SHA-1/SHA-256 is registered in Firebase Console for this build (debug vs. release) and re-download google-services.json with Google Sign-In enabled.',
+        'Developer Error 10: Ensure the Android SHA-1 fingerprint (for both debug and release keystores) is registered in Firebase Console for package com.ibdalabs.nimat.',
+    };
+  }
+
+  if (
+    code === 'auth/no-credentials' ||
+    rawMessage.toLowerCase().includes('no matching google account') ||
+    rawMessage.toLowerCase().includes('no credential available') ||
+    rawMessage.toLowerCase().includes('credential_not_available')
+  ) {
+    return {
+      cancelled: false,
+      code: code || 'auth/no-credentials',
+      title: 'Google Account not found',
+      description:
+        'No matching Google account was found on this device. Sign in to a Google account in device Settings and try again.',
+    };
+  }
+
+  if (code === 'auth/native-signin-failed') {
+    const cleanMsg = rawMessage.replace(/^(Native Google Sign-In:\s*|Error:\s*)/i, '').trim();
+    return {
+      cancelled: false,
+      code,
+      title: 'Google Sign-In could not be completed',
+      description: cleanMsg
+        ? `${cleanMsg}. Your offline library remains saved on this device.`
+        : 'Native Google Sign-In failed on this device. Please verify Google Play Services or continue offline.',
     };
   }
 
@@ -340,13 +377,16 @@ export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
     };
   }
 
+  const cleanFallback = rawMessage.replace(/^(Error:\s*|Native Google Sign-In:\s*)/i, '').trim();
   return {
     cancelled: false,
     code: code || 'auth/unknown',
     title: 'Google Sign-In could not be completed',
-    description: code
-      ? `Firebase Auth returned ${code}. Your offline library remains saved on this device.`
-      : 'Please check Firebase Auth settings or continue using offline mode.',
+    description: cleanFallback
+      ? `${cleanFallback}`
+      : code
+        ? `Firebase Auth returned ${code}. Your offline library remains saved on this device.`
+        : 'Please check Firebase Auth settings or continue using offline mode.',
   };
 }
 
@@ -377,8 +417,14 @@ export async function signInWithGoogle() {
   // Native Android / iOS: embedded WebViews block OAuth popups, so use native Google Sign-In
   if (isNativeCapacitor()) {
     try {
-      const result = await FirebaseAuthentication.signInWithGoogle();
-      let idToken = result.credential?.idToken;
+      // skipNativeAuth: true ensures Credential Manager passes the Google ID token to the
+      // Firebase Web/JS SDK directly without failing on uninitialized native FirebaseApp layers.
+      const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      const resObj = result as {
+        credential?: { idToken?: string };
+        idToken?: string;
+      };
+      let idToken = resObj.credential?.idToken || resObj.idToken;
       if (!idToken) {
         try {
           const tokenRes = await FirebaseAuthentication.getIdToken();
@@ -400,30 +446,54 @@ export async function signInWithGoogle() {
       console.error('[Native Google Sign-In failed]:', nativeErr);
       const errObj = nativeErr as { message?: string; code?: string };
       const rawMsg = errObj?.message || String(nativeErr || '');
-      const code = errObj?.code || 'auth/native-signin-failed';
+      const code = errObj?.code || '';
 
       if (
+        code === 'SIGN_IN_CANCELED' ||
         rawMsg.includes('SIGN_IN_CANCELED') ||
         rawMsg.includes('Cancelled by user') ||
-        rawMsg.includes('activity is cancelled')
+        rawMsg.includes('activity is cancelled') ||
+        rawMsg.includes('16:') ||
+        rawMsg.toLowerCase().includes('canceled') ||
+        rawMsg.toLowerCase().includes('cancelled')
       ) {
         const cancelErr = new Error('Google Sign-In was cancelled.');
         (cancelErr as { code?: string }).code = 'auth/popup-closed-by-user';
         throw cancelErr;
       }
 
-      if (rawMsg.includes('10:') || rawMsg.includes('DEVELOPER_ERROR')) {
+      if (
+        rawMsg.includes('10:') ||
+        rawMsg.includes('DEVELOPER_ERROR') ||
+        rawMsg.includes('ApiException: 10') ||
+        rawMsg.toLowerCase().includes('developer error')
+      ) {
         const configErr = new Error(
-          'Google Sign-In configuration error (Developer Error 10). Please ensure your Android SHA-1 fingerprint is registered in the Firebase Console.'
+          'Google Sign-In configuration mismatch (Developer Error 10). Ensure your Android debug/release SHA-1 fingerprint is registered in Firebase Console for package com.ibdalabs.nimat.'
         );
-        (configErr as { code?: string }).code = 'auth/invalid-credential';
+        (configErr as { code?: string }).code = 'auth/native-config-error';
         throw configErr;
+      }
+
+      if (
+        code === 'CREDENTIAL_NOT_AVAILABLE' ||
+        rawMsg.includes('CREDENTIAL_NOT_AVAILABLE') ||
+        rawMsg.includes('No credential available') ||
+        rawMsg.includes('Cannot find a matching credential')
+      ) {
+        const noCredErr = new Error(
+          'No matching Google Account found on this device. Sign in to a Google account in Android device Settings and try again.'
+        );
+        (noCredErr as { code?: string }).code = 'auth/no-credentials';
+        throw noCredErr;
       }
 
       // Do NOT fall through to web popup or redirect on native Capacitor!
       // In embedded Android WebViews, signInWithPopup is unsupported and forces an external browser window.
-      const formattedErr = new Error(`Native Google Sign-In error: ${rawMsg}`);
-      (formattedErr as { code?: string }).code = code;
+      const formattedErr = new Error(
+        rawMsg ? `Native Google Sign-In: ${rawMsg}` : 'Native Google Sign-In failed on this device.'
+      );
+      (formattedErr as { code?: string }).code = code || 'auth/native-signin-failed';
       throw formattedErr;
     }
   }

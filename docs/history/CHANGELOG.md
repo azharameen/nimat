@@ -3,10 +3,11 @@
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
 ## 2026-12-23 — Robust Mobile & Desktop Google Sign-In & Release Pipeline Fixes
-- **Android Native Google Sign-In Configuration (`variables.gradle`, `strings.xml`, `firebase.ts`)**:
-  - Added `rgcfaIncludeGoogle = true` to `android/variables.gradle` so Gradle packages Google Identity, Credential Manager, and Play Services Auth as runtime `implementation` dependencies rather than `compileOnly` stubs.
-  - Added `default_web_client_id` with Web Client ID (`678270213339-537o99tm9osc8upahl7bjkgt8d8ht1q0.apps.googleusercontent.com`) to `android/app/src/main/res/values/strings.xml`, preventing Credential Manager from failing with `"WILL_BE_OVERRIDDEN"` / Developer Error 10 on account selection.
-  - Updated `signInWithGoogle()` in `src/services/firebase.ts` to retrieve ID tokens with fallback to `FirebaseAuthentication.getIdToken()`, provide actionable messages for user cancellation and SHA-1 configuration, and strictly forbid falling through to `signInWithPopup()` on native Capacitor (which previously triggered the external Chrome browser to open).
+- **Android Native Google Sign-In & Credential Manager (`capacitor.config.json`, `android/app/build.gradle`, `firebase.ts`)**:
+  - Enabled `"skipNativeAuth": true` in `capacitor.config.json` and passed `{ skipNativeAuth: true }` in `signInWithGoogle()`. Because the app uses the Firebase Web/JS SDK, this allows Credential Manager to return the Google ID token directly to JS without triggering failing native `FirebaseAuth.getInstance().signInWithCredential()` calls on uninitialized native layers.
+  - Removed `applicationIdSuffix ".debug"` in `android/app/build.gradle` so debug builds maintain the uniform package name `com.ibdalabs.nimat` registered in Firebase Console and Google Cloud OAuth Client IDs.
+  - Added `rgcfaIncludeGoogle = true` to `android/variables.gradle` and defined `default_web_client_id` in `strings.xml`.
+  - Refined `formatFirebaseAuthError` and `signInWithGoogle()` error handling to accurately extract `message` from Error instances and plain objects alike (preventing `[object Object]` description fallbacks), diagnose user cancellations (`auth/popup-closed-by-user`), Developer Error 10 (`auth/native-config-error`), and missing device credentials (`auth/no-credentials`), and surface clean, human-readable diagnostics in toast alerts.
 - **Desktop Tauri Release Pipeline & Fresh Asset Bundling (`release-multiplatform.yml`, `ci-dev.yml`)**:
   - Fixed `release-multiplatform.yml` tag-push step which previously hardcoded `release_desktop=false` and defaulted `release_desktop: false`, causing Desktop installers to be skipped on releases and leaving stale binaries in distribution.
   - Added explicit `npm run build` steps prior to `tauri-action` in both `release-multiplatform.yml` and `ci-dev.yml` to guarantee fresh, up-to-date Vite bundles (`AccountSettingsPage` routed page rather than legacy dialogs).

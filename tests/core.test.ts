@@ -1201,3 +1201,41 @@ test('companionModes: Ramadan Suhoor/Iftar countdown, disliked voluntary prayer 
   assert.equal(rInfo.nextMilestoneLabel, 'Iftar (Maghrib)');
   assert.match(rInfo.khatamStatusLabel, /23\/30 Juz complete/);
 });
+
+test('formatFirebaseAuthError: diagnoses cancellation, Developer Error 10, missing credentials, and surfaces clean native diagnostics', async () => {
+  const { formatFirebaseAuthError } = await import('../src/services/firebase.ts');
+
+  // 1. User cancellation
+  const cancelledRes = formatFirebaseAuthError({
+    code: 'auth/popup-closed-by-user',
+    message: 'Google Sign-In was cancelled.',
+  });
+  assert.equal(cancelledRes.cancelled, true);
+
+  // 2. Developer Error 10 (mismatched SHA-1 or package name)
+  const dev10Res = formatFirebaseAuthError(new Error('ApiException: 10:'));
+  assert.equal(dev10Res.cancelled, false);
+  assert.equal(dev10Res.code, 'auth/native-config-error');
+  assert.equal(dev10Res.title, 'Android Google Sign-In configuration mismatch');
+  assert.match(dev10Res.description, /Developer Error 10/);
+
+  // 3. No credentials on device
+  const noCredRes = formatFirebaseAuthError({
+    code: 'auth/no-credentials',
+    message: 'No matching Google account was found',
+  });
+  assert.equal(noCredRes.cancelled, false);
+  assert.equal(noCredRes.title, 'Google Account not found');
+  assert.match(noCredRes.description, /device Settings/);
+
+  // 4. Native auth failure extracts clean message without [object Object]
+  const nativeErrRes = formatFirebaseAuthError({
+    code: 'auth/native-signin-failed',
+    message: 'Native Google Sign-In: 7: Network error',
+  });
+  assert.equal(nativeErrRes.cancelled, false);
+  assert.equal(nativeErrRes.title, 'Google Sign-In could not be completed');
+  assert.match(nativeErrRes.description, /^7: Network error\./);
+  assert.doesNotMatch(nativeErrRes.description, /\[object Object\]/);
+});
+
