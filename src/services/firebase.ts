@@ -376,15 +376,20 @@ export async function signInWithGoogle() {
 
   // Native Android / iOS: embedded WebViews block OAuth popups, so use native Google Sign-In
   if (isNativeCapacitor()) {
-    const result = await FirebaseAuthentication.signInWithGoogle();
-    const idToken = result.credential?.idToken;
-    if (!idToken) {
-      const err = new Error('Native Google Sign-In did not return an ID token.');
-      (err as { code?: string }).code = 'auth/missing-id-token';
-      throw err;
+    try {
+      const result = await FirebaseAuthentication.signInWithGoogle();
+      const idToken = result.credential?.idToken;
+      if (!idToken) {
+        const err = new Error('Native Google Sign-In did not return an ID token.');
+        (err as { code?: string }).code = 'auth/missing-id-token';
+        throw err;
+      }
+      const credential = GoogleAuthProvider.credential(idToken);
+      return signInWithCredential(auth, credential);
+    } catch (nativeErr) {
+      console.warn('[Native Google Sign-In failed or plugin unavailable, falling back to web popup]:', nativeErr);
+      // Fall through to web popup if native auth is unconfigured or unavailable
     }
-    const credential = GoogleAuthProvider.credential(idToken);
-    return signInWithCredential(auth, credential);
   }
 
   try {
@@ -394,14 +399,24 @@ export async function signInWithGoogle() {
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: unknown }).code ?? '')
         : '';
-    // In installed standalone PWAs or Tauri WebViews, fall back cleanly to redirect if popup is blocked
+    
+    // In Tauri Desktop or Standalone PWAs, login redirect is unsupported in embedded webviews.
+    // Throw a clear, actionable error instead of attempting unsupported redirect flows.
     if (
-      (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') &&
-      (isStandalonePwaContext() || isTauriDesktop())
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      isTauriDesktop() ||
+      isStandalonePwaContext()
     ) {
-      await signInWithRedirect(auth, googleProvider);
-      return null;
+      const customErr = new Error(
+        isTauriDesktop()
+          ? 'Google Sign-In popup was blocked or is unsupported in this desktop window. Please ensure your domain is added to Authorized Domains in Firebase Console, or open the app in your standard web browser.'
+          : 'Google Sign-In popup was blocked or is unsupported in this standalone app. Please allow popups or use your standard web browser.'
+      );
+      (customErr as { code?: string }).code = code || 'auth/popup-blocked';
+      throw customErr;
     }
+
     throw err;
   }
 }

@@ -2,6 +2,10 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-23 — Robust Mobile & Desktop Google Sign-In Fixes (`firebase.ts`)
+- **Native & Webview Auth Resilience (`firebase.ts`)**: Wrapped native Capacitor `FirebaseAuthentication.signInWithGoogle()` in a robust `try/catch` fallback so unconfigured native plugins or preview environments fall back cleanly instead of crashing.
+- **Removed Unsupported Webview Redirects (`firebase.ts`)**: Eliminated `signInWithRedirect` in Tauri desktop and standalone PWA webviews (where redirect OAuth is unsupported) and replaced it with informative, actionable error guidance guiding users to check Firebase Console Authorized Domains or use their standard browser.
+
 ## 2026-12-22 — Action Item, Toggle & Group Design System Harmonization
 - **Harmonized Primitives (`ControlPrimitives.tsx`, `DataAndActions.tsx`, `LayoutPrimitives.tsx`)**: Extended `SettingToggleRow` with `variant?: 'card' | 'flush'` matching `InteractiveRow`, aligned horizontal insets to standard `px-3.5 sm:px-4 py-[var(--ds-row-py)]`, and established `<RowList framed>` as the canonical container for grouped items with border radius (`rounded-[var(--ds-radius-control)]`), hairline borders, surface background, and hairline dividers.
 - **Account Settings Complete Group Alignment (`AccountSettingsPage.tsx`)**: Replaced the isolated `SurfaceCard` around Eye-Comfort Helpers and the loose, un-bordered App Diagnostics toggle with structured `SectionHeading` + `<RowList framed>` groups. Every section in the right column (Reading Theme, Eye-Comfort Helpers, Alerts & Devices, Privacy & Diagnostics, and Membership & System) now follows the exact same framed group architecture without card-inside-card nesting or floating un-grouped toggles.
