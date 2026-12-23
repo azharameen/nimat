@@ -72,7 +72,7 @@ export const TabletNavRail: React.FC<TabletNavRailProps> = ({
       <nav aria-label="Primary tablet navigation" className="w-full flex flex-col gap-1">
         {ALL_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active = getPillarForAppTab(activeTab) === item.id;
+          const active = activeTab !== 'scholar' && getPillarForAppTab(activeTab) === item.id;
           return (
             <Tooltip
               key={item.id}

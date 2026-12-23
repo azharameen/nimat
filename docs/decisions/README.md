@@ -30,7 +30,8 @@ This directory records **why** significant product, architecture, security, and 
 | [0010](0010-multi-madhhab-guides-and-verified-events.md) | Multi-Madhhab Practice Guides and Verified-Only Islamic Events | Accepted | Product / Domain |
 | [0011](0011-five-pillar-information-architecture.md) | Five-Pillar Information Architecture & Legacy Route Adapter | Superseded by ADR-0012 | Product / Architecture / UX |
 | [0012](0012-standalone-quran-hadith-and-hub-overview.md) | Standalone Quran & Hadith Pillars and Overview-First Grouped Hub | Accepted | Product / Architecture / UX |
-| [0013](0013-standalone-ai-scholar-and-layout-polish.md) | Standalone Full-Screen AI Scholar, Scroll Restoration & Edge-Aware Plain-English Tooltips | Accepted | Product / Architecture / UX |
+| [0013](0013-standalone-ai-scholar-and-layout-polish.md) | Standalone Full-Screen AI Scholar, Scroll Restoration & Edge-Aware Plain-English Tooltips | Superseded by ADR-0017 | Product / Architecture / UX |
 | [0014](0014-rebrand-to-nimat-live-with-islam.md) | Rebrand Display Name to Nimat - Live with Islam | Accepted | Product / Branding / Release |
 | [0015](0015-dual-environment-firebase-dev-and-prod.md) | Dual-Environment Firebase Setup (Dev Default + Prod Override) | Superseded by ADR-0016 | Architecture / Operations / Release |
 | [0016](0016-single-project-nimat-ai-dual-app-release.md) | Single-Project `nimat-ai` Dual-App & Dual-Database Release Architecture | Accepted | Architecture / Operations / Release |
+| [0017](0017-in-shell-account-settings-and-ai-scholar.md) | Routed Account Settings Page & In-Shell AI Scholar Workspace | Accepted | Product / Architecture / UX |

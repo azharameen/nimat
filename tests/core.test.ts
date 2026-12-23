@@ -94,9 +94,12 @@ import {
 } from '../src/utils/islamicContentHelpers.ts';
 import type { IslamicEventItem } from '../src/data/islamicEvents.ts';
 import {
+  buildUrlForAppTab,
   getHubGroupForSubTab,
   getPillarForAppTab,
   pillarToDefaultAppTab,
+  popNavigationHistory,
+  pushNavigationHistory,
   resolveLegacyRoute,
 } from '../src/utils/navigationRoutes.ts';
 import { searchUnifiedLocalContent } from '../src/utils/unifiedSearchIndex.ts';
@@ -707,11 +710,13 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
   assert.equal(getPillarForAppTab('learn'), 'hub');
   assert.equal(getPillarForAppTab('scholar'), 'hub');
   assert.equal(getPillarForAppTab('hub'), 'hub');
+  assert.equal(getPillarForAppTab('settings'), 'settings');
   assert.equal(getPillarForAppTab('admin'), 'admin');
 
   assert.equal(pillarToDefaultAppTab('quran'), 'quran');
   assert.equal(pillarToDefaultAppTab('hadith'), 'hadith');
   assert.equal(pillarToDefaultAppTab('hub'), 'hub');
+  assert.equal(pillarToDefaultAppTab('settings'), 'settings');
 
   // Hub 4-group mapping
   assert.equal(getHubGroupForSubTab('overview'), 'overview');
@@ -761,6 +766,8 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
     hubGroup: 'study',
     hubTab: 'scholar',
   });
+  assert.deepEqual(resolveLegacyRoute('settings'), { tab: 'settings', pillar: 'settings' });
+  assert.deepEqual(resolveLegacyRoute('account'), { tab: 'settings', pillar: 'settings' });
   assert.equal(resolveLegacyRoute('worship', 'qibla')?.prayerMode, 'qibla');
   assert.equal(resolveLegacyRoute('worship', 'tasbeeh')?.worshipTab, 'dhikr');
   assert.equal(resolveLegacyRoute('worship', 'zakat')?.fastingZakatMode, 'zakat');
@@ -768,7 +775,7 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
   assert.equal(resolveLegacyRoute('learn', 'names')?.worshipTab, 'dhikr');
   assert.equal(resolveLegacyRoute('learn', 'names')?.dhikrMode, 'names');
   assert.equal(resolveLegacyRoute('learn', 'guides')?.tab, 'learn');
-  assert.equal(resolveLegacyRoute('learn', 'guides')?.hubGroup, 'study');
+  assert.deepEqual(resolveLegacyRoute('learn', 'guides')?.hubGroup, 'study');
   assert.equal(resolveLegacyRoute('learn', 'lessons')?.hubTab, 'lessons');
   assert.equal(resolveLegacyRoute('learn', 'topics')?.hubTab, 'topics');
   assert.equal(resolveLegacyRoute('learn', 'scholar')?.tab, 'scholar');
@@ -784,7 +791,28 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
   assert.equal(resolveLegacyRoute('hub', 'library')?.hubTab, 'saved');
   assert.equal(resolveLegacyRoute('hub', 'alerts')?.hubTab, 'reminders');
   assert.equal(resolveLegacyRoute('hub', 'reminders')?.hubTab, 'reminders');
+  assert.equal(resolveLegacyRoute('reminders')?.hubTab, 'reminders');
+  assert.equal(resolveLegacyRoute('alerts')?.hubTab, 'reminders');
+  assert.equal(resolveLegacyRoute('devices')?.hubTab, 'devices');
   assert.equal(resolveLegacyRoute('invalid-tab'), null);
+
+  // Navigation history stack & URL normalization
+  let stack = pushNavigationHistory(['home'], 'quran');
+  stack = pushNavigationHistory(stack, 'quran'); // duplicate suppressed
+  stack = pushNavigationHistory(stack, 'scholar');
+  stack = pushNavigationHistory(stack, 'settings');
+  assert.deepEqual(stack, ['home', 'quran', 'scholar', 'settings']);
+  const firstPop = popNavigationHistory(stack, 'settings');
+  assert.equal(firstPop.targetTab, 'scholar');
+  const secondPop = popNavigationHistory(firstPop.nextHistory, 'scholar');
+  assert.equal(secondPop.targetTab, 'quran');
+  assert.equal(
+    buildUrlForAppTab('/', '?tab=scholar&section=study&markPrayed=fajr', '', 'settings'),
+    '/?tab=settings',
+  );
+  assert.equal(buildUrlForAppTab('/', '?tab=settings&env=dev', '#top', 'home'), '/?env=dev#top');
+  assert.equal(buildUrlForAppTab('/', '', '', 'hub', 'reminders'), '/?tab=hub&section=reminders');
+  assert.equal(buildUrlForAppTab('/', '', '', 'hub', 'devices'), '/?tab=hub&section=devices');
 });
 
 test('unifiedSearchIndex: indexes guides, duas, adhkar, topics, lessons, and events offline', () => {

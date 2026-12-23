@@ -238,8 +238,8 @@ export const InteractiveRow: React.FC<InteractiveRowProps> = ({
     type={type}
     className={`w-full min-w-0 min-h-[var(--ds-row-h)] flex items-center gap-3 text-left transition-all duration-150 disabled:opacity-45 disabled:pointer-events-none group ${
       variant === 'flush'
-        ? 'px-1 py-[var(--ds-row-py)] bg-transparent hover:bg-subtle/40 active:opacity-85'
-        : 'px-3 py-[var(--ds-row-py)] rounded-[var(--ds-radius-control)] border border-hairline bg-surface hover:bg-subtle/60 hover:border-hairline-strong active:scale-[0.99]'
+        ? 'px-3.5 sm:px-4 py-[var(--ds-row-py)] bg-transparent hover:bg-subtle/55 active:opacity-85'
+        : 'px-3.5 sm:px-4 py-[var(--ds-row-py)] rounded-[var(--ds-radius-control)] border border-hairline bg-surface hover:bg-subtle/60 hover:border-hairline-strong active:scale-[0.99]'
     } ${className}`}
     {...rest}
   >

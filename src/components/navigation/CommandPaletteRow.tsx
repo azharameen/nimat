@@ -5,6 +5,7 @@ import {
   Brain,
   CalendarBlank,
   Compass,
+  GearSix,
   GraduationCap,
   Heart,
   KeyReturn,
@@ -27,6 +28,7 @@ const PALETTE_ICON_MAP: Record<PaletteIconKind, React.ReactNode> = {
   dua: <Heart className="w-4 h-4 text-gold" weight="duotone" />,
   event: <CalendarBlank className="w-4 h-4 text-accent" weight="duotone" />,
   theme: <Palette className="w-4 h-4 text-ink-muted" weight="duotone" />,
+  settings: <GearSix className="w-4 h-4 text-accent" weight="duotone" />,
   shortcuts: <Keyboard className="w-4 h-4 text-accent" weight="duotone" />,
 };
 

@@ -40,6 +40,7 @@ import {
   FormField,
   Input,
   PageHeader,
+  RowList,
   SettingToggleRow,
   Stack,
   SurfaceCard,
@@ -618,7 +619,7 @@ export const LinkedDevicesPanel: React.FC = () => {
         }
       >
         {configuringDevice && (
-          <Stack gap="sm">
+          <RowList framed>
             {SYNC_CATEGORY_META.map((cat) => {
               const isTv =
                 configuringDevice.platformTier === 'android_tv' ||
@@ -644,7 +645,7 @@ export const LinkedDevicesPanel: React.FC = () => {
                 />
               );
             })}
-          </Stack>
+          </RowList>
         )}
       </BottomSheet>
 

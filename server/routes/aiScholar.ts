@@ -1,5 +1,5 @@
 import type { Express } from 'express';
-import type { Content, GoogleGenAI } from '@google/genai';
+import type { Content, GoogleGenAI, Part } from '@google/genai';
 import {
   buildAttemptPlan,
   isRetryableGeminiError,
@@ -32,6 +32,125 @@ STRICT GUIDELINES:
 interface ChatHistoryTurn {
   role: 'user' | 'assistant';
   content: string;
+}
+
+interface RawAttachmentInput {
+  type?: unknown;
+  name?: unknown;
+  mimeType?: unknown;
+  data?: unknown;
+  textContent?: unknown;
+  scriptureData?: {
+    surahNumber?: unknown;
+    surahName?: unknown;
+    ayahNumber?: unknown;
+    text?: unknown;
+  };
+}
+
+interface RawContextSettingsInput {
+  madhhab?: unknown;
+  depth?: unknown;
+}
+
+function parseAndBuildMultimodalParts(
+  rawMessage: string,
+  rawContext: string,
+  attachmentsInput: unknown,
+  contextSettingsInput: unknown,
+  requestedDeepStudy: boolean,
+): { userParts: Part[]; hasImage: boolean } {
+  const parts: Part[] = [];
+  let supplementalText = '';
+
+  // 1. Process attachments (multimodal images, text docs, scripture passages)
+  const attachments = Array.isArray(attachmentsInput) ? attachmentsInput : [];
+  let imageCount = 0;
+
+  for (const rawAtt of attachments) {
+    if (typeof rawAtt !== 'object' || rawAtt === null) continue;
+    const att = rawAtt as RawAttachmentInput;
+    const type = typeof att.type === 'string' ? att.type : '';
+
+    if (type === 'image' && typeof att.data === 'string' && imageCount < 3) {
+      const rawData = att.data.trim();
+      const match = rawData.match(/^data:([^;]+);base64,(.+)$/);
+      const mimeType = match
+        ? match[1]
+        : typeof att.mimeType === 'string'
+          ? att.mimeType
+          : 'image/jpeg';
+      const base64Data = match ? match[2] : rawData;
+
+      if (
+        /^image\/(jpeg|jpg|png|webp|gif)$/i.test(mimeType) &&
+        base64Data.length > 0 &&
+        base64Data.length < 8_000_000
+      ) {
+        parts.push({
+          inlineData: {
+            mimeType:
+              mimeType.toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeType.toLowerCase(),
+            data: base64Data,
+          },
+        });
+        imageCount++;
+      }
+    } else if (type === 'document') {
+      const docName = typeof att.name === 'string' ? att.name.slice(0, 100) : 'Document';
+      const docText = typeof att.textContent === 'string' ? att.textContent.slice(0, 4000) : '';
+      if (docText.trim().length > 0) {
+        supplementalText += `\n\n[Attached Reference Document "${docName}"]:\n"""\n${docText.trim()}\n"""`;
+      }
+    } else if (type === 'scripture' && att.scriptureData) {
+      const s = att.scriptureData;
+      const surahName = typeof s.surahName === 'string' ? s.surahName : '';
+      const surahNum = typeof s.surahNumber === 'number' ? s.surahNumber : '';
+      const ayahNum = typeof s.ayahNumber === 'number' ? s.ayahNumber : '';
+      const vText = typeof s.text === 'string' ? s.text.slice(0, 2000) : '';
+      if (vText.trim().length > 0) {
+        supplementalText += `\n\n[Attached Scripture Passage: Surah ${surahName} (${surahNum}:${ayahNum})]:\n"""\n${vText.trim()}\n"""`;
+      }
+    }
+  }
+
+  // 2. Process Context Settings (Madhhab, Depth)
+  let contextDirective = '';
+  if (typeof contextSettingsInput === 'object' && contextSettingsInput !== null) {
+    const cs = contextSettingsInput as RawContextSettingsInput;
+    const madhhab = typeof cs.madhhab === 'string' ? cs.madhhab.toLowerCase() : '';
+    if (madhhab === 'hanafi') {
+      contextDirective +=
+        "\n\n[Jurisprudential School (Madhhab) Directive: Please present rulings and opinions primarily in accordance with the classical Hanafi school (citing foundational references such as Imam Abu Hanifah, Abu Yusuf, al-Shaybani, al-Quduri, or al-Marghinani's al-Hidayah), noting the wider Sunni scholarly consensus respectfully.]";
+    } else if (madhhab === 'maliki') {
+      contextDirective +=
+        "\n\n[Jurisprudential School (Madhhab) Directive: Please present rulings and opinions primarily in accordance with the classical Maliki school (citing foundational references such as Imam Malik's Muwatta, al-Mudawwanah, or Mukhtasar Khalil), noting the practice of the people of Madinah ('Amal Ahl al-Madinah).]";
+    } else if (madhhab === 'shafii') {
+      contextDirective +=
+        "\n\n[Jurisprudential School (Madhhab) Directive: Please present rulings and opinions primarily in accordance with the classical Shafi'i school (citing foundational references such as Imam al-Shafi'i's Kitab al-Umm or Imam an-Nawawi's Minhaj at-Talibin and al-Majmu').]";
+    } else if (madhhab === 'hanbali') {
+      contextDirective +=
+        "\n\n[Jurisprudential School (Madhhab) Directive: Please present rulings and opinions primarily in accordance with the classical Hanbali school (citing foundational references such as Imam Ahmad ibn Hanbal, Ibn Qudamah's al-Mughni, or Zad al-Mustaqni').]";
+    }
+
+    const depth = typeof cs.depth === 'string' ? cs.depth.toLowerCase() : '';
+    if (depth === 'concise') {
+      contextDirective +=
+        '\n\n[Response Depth Directive: Please provide a direct, concise, high-impact answer strictly under 180 words while preserving exact Surah:Ayah and Hadith citations.]';
+    }
+  }
+
+  const deepStudyDirective = requestedDeepStudy
+    ? '\n\n[Deep Scholar Research Mode Requested: Include a dedicated Arabic Trilateral Root & Morphology breakdown for key terms, rhetorical Balagah subtleties where relevant, and balanced comparative positions across mainstream classical scholarship.]'
+    : '';
+
+  const combinedUserText = `${rawContext ? `Reference scripture context:\n${rawContext}\n\n` : ''}${
+    supplementalText ? `${supplementalText.trim()}\n\n` : ''
+  }Question:\n${rawMessage}${contextDirective}${deepStudyDirective}`.trim();
+
+  parts.push({ text: combinedUserText });
+
+  return { userParts: parts, hasImage: imageCount > 0 };
 }
 
 const STREAM_IDLE_TIMEOUT_MS = 25_000;
@@ -154,9 +273,15 @@ export function registerAiScholarRoutes(app: Express): void {
         context?: unknown;
         history?: unknown;
         deepStudyMode?: unknown;
+        attachments?: unknown;
+        contextSettings?: unknown;
       };
 
-      const requestedDeepStudy = Boolean(body?.deepStudyMode);
+      const requestedDeepStudy =
+        Boolean(body?.deepStudyMode) ||
+        (typeof body?.contextSettings === 'object' &&
+          body?.contextSettings !== null &&
+          (body.contextSettings as RawContextSettingsInput).depth === 'deep');
       const hasDeepScholarAddon =
         plusStatus.isSuperAdminBypass ||
         plusStatus.activeAddonIds.includes('deep_scholar') ||
@@ -164,7 +289,8 @@ export function registerAiScholarRoutes(app: Express): void {
 
       if (requestedDeepStudy && !hasDeepScholarAddon) {
         res.status(403).json({
-          error: 'Deep Balagah, Arabic Root & Comparative Fiqh Mode requires the Deep Scholar Add-On.',
+          error:
+            'Deep Balagah, Arabic Root & Comparative Fiqh Mode requires the Deep Scholar Add-On.',
           code: 'PLUS_REQUIRED',
           featureId: 'ai_scholar_qa',
           recommendedPackId: 'deep_scholar',
@@ -206,17 +332,17 @@ export function registerAiScholarRoutes(app: Express): void {
         parts: [{ text: turn.content }],
       }));
 
-      const deepStudyDirective = requestedDeepStudy
-        ? '\n\n[Deep Scholar Research Mode Requested: Include a dedicated Arabic Trilateral Root & Morphology breakdown for key terms, rhetorical Balagah subtleties where relevant, and balanced comparative positions across mainstream classical scholarship.]'
-        : '';
-
-      const currentUserText = rawContext
-        ? `Reference scripture context:\n${rawContext}\n\nQuestion:\n${rawMessage}${deepStudyDirective}`
-        : `${rawMessage}${deepStudyDirective}`;
+      const { userParts } = parseAndBuildMultimodalParts(
+        rawMessage,
+        rawContext,
+        body?.attachments,
+        body?.contextSettings,
+        requestedDeepStudy,
+      );
 
       contents.push({
         role: 'user',
-        parts: [{ text: currentUserText }],
+        parts: userParts,
       });
 
       const ai = getGeminiClient();

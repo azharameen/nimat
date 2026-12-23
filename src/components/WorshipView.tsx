@@ -141,6 +141,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
     detectGpsLocation,
     selectCityLocation,
     openLearnSection,
+    openHubSection,
     setActiveTab,
     targetWorshipSection,
   } = useApp();
@@ -651,10 +652,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
                   variant="ghost"
                   size="sm"
                   className="text-accent"
-                  onClick={() => {
-                    setPendingHubTab('reminders');
-                    setActiveTab('hub');
-                  }}
+                  onClick={() => openHubSection('reminders')}
                 >
                   All Alert Settings
                 </Button>
@@ -878,10 +876,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
               variant="secondary"
               size="sm"
               className="shrink-0"
-              onClick={() => {
-                setPendingHubTab('reminders');
-                setActiveTab('hub');
-              }}
+              onClick={() => openHubSection('reminders')}
             >
               <Bell className="w-4 h-4 text-accent" weight="duotone" />
               <span>Manage Reminders</span>

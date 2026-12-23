@@ -117,7 +117,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             <div className="flex flex-col gap-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = getPillarForAppTab(activeTab) === item.id;
+                const active = activeTab !== 'scholar' && getPillarForAppTab(activeTab) === item.id;
                 const buttonEl = (
                   <button
                     key={item.id}

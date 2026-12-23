@@ -41,6 +41,7 @@ import {
   resolveLegacyRoute,
   setPendingHubTab,
   setPendingWorshipTarget,
+  type HubSubTab,
 } from '../utils/navigationRoutes';
 import { loadMasjidVault, setManualMasjidQuietTimer } from '../services/masjidQuietService';
 import { isNativeCapacitor, setGlobalHapticsEnabled } from '../services/nativePlatform';
@@ -148,6 +149,7 @@ export interface AppActionsContextValue {
   openHadithBook: (bookId: string) => void;
   openWorshipSection: (section: WorshipSubTab) => void;
   openLearnSection: (section: LearnSubTab, nameQuery?: string) => void;
+  openHubSection: (section: HubSubTab) => void;
   openShareCard: (item: ShareableScripture) => void;
   closeShareCard: () => void;
   openRecitationCoach: (target: RecitationPracticeTarget) => void;
@@ -240,6 +242,7 @@ export interface AppContextValue extends AppActionsContextValue {
   targetHadithBook: { bookId: string; nonce: number } | null;
   targetWorshipSection: { section: WorshipSubTab; nonce: number } | null;
   targetLearnSection: { section: LearnSubTab; nameQuery?: string; nonce: number } | null;
+  targetHubSection: { section: HubSubTab; nonce: number } | null;
   activeShare: ShareableScripture | null;
   activeRecitationTarget: RecitationPracticeTarget | null;
   membershipModalOpen: boolean;
@@ -325,6 +328,10 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   const [targetLearnSection, setTargetLearnSection] = useState<{
     section: LearnSubTab;
     nameQuery?: string;
+    nonce: number;
+  } | null>(null);
+  const [targetHubSection, setTargetHubSection] = useState<{
+    section: HubSubTab;
     nonce: number;
   } | null>(null);
   const [activeShare, setActiveShare] = useState<ShareableScripture | null>(null);
@@ -837,6 +844,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     [setActiveTab],
   );
 
+  const openHubSection = useCallback(
+    (section: HubSubTab) => {
+      setPendingHubTab(section);
+      setTargetHubSection({ section, nonce: Date.now() });
+      setActiveTab('hub');
+    },
+    [setActiveTab],
+  );
+
   const openShareCard = useCallback((item: ShareableScripture) => {
     setActiveShare(item);
   }, []);
@@ -1326,6 +1342,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       openHadithBook,
       openWorshipSection,
       openLearnSection,
+      openHubSection,
       openShareCard,
       closeShareCard,
       openRecitationCoach,
@@ -1396,6 +1413,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       openHadithBook,
       openWorshipSection,
       openLearnSection,
+      openHubSection,
       openShareCard,
       closeShareCard,
       openRecitationCoach,
@@ -1479,6 +1497,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       targetHadithBook,
       targetWorshipSection,
       targetLearnSection,
+      targetHubSection,
       activeShare,
       activeRecitationTarget,
       membershipModalOpen,
@@ -1523,6 +1542,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       targetHadithBook,
       targetWorshipSection,
       targetLearnSection,
+      targetHubSection,
       activeShare,
       activeRecitationTarget,
       membershipModalOpen,

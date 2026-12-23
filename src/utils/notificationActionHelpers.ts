@@ -19,6 +19,7 @@ const SAFE_TABS: ReadonlySet<string> = new Set([
   'learn',
   'scholar',
   'hub',
+  'settings',
 ]);
 
 const SAFE_SECTIONS: ReadonlySet<string> = new Set([

@@ -29,8 +29,8 @@ export interface NavGroup {
 
 /**
  * 5-Pillar Top-Level Navigation: Home, Quran, Hadith, Worship, Hub.
- * Quran and Hadith open directly with zero extra sub-bar; AI Scholar opens as
- * a dedicated full-screen chat page with Smart Back navigation.
+ * Quran and Hadith open directly with zero extra sub-bar; AI Scholar opens inside
+ * the full-height main shell with Smart Back and sidebar navigation.
  */
 export const PILLAR_NAV_ITEMS: NavItem[] = [
   {
@@ -105,6 +105,7 @@ export const TAB_TITLES: Record<AppTab, string> = {
   learn: 'Study & Guides',
   scholar: 'AI Scholar (Islamic Q&A)',
   hub: 'Hub',
+  settings: 'Account & Settings',
   admin: 'Super Admin Console',
 };
 

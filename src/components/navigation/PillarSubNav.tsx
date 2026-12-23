@@ -52,7 +52,7 @@ const STUDY_ITEMS: ReadonlyArray<{
   {
     id: 'scholar',
     label: 'AI Scholar',
-    tooltip: 'Open full-screen AI Scholar (Islamic Q&A)',
+    tooltip: 'Open AI Scholar (Islamic Q&A)',
     icon: Sparkle,
   },
 ];

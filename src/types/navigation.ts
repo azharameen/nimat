@@ -42,6 +42,7 @@ export type AppTab =
   | 'learn'
   | 'scholar'
   | 'hub'
+  | 'settings'
   | 'admin';
 
 export type ThemeMode =
@@ -215,12 +216,49 @@ export interface LocalAppState {
   updatedAt: number;
 }
 
+export type ScholarAttachmentType = 'image' | 'document' | 'scripture';
+
+export interface ScriptureReferenceData {
+  surahNumber: number;
+  surahName: string;
+  ayahNumber: number;
+  textArabic?: string;
+  textTranslation?: string;
+}
+
+export interface ScholarAttachment {
+  id: string;
+  type: ScholarAttachmentType;
+  name: string;
+  mimeType?: string;
+  data?: string;
+  previewUrl?: string;
+  sizeBytes?: number;
+  scriptureRef?: ScriptureReferenceData;
+}
+
+export type MadhhabOption =
+  | 'balanced'
+  | 'hanafi'
+  | 'maliki'
+  | 'shafii'
+  | 'hanbali';
+
+export type ResponseDepth = 'standard' | 'concise' | 'deep';
+
+export interface ScholarContextSettings {
+  madhhab: MadhhabOption;
+  depth: ResponseDepth;
+}
+
 export interface ScholarMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   contextLabel?: string;
   createdAt: number;
+  attachments?: ScholarAttachment[];
+  contextSettings?: ScholarContextSettings;
 }
 
 export type ToastVariant = 'info' | 'success' | 'warning' | 'error';

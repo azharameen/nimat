@@ -1,6 +1,6 @@
 import type { AppTab, PendingTvPairTarget } from '../types/app';
 
-export type PillarId = 'home' | 'quran' | 'hadith' | 'worship' | 'hub' | 'admin';
+export type PillarId = 'home' | 'quran' | 'hadith' | 'worship' | 'hub' | 'settings' | 'admin';
 
 export type HubGroupId = 'overview' | 'study' | 'practice' | 'library' | 'alerts';
 
@@ -67,6 +67,7 @@ const VALID_APP_TABS: ReadonlySet<string> = new Set<AppTab>([
   'learn',
   'scholar',
   'hub',
+  'settings',
   'admin',
 ]);
 
@@ -106,6 +107,8 @@ export function getPillarForAppTab(tab: AppTab): PillarId {
     case 'scholar':
     case 'hub':
       return 'hub';
+    case 'settings':
+      return 'settings';
     case 'admin':
       return 'admin';
   }
@@ -152,6 +155,8 @@ export function pillarToDefaultAppTab(pillar: PillarId): AppTab {
       return 'worship';
     case 'hub':
       return 'hub';
+    case 'settings':
+      return 'settings';
     case 'admin':
       return 'admin';
   }
@@ -166,7 +171,23 @@ export function resolveLegacyRoute(
   sectionParam?: string | null | undefined,
 ): ResolvedRoute | null {
   if (!tabParam) return null;
-  const rawTab = tabParam.trim().toLowerCase();
+  const rawNormalized = tabParam.trim().toLowerCase();
+  if (rawNormalized === 'reminders' || rawNormalized === 'alerts') {
+    return { tab: 'hub', pillar: 'hub', hubGroup: 'alerts', hubTab: 'reminders' };
+  }
+  if (rawNormalized === 'devices' || rawNormalized === 'linked-devices') {
+    return { tab: 'hub', pillar: 'hub', hubGroup: 'alerts', hubTab: 'devices' };
+  }
+  if (rawNormalized === 'saved' || rawNormalized === 'bookmarks') {
+    return { tab: 'hub', pillar: 'hub', hubGroup: 'library', hubTab: 'saved' };
+  }
+  if (rawNormalized === 'goals' || rawNormalized === 'khatam') {
+    return { tab: 'hub', pillar: 'hub', hubGroup: 'library', hubTab: 'goals' };
+  }
+  if (rawNormalized === 'stats' || rawNormalized === 'insights') {
+    return { tab: 'hub', pillar: 'hub', hubGroup: 'library', hubTab: 'stats' };
+  }
+  const rawTab = rawNormalized === 'account' ? 'settings' : rawNormalized;
   if (!VALID_APP_TABS.has(rawTab)) return null;
   const section = (sectionParam ?? '').trim().toLowerCase();
 
@@ -392,6 +413,9 @@ export function resolveLegacyRoute(
       return { tab: 'hub', pillar: 'hub', hubGroup: 'overview', hubTab: 'overview' };
     }
 
+    case 'settings':
+      return { tab: 'settings', pillar: 'settings' };
+
     case 'admin':
       return { tab: 'admin', pillar: 'admin' };
   }
@@ -459,6 +483,69 @@ export function consumePendingHubTab(): HubSubTab | null {
     return null;
   }
 }
+
+const MAX_NAV_HISTORY = 12;
+
+/**
+ * Pure helper pushing a newly visited AppTab onto the in-app back stack without duplicates.
+ */
+export function pushNavigationHistory(history: ReadonlyArray<AppTab>, nextTab: AppTab): AppTab[] {
+  const current = history[history.length - 1];
+  if (current === nextTab) return [...history];
+  const next = [...history, nextTab];
+  return next.length > MAX_NAV_HISTORY ? next.slice(next.length - MAX_NAV_HISTORY) : next;
+}
+
+/**
+ * Returns the previous non-current tab and the updated stack when popping back.
+ */
+export function popNavigationHistory(
+  history: ReadonlyArray<AppTab>,
+  currentTab: AppTab,
+): { targetTab: AppTab; nextHistory: AppTab[] } {
+  if (history.length <= 1) {
+    return { targetTab: 'home', nextHistory: ['home'] };
+  }
+  const trimmed = [...history];
+  while (trimmed.length > 1 && trimmed[trimmed.length - 1] === currentTab) {
+    trimmed.pop();
+  }
+  const targetTab = trimmed[trimmed.length - 1] ?? 'home';
+  return {
+    targetTab: targetTab === currentTab ? 'home' : targetTab,
+    nextHistory: trimmed.length > 0 ? trimmed : ['home'],
+  };
+}
+
+/**
+ * Builds a normalized browser URL query string for an AppTab (keeping home clean).
+ */
+export function buildUrlForAppTab(
+  pathname: string,
+  search: string,
+  hash: string,
+  tab: AppTab,
+  section?: string,
+): string {
+  const params = new URLSearchParams(search);
+  params.delete('pairCode');
+  params.delete('sessionId');
+  params.delete('markPrayed');
+  if (tab === 'home') {
+    params.delete('tab');
+    params.delete('section');
+  } else {
+    params.set('tab', tab);
+    if (section && section !== 'overview') {
+      params.set('section', section);
+    } else {
+      params.delete('section');
+    }
+  }
+  const qs = params.toString();
+  return `${pathname}${qs ? `?${qs}` : ''}${hash}`;
+}
+
 
 const PENDING_TV_PAIR_TARGET_KEY = 'nimat_pending_tv_pair_target_v1';
 

@@ -36,7 +36,7 @@ Defined inside `createServer()` in `server.ts`:
 
 ## 4. Input Validation Rules
 
-- **`/api/ai/scholar`**: `message` required (`1..2000` chars), `context` clamped to `1200` chars, `history` last 6 turns clamped to `1500` chars each and passed as structured `Content[]` to prevent role spoofing.
+- **`/api/ai/scholar`**: `message` required (`1..2000` chars), `context` clamped to `1200` chars, `history` last 6 turns clamped to `1500` chars each and passed as structured `Content[]` to prevent role spoofing. Supports optional `attachments` (multimodal images with MIME check and base64 length check up to 3 images, reference documents up to 4000 chars, and scripture references up to 2000 chars) and `contextSettings` (`madhhab`: `balanced`/`hanafi`/`maliki`/`shafii`/`hanbali`; `depth`: `standard`/`concise`/`deep`). Multimodal parts are delivered directly to Gemini via `Part[]` (`inlineData` for images, structured text for documents & scripture).
 - **`/api/ai/recitation`**: `audioBase64` (`200..9_500_000` chars), allow-listed audio MIME types, `expectedArabic` required (`<= 2500` chars), `feedbackLanguage` (`arabic`/`bilingual` gated by `ai_recitation_bilingual`).
 - **`/api/ai/recitation-tts`**: `text` required (`1..1200` chars). `voiceName` **must be validated against `VALID_TTS_VOICES` before** checking `ai_recitation_personas` so invalid voice names return `400` instead of `403`.
 

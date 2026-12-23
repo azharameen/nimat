@@ -13,6 +13,7 @@ import {
   Button,
   Checkbox,
   FormField,
+  RowList,
   SegmentedTabs,
   Select,
   SettingToggleRow,
@@ -239,9 +240,9 @@ export const DisplaySettingsDrawer: React.FC<{
         </div>
 
         {/* Reading & Audio Toggles — Divided Flat Rows */}
-        <div className="pt-2 border-t border-hairline">
-          <p className="text-xs font-medium text-ink-muted mb-1">Reading &amp; Audio Features</p>
-          <div className="divide-y divide-hairline">
+        <div className="pt-2 border-t border-hairline space-y-2">
+          <p className="text-xs font-medium text-ink-muted">Reading &amp; Audio Features</p>
+          <RowList framed>
             <SettingToggleRow
               label="Word Pronunciation on Tap"
               description={
@@ -299,7 +300,7 @@ export const DisplaySettingsDrawer: React.FC<{
                 }
               />
             )}
-          </div>
+          </RowList>
         </div>
 
         {/* Reciter Picker */}

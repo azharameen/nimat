@@ -3,7 +3,6 @@ import { Reorder, useDragControls } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
-  Bell,
   BookmarkSimple,
   BookOpen,
   Brain,
@@ -15,7 +14,6 @@ import {
   FolderSimple,
   GraduationCap,
   Lightbulb,
-  LinkSimple,
   Microphone,
   NotePencil,
   PencilSimple,
@@ -46,7 +44,9 @@ import {
   ListItem,
   PageHeader,
   ProgressTrack,
+  RowList,
   ScrollArea,
+  SectionHeading,
   SegmentedTabs,
   Select,
   SurfaceCard,
@@ -102,6 +102,7 @@ const SortableBookmarkFolderItem: React.FC<{
 export interface HubViewProps {
   initialSection?: HubSubTab;
   resetSignal?: number;
+  onSectionChange?: (section: HubSubTab) => void;
 }
 
 type LocalHubView = 'overview' | 'saved' | 'goals' | 'stats' | 'reminders' | 'devices';
@@ -122,6 +123,7 @@ function toLocalHubView(tab: HubSubTab): LocalHubView {
 export const HubView: React.FC<HubViewProps> = ({
   initialSection = 'overview',
   resetSignal = 0,
+  onSectionChange,
 }) => {
   const {
     state,
@@ -166,12 +168,21 @@ export const HubView: React.FC<HubViewProps> = ({
   const [reminderBusy, setReminderBusy] = useState(false);
   const [showPlatformsSheet, setShowPlatformsSheet] = useState(false);
 
+  const isFirstMountRef = useRef(true);
   const didMountSectionRef = useRef(false);
 
   useEffect(() => {
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return;
+    }
     const pending = consumePendingHubTab();
     setSection(toLocalHubView(pending ?? initialSection));
   }, [initialSection, resetSignal]);
+
+  useEffect(() => {
+    onSectionChange?.(section);
+  }, [section, onSectionChange]);
 
   useEffect(() => {
     if (!didMountSectionRef.current) {
@@ -251,15 +262,11 @@ export const HubView: React.FC<HubViewProps> = ({
     [savedTotalCount],
   );
 
-  const alertSummaryText = state.preferences.notificationsEnabled
-    ? `Active · ${state.preferences.prayerReminderMinutes === 0 ? 'At prayer time' : `${state.preferences.prayerReminderMinutes}m early`}`
-    : 'Paused';
-
   const isLibraryView = section === 'saved' || section === 'goals' || section === 'stats';
 
   const headerMeta =
     section === 'overview'
-      ? { kicker: 'Study · Practice · Library · Alerts', title: 'Hub' }
+      ? { kicker: 'Study · Practice · Library', title: 'Hub' }
       : section === 'reminders'
         ? { kicker: 'Hub · Alerts', title: 'Reminders & Alerts' }
         : { kicker: 'Hub · Library', title: 'Library & Progress' };
@@ -341,200 +348,161 @@ export const HubView: React.FC<HubViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setSection('reminders')}
+                onClick={() => setSection('saved')}
                 className="text-left min-w-0 hover:opacity-85 transition-opacity"
               >
-                <p className="text-xs text-ink-muted">Alerts</p>
-                <p className="mt-1 font-display text-2xl font-semibold text-ink">
-                  {state.preferences.notificationsEnabled ? 'Active' : 'Paused'}
+                <p className="text-xs text-ink-muted">Saved Items</p>
+                <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
+                  {savedTotalCount}
                 </p>
                 <p className="mt-0.5 type-micro">
-                  {alertSummaryText}
+                  {state.bookmarks.length} bookmarks · {state.notes.length} notes
                 </p>
               </button>
             </div>
           </SurfaceCard>
 
-          {/* 2x2 Grouped Workspace Grid: Study, Practice, Library, Alerts */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+          {/* 3-Column Grouped Workspace Grid: Study, Practice, Library */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
             {/* Group 1: Study */}
-            <SurfaceCard padding="md" className="flex flex-col min-w-0">
-              <div className="pb-3 border-b border-hairline">
-                <h2 className="type-heading font-semibold text-ink">Study</h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Fiqh guides, daily lessons, topics, and source-cited Q&amp;A.
-                </p>
+            <div className="flex flex-col justify-between min-w-0 space-y-2">
+              <div className="space-y-2">
+                <SectionHeading
+                  title="Study"
+                  subtitle="Fiqh guides, daily lessons, topics, and source-cited Q&A."
+                />
+                <RowList framed>
+                  {[
+                    {
+                      title: 'Practice & Fiqh Guides',
+                      meta: '9 guides · Hanafi & Majority',
+                      icon: BookOpen,
+                      onClick: () => openLearnSection('guides'),
+                    },
+                    {
+                      title: 'Daily Lessons',
+                      meta: '6 lessons · Tajweed, Roots & Seerah',
+                      icon: GraduationCap,
+                      onClick: () => openLearnSection('lessons'),
+                    },
+                    {
+                      title: 'Life Topics',
+                      meta: '8 topics · Quran, Hadith & Names',
+                      icon: Lightbulb,
+                      onClick: () => openLearnSection('topics'),
+                    },
+                    {
+                      title: 'AI Scholar',
+                      meta: 'Streaming cited Islamic Q&A',
+                      icon: Sparkle,
+                      onClick: () => setActiveTab('scholar'),
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <InteractiveRow
+                        key={item.title}
+                        variant="flush"
+                        showChevron
+                        onClick={item.onClick}
+                        leading={<Icon className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                        title={item.title}
+                        subtitle={item.meta}
+                      />
+                    );
+                  })}
+                </RowList>
               </div>
-              <div className="divide-y divide-hairline mt-1 flex-1">
-                {[
-                  {
-                    title: 'Practice & Fiqh Guides',
-                    meta: '9 guides · Hanafi & Majority',
-                    icon: BookOpen,
-                    onClick: () => openLearnSection('guides'),
-                  },
-                  {
-                    title: 'Daily Lessons',
-                    meta: '6 lessons · Tajweed, Roots & Seerah',
-                    icon: GraduationCap,
-                    onClick: () => openLearnSection('lessons'),
-                  },
-                  {
-                    title: 'Life Topics',
-                    meta: '8 topics · Quran, Hadith & Names',
-                    icon: Lightbulb,
-                    onClick: () => openLearnSection('topics'),
-                  },
-                  {
-                    title: 'AI Scholar',
-                    meta: 'Streaming cited Islamic Q&A',
-                    icon: Sparkle,
-                    onClick: () => setActiveTab('scholar'),
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <InteractiveRow
-                      key={item.title}
-                      variant="flush"
-                      showChevron
-                      onClick={item.onClick}
-                      leading={<Icon className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-                      title={item.title}
-                      subtitle={item.meta}
-                      className="min-h-[54px]"
-                    />
-                  );
-                })}
-              </div>
-            </SurfaceCard>
+              <p className="px-1 type-micro leading-relaxed text-ink-muted">
+                Authentic rulings and tajweed fundamentals grounded in the Quran and Sunnah.
+              </p>
+            </div>
 
             {/* Group 2: Practice */}
-            <SurfaceCard padding="md" className="flex flex-col min-w-0">
-              <div className="pb-3 border-b border-hairline">
-                <h2 className="type-heading font-semibold text-ink">Practice</h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Memorize both Quran and Hadith and sharpen recitation.
-                </p>
+            <div className="flex flex-col justify-between min-w-0 space-y-2">
+              <div className="space-y-2">
+                <SectionHeading
+                  title="Practice"
+                  subtitle="Memorize Quran & Hadith and refine recitation with Tajweed feedback."
+                />
+                <RowList framed>
+                  <InteractiveRow
+                    variant="flush"
+                    showChevron
+                    onClick={() => setActiveTab('hifz')}
+                    leading={<Brain className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                    title="Hifz Studio"
+                    subtitle={`${dueHifzCount} due · ${state.hifzCards.length} Quran & Hadith cards`}
+                  />
+                  <InteractiveRow
+                    variant="flush"
+                    showChevron
+                    onClick={() => setActiveTab('recitation')}
+                    leading={<Microphone className="w-[18px] h-[18px] text-accent" weight="duotone" />}
+                    title="AI Recitation Tutor"
+                    subtitle={
+                      mistakeCount > 0
+                        ? `Tajweed & Makharij · ${mistakeCount} notes logged`
+                        : 'Tajweed, Makharij & voice feedback'
+                    }
+                  />
+                </RowList>
               </div>
-              <div className="divide-y divide-hairline mt-1 flex-1">
-                <InteractiveRow
-                  variant="flush"
-                  showChevron
-                  onClick={() => setActiveTab('hifz')}
-                  leading={<Brain className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-                  title="Hifz Studio"
-                  subtitle={`${dueHifzCount} due · ${state.hifzCards.length} Quran & Hadith cards`}
-                  className="min-h-[60px] py-3"
-                />
-                <InteractiveRow
-                  variant="flush"
-                  showChevron
-                  onClick={() => setActiveTab('recitation')}
-                  leading={<Microphone className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-                  title="AI Recitation Tutor"
-                  subtitle={
-                    mistakeCount > 0
-                      ? `Tajweed & Makharij · ${mistakeCount} notes logged`
-                      : 'Tajweed, Makharij & voice feedback'
-                  }
-                  className="min-h-[60px] py-3"
-                />
-                <InteractiveRow
-                  variant="flush"
-                  showChevron
-                  onClick={() => setSection('devices')}
-                  leading={<LinkSimple className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-                  title="Linked Devices & Sync"
-                  subtitle="Primary hubs, Watch bridges & TV Masjid pairing"
-                  className="min-h-[54px]"
-                />
-              </div>
-            </SurfaceCard>
+              <p className="px-1 type-micro leading-relaxed text-ink-muted">
+                Spaced repetition (SM-2) schedules active recall automatically as cards mature.
+              </p>
+            </div>
 
             {/* Group 3: Library */}
-            <SurfaceCard padding="md" className="flex flex-col min-w-0">
-              <div className="pb-3 border-b border-hairline">
-                <h2 className="type-heading font-semibold text-ink">Library</h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Personal bookmarks, folders, notes, goals, and insights.
-                </p>
+            <div className="flex flex-col justify-between min-w-0 space-y-2">
+              <div className="space-y-2">
+                <SectionHeading
+                  title="Library"
+                  subtitle="Personal bookmarks, folders, notes, goals, and insights."
+                />
+                <RowList framed>
+                  {[
+                    {
+                      title: 'Saved',
+                      meta: `${state.bookmarks.length} bookmarks · ${state.notes.length} notes · ${folders.length} folders`,
+                      icon: BookmarkSimple,
+                      target: 'saved' as const,
+                    },
+                    {
+                      title: 'Goals',
+                      meta: `${khatamPercent}% Khatam · ${dailyGoal.current}/${dailyGoal.target} ${dailyGoal.unit}`,
+                      icon: Compass,
+                      target: 'goals' as const,
+                    },
+                    {
+                      title: 'Stats',
+                      meta: `7d / 30d insights · ${ibadahInsights.salahCompletionPercent}% Salah`,
+                      icon: ChartBar,
+                      target: 'stats' as const,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <InteractiveRow
+                        key={item.title}
+                        variant="flush"
+                        showChevron
+                        onClick={() => setSection(item.target)}
+                        leading={<Icon className="w-[18px] h-[18px] text-gold" weight="duotone" />}
+                        title={item.title}
+                        subtitle={item.meta}
+                      />
+                    );
+                  })}
+                </RowList>
               </div>
-              <div className="divide-y divide-hairline mt-1 flex-1">
-                {[
-                  {
-                    title: 'Saved',
-                    meta: `${state.bookmarks.length} bookmarks · ${state.notes.length} notes · ${folders.length} folders`,
-                    icon: BookmarkSimple,
-                    target: 'saved' as const,
-                  },
-                  {
-                    title: 'Goals',
-                    meta: `${khatamPercent}% Khatam · ${dailyGoal.current}/${dailyGoal.target} ${dailyGoal.unit}`,
-                    icon: Compass,
-                    target: 'goals' as const,
-                  },
-                  {
-                    title: 'Stats',
-                    meta: `7d / 30d insights · ${ibadahInsights.salahCompletionPercent}% Salah`,
-                    icon: ChartBar,
-                    target: 'stats' as const,
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <InteractiveRow
-                      key={item.title}
-                      variant="flush"
-                      showChevron
-                      onClick={() => setSection(item.target)}
-                      leading={<Icon className="w-[18px] h-[18px] text-gold" weight="duotone" />}
-                      title={item.title}
-                      subtitle={item.meta}
-                      className="min-h-[54px]"
-                    />
-                  );
-                })}
-              </div>
-            </SurfaceCard>
-
-            {/* Group 4: Alerts */}
-            <SurfaceCard padding="md" className="flex flex-col justify-between min-w-0">
-              <div>
-                <div className="pb-3 border-b border-hairline">
-                  <h2 className="type-heading font-semibold text-ink">Alerts</h2>
-                  <p className="text-xs text-ink-muted mt-0.5">
-                    Single control center for every prayer, study, and calendar alert.
-                  </p>
-                </div>
-                <div className="divide-y divide-hairline mt-1">
-                  <InteractiveRow
-                    variant="flush"
-                    showChevron
-                    onClick={() => setSection('reminders')}
-                    leading={<Bell className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-                    title="Reminders & Alerts"
-                    subtitle={`${alertSummaryText} · Prayer, Hifz, Fasting & Events`}
-                    className="min-h-[60px] py-3"
-                  />
-                  <InteractiveRow
-                    variant="flush"
-                    showChevron
-                    onClick={() => setSection('devices')}
-                    leading={<LinkSimple className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-                    title="Linked Devices & Sync"
-                    subtitle="Primary hubs, Watch bridges & TV Masjid pairing"
-                    className="min-h-[54px]"
-                  />
-                </div>
-              </div>
-              <p className="pt-3 mt-3 border-t border-hairline type-micro leading-relaxed">
-                Optional categories include White Days (13–15), Friday Surah Al-Kahf, Daily Adhkar, and historical milestones.
+              <p className="px-1 type-micro leading-relaxed text-ink-muted">
+                Bookmarks, Khatam goals, and reading insights sync seamlessly across your devices.
               </p>
-            </SurfaceCard>
+            </div>
           </div>
 
-          <SurfaceCard padding="sm" className="min-w-0">
+          <RowList framed>
             <InteractiveRow
               variant="flush"
               showChevron
@@ -542,9 +510,8 @@ export const HubView: React.FC<HubViewProps> = ({
               leading={<DeviceMobile className="w-[18px] h-[18px] text-accent" weight="duotone" />}
               title="Get Nimat on All Devices"
               subtitle="Web PWA · Android, iOS, Desktop, Watch & TV"
-              className="min-h-[48px] py-1 cursor-pointer"
             />
-          </SurfaceCard>
+          </RowList>
         </div>
       )}
 

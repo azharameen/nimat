@@ -41,6 +41,7 @@ export type PaletteIconKind =
   | 'dua'
   | 'event'
   | 'theme'
+  | 'settings'
   | 'shortcuts';
 
 export type PaletteCommandTarget =
@@ -281,9 +282,17 @@ export function buildCommandPaletteResults(params: BuildPaletteParams): PaletteR
         id: 'act-scholar',
         group: 'Quick Actions',
         title: 'Ask AI Scholar (Islamic Q&A)',
-        subtitle: 'Full-screen source-cited Quran, Hadith & Tafsir chat',
+        subtitle: 'Source-cited Quran, Hadith & Tafsir chat inside main workspace',
         icon: 'scholar',
         target: { kind: 'tab', tab: 'scholar' },
+      },
+      {
+        id: 'act-settings',
+        group: 'Quick Actions',
+        title: 'Account & Settings',
+        subtitle: 'Cloud sync, reading themes, eye comfort, alerts & plans',
+        icon: 'settings',
+        target: { kind: 'tab', tab: 'settings' },
       },
       {
         id: 'act-shortcuts',
@@ -677,9 +686,20 @@ export function buildCommandPaletteResults(params: BuildPaletteParams): PaletteR
         id: 'act-scholar',
         group: 'Quick Actions',
         title: 'AI Scholar (Islamic Q&A)',
-        subtitle: 'Open full-screen chat with source citations',
+        subtitle: 'Open chat with source citations',
         icon: 'scholar',
         target: { kind: 'tab', tab: 'scholar' },
+      },
+    },
+    {
+      keywords: 'account settings profile sync theme elder night diagnostics plans google sign in',
+      item: {
+        id: 'act-settings',
+        group: 'Quick Actions',
+        title: 'Account & Settings',
+        subtitle: 'Manage cloud sync, reading themes, eye comfort & plans',
+        icon: 'settings',
+        target: { kind: 'tab', tab: 'settings' },
       },
     },
     {

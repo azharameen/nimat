@@ -78,6 +78,7 @@ import {
   FilterChip,
   FormField,
   Input,
+  RowList,
   SettingToggleRow,
   SurfaceCard,
   Switch,
@@ -434,64 +435,66 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
           </p>
         </div>
 
-        <SettingToggleRow
-          leading={<Bell className="w-4 h-4 text-accent" weight="duotone" />}
-          label="All Prayer & Worship Alerts"
-          description={
-            pushState?.permission === 'denied'
-              ? 'Blocked in OS/browser settings — In-App Inbox & .ics backup still work below.'
-              : preferences.notificationsEnabled && pushState?.tokenRegistered
-                ? '7-day offline local alarms + Firebase Cloud Messaging push active.'
-                : preferences.notificationsEnabled && pushState?.vapidConfigured && !userUid
-                  ? 'Local alarms active — sign in with verified email to link Firebase Cloud Push.'
-                  : preferences.notificationsEnabled && runtimePlatform === 'web' && !pushState?.vapidConfigured
-                    ? 'Local browser alarms active (closed-tab Web Push requires VITE_FIREBASE_VAPID_KEY).'
-                    : '7-day offline local alarms, Firebase Cloud Push & desktop reminders.'
-          }
-          checked={preferences.notificationsEnabled}
-          disabled={reminderBusy || pushState?.supported === false}
-          onToggle={async () => {
-            onSetReminderBusy(true);
-            try {
-              if (!preferences.notificationsEnabled) {
-                const res = await enableNotificationsAndPush(
-                  userUid,
-                  preferences,
-                  (title, body) =>
-                    onShowToast({ title, description: body, variant: 'info', durationMs: 6000 }),
-                );
-                if (!res.granted) {
-                  onUpdatePreferences({ notificationsEnabled: false });
-                  onShowToast({
-                    title: 'Notifications not enabled',
-                    description: res.reason ?? 'Allow notifications in your device or site settings.',
-                    variant: 'warning',
-                  });
-                } else {
-                  onUpdatePreferences({ notificationsEnabled: true });
-                  onShowToast({
-                    title: res.fcmRegistered
-                      ? 'Firebase Push & 7-day offline reminders enabled'
-                      : '7-day prayer & worship reminders enabled',
-                    description:
-                      !res.fcmRegistered && !userUid
-                        ? 'Sign in with a verified email anytime to link cloud push delivery.'
-                        : undefined,
-                    variant: 'success',
-                  });
-                }
-              } else {
-                await disableNotificationsAndPush(userUid);
-                onUpdatePreferences({ notificationsEnabled: false });
-                onShowToast('Notifications paused (In-App Inbox stays active)');
-              }
-              const refreshed = await getPushSupportState();
-              onSetPushState(refreshed);
-            } finally {
-              onSetReminderBusy(false);
+        <RowList framed>
+          <SettingToggleRow
+            leading={<Bell className="w-4 h-4 text-accent" weight="duotone" />}
+            label="All Prayer & Worship Alerts"
+            description={
+              pushState?.permission === 'denied'
+                ? 'Blocked in OS/browser settings — In-App Inbox & .ics backup still work below.'
+                : preferences.notificationsEnabled && pushState?.tokenRegistered
+                  ? '7-day offline local alarms + Firebase Cloud Messaging push active.'
+                  : preferences.notificationsEnabled && pushState?.vapidConfigured && !userUid
+                    ? 'Local alarms active — sign in with verified email to link Firebase Cloud Push.'
+                    : preferences.notificationsEnabled && runtimePlatform === 'web' && !pushState?.vapidConfigured
+                      ? 'Local browser alarms active (closed-tab Web Push requires VITE_FIREBASE_VAPID_KEY).'
+                      : '7-day offline local alarms, Firebase Cloud Push & desktop reminders.'
             }
-          }}
-        />
+            checked={preferences.notificationsEnabled}
+            disabled={reminderBusy || pushState?.supported === false}
+            onToggle={async () => {
+              onSetReminderBusy(true);
+              try {
+                if (!preferences.notificationsEnabled) {
+                  const res = await enableNotificationsAndPush(
+                    userUid,
+                    preferences,
+                    (title, body) =>
+                      onShowToast({ title, description: body, variant: 'info', durationMs: 6000 }),
+                  );
+                  if (!res.granted) {
+                    onUpdatePreferences({ notificationsEnabled: false });
+                    onShowToast({
+                      title: 'Notifications not enabled',
+                      description: res.reason ?? 'Allow notifications in your device or site settings.',
+                      variant: 'warning',
+                    });
+                  } else {
+                    onUpdatePreferences({ notificationsEnabled: true });
+                    onShowToast({
+                      title: res.fcmRegistered
+                        ? 'Firebase Push & 7-day offline reminders enabled'
+                        : '7-day prayer & worship reminders enabled',
+                      description:
+                        !res.fcmRegistered && !userUid
+                          ? 'Sign in with a verified email anytime to link cloud push delivery.'
+                          : undefined,
+                      variant: 'success',
+                    });
+                  }
+                } else {
+                  await disableNotificationsAndPush(userUid);
+                  onUpdatePreferences({ notificationsEnabled: false });
+                  onShowToast('Notifications paused (In-App Inbox stays active)');
+                }
+                const refreshed = await getPushSupportState();
+                onSetPushState(refreshed);
+              } finally {
+                onSetReminderBusy(false);
+              }
+            }}
+          />
+        </RowList>
 
         <div className="pt-2.5 border-t border-hairline flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-ink-muted">Early lead-time nudge before Fard time</span>

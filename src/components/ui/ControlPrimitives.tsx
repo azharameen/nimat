@@ -327,6 +327,7 @@ export interface SettingToggleRowProps {
   disabled?: boolean;
   onToggle: () => void;
   className?: string;
+  variant?: 'card' | 'flush';
 }
 
 export const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
@@ -337,6 +338,7 @@ export const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
   disabled = false,
   onToggle,
   className = '',
+  variant = 'flush',
 }) => (
   <button
     type="button"
@@ -344,7 +346,11 @@ export const SettingToggleRow: React.FC<SettingToggleRowProps> = ({
     aria-checked={checked}
     disabled={disabled}
     onClick={onToggle}
-    className={`w-full min-h-[var(--ds-row-h)] px-2.5 sm:px-3 py-[var(--ds-row-py)] flex items-center justify-between gap-3 text-left transition-colors disabled:opacity-45 hover:bg-subtle/55 rounded-[var(--ds-radius-control)] ${className}`}
+    className={`w-full min-h-[var(--ds-row-h)] flex items-center justify-between gap-3 text-left transition-colors disabled:opacity-45 ${
+      variant === 'card'
+        ? 'px-3.5 sm:px-4 py-[var(--ds-row-py)] rounded-[var(--ds-radius-control)] border border-hairline bg-surface hover:bg-subtle/60 hover:border-hairline-strong active:scale-[0.99]'
+        : 'px-3.5 sm:px-4 py-[var(--ds-row-py)] bg-transparent hover:bg-subtle/55 active:opacity-85'
+    } ${className}`}
   >
     <div className="flex items-start gap-2.5 min-w-0 flex-1">
       {leading && <div className="shrink-0 mt-0.5">{leading}</div>}

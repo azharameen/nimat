@@ -41,6 +41,7 @@ export const DailyLearningView: React.FC<{
     openHadithBook,
     askScholarWithContext,
     setActiveTab,
+    openHubSection,
     targetLearnSection,
   } = useApp();
 
@@ -76,18 +77,15 @@ export const DailyLearningView: React.FC<{
       return;
     }
     if (targetLearnSection.section === 'khatam') {
-      setPendingHubTab('goals');
-      setActiveTab('hub');
+      openHubSection('goals');
       return;
     }
     if (targetLearnSection.section === 'insights') {
-      setPendingHubTab('stats');
-      setActiveTab('hub');
+      openHubSection('stats');
       return;
     }
     if (targetLearnSection.section === 'bookmarks') {
-      setPendingHubTab('saved');
-      setActiveTab('hub');
+      openHubSection('saved');
       return;
     }
     setSection(toStudyTab(targetLearnSection.section));

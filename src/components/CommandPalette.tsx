@@ -25,6 +25,7 @@ export const CommandPalette: React.FC = () => {
     openHadithBook,
     openWorshipSection,
     openLearnSection,
+    openHubSection,
     setActiveTab,
     setTheme,
     state,
@@ -115,8 +116,11 @@ export const CommandPalette: React.FC = () => {
           openHadithBook(target.bookId);
           return;
         case 'tab':
-          if (target.pendingHubTab) setPendingHubTab(target.pendingHubTab);
-          setActiveTab(target.tab);
+          if (target.pendingHubTab) {
+            openHubSection(target.pendingHubTab);
+          } else {
+            setActiveTab(target.tab);
+          }
           return;
         case 'worship':
           if (target.pendingTarget) setPendingWorshipTarget(target.pendingTarget);

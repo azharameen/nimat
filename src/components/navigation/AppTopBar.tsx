@@ -133,8 +133,13 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
+              aria-current={activeTab === 'settings' ? 'page' : undefined}
               aria-label={`Open account (${tierLabel}) and sync settings`}
-              className="rounded-full flex items-center justify-center transition-transform active:scale-[0.96] shrink-0"
+              className={`rounded-full flex items-center justify-center transition-transform active:scale-[0.96] shrink-0 ${
+                activeTab === 'settings'
+                  ? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
+                  : ''
+              }`}
             >
               <Avatar
                 src={user?.photoURL}
@@ -215,6 +220,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
           <button
             type="button"
             onClick={onOpenProfile}
+            aria-current={activeTab === 'settings' ? 'page' : undefined}
             aria-label={`Account (${tierLabel}), reading theme, and cloud sync`}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center text-ink shrink-0 active:scale-[0.96] transition-transform"
           >
@@ -224,6 +230,11 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
               size="sm"
               ring={user && isPlusTier ? 'gold' : 'none'}
               fallbackTone={user && isPlusTier ? 'gold' : 'accent'}
+              className={
+                activeTab === 'settings'
+                  ? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
+                  : ''
+              }
             />
           </button>
         </Tooltip>
