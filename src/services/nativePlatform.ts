@@ -232,6 +232,18 @@ export async function updateDesktopTrayTooltip(tooltip: string): Promise<boolean
   }
 }
 
+export async function startDesktopGoogleOAuthPkce(clientId: string): Promise<string> {
+  const invoke = getTauriInvoke();
+  if (!invoke) {
+    throw new Error('Desktop OAuth bridge is unavailable outside the Tauri desktop runtime.');
+  }
+  const result = await invoke('start_google_oauth_pkce', { clientId: clientId.trim() });
+  if (typeof result !== 'string' || !result.trim()) {
+    throw new Error('Desktop Google Sign-In did not return a valid ID token.');
+  }
+  return result.trim();
+}
+
 export async function getNativeNotificationCapabilities(): Promise<DeviceNotificationCapabilities | null> {
   if (!isNativeCapacitor()) return null;
   try {

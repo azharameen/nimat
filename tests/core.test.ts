@@ -1202,24 +1202,58 @@ test('companionModes: Ramadan Suhoor/Iftar countdown, disliked voluntary prayer 
   assert.match(rInfo.khatamStatusLabel, /23\/30 Juz complete/);
 });
 
-test('formatFirebaseAuthError: diagnoses cancellation, Developer Error 10, missing credentials, and surfaces clean native diagnostics', async () => {
+test('formatFirebaseAuthError: diagnoses reauth [16], cancellation, Developer Error 10, desktop PKCE errors, missing credentials, and native diagnostics', async () => {
   const { formatFirebaseAuthError } = await import('../src/services/firebase.ts');
 
-  // 1. User cancellation
+  // 1. Credential Manager [16] Account reauth failed must NOT be treated as cancellation
+  const reauthRes = formatFirebaseAuthError(new Error('[16] Account reauth failed.'));
+  assert.equal(reauthRes.cancelled, false);
+  assert.equal(reauthRes.code, 'auth/reauth-failed');
+  assert.match(reauthRes.description, /com\.ibdalabs\.nimat\.debug/);
+  assert.match(reauthRes.description, /google-services\.json/);
+
+  // 2. Explicit user cancellations (mobile & desktop browser)
   const cancelledRes = formatFirebaseAuthError({
     code: 'auth/popup-closed-by-user',
     message: 'Google Sign-In was cancelled.',
   });
   assert.equal(cancelledRes.cancelled, true);
 
-  // 2. Developer Error 10 (mismatched SHA-1 or package name)
+  const desktopCancelledRes = formatFirebaseAuthError(
+    new Error('OAUTH_CANCELLED: Google Sign-In was cancelled in the browser.'),
+  );
+  assert.equal(desktopCancelledRes.cancelled, true);
+
+  // 3. Developer Error 10 mentions both debug and release packages
   const dev10Res = formatFirebaseAuthError(new Error('ApiException: 10:'));
   assert.equal(dev10Res.cancelled, false);
   assert.equal(dev10Res.code, 'auth/native-config-error');
   assert.equal(dev10Res.title, 'Android Google Sign-In configuration mismatch');
   assert.match(dev10Res.description, /Developer Error 10/);
+  assert.match(dev10Res.description, /com\.ibdalabs\.nimat\.debug/);
 
-  // 3. No credentials on device
+  // 4. Desktop OAuth config missing & client_secret quirk & timeout
+  const desktopCfgRes = formatFirebaseAuthError(
+    new Error('OAUTH_CONFIG_MISSING: VITE_DESKTOP_GOOGLE_CLIENT_ID is not configured.'),
+  );
+  assert.equal(desktopCfgRes.cancelled, false);
+  assert.equal(desktopCfgRes.code, 'auth/desktop-config-missing');
+  assert.match(desktopCfgRes.description, /VITE_DESKTOP_GOOGLE_CLIENT_ID/);
+
+  const desktopSecretRes = formatFirebaseAuthError(
+    new Error('OAUTH_CLIENT_SECRET_MISSING: client_secret is missing'),
+  );
+  assert.equal(desktopSecretRes.cancelled, false);
+  assert.equal(desktopSecretRes.code, 'auth/desktop-config-missing');
+  assert.match(desktopSecretRes.description, /NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET/);
+
+  const desktopTimeoutRes = formatFirebaseAuthError(
+    new Error('OAUTH_TIMEOUT: Google Sign-In timed out waiting for the browser callback.'),
+  );
+  assert.equal(desktopTimeoutRes.cancelled, false);
+  assert.equal(desktopTimeoutRes.code, 'auth/desktop-timeout');
+
+  // 5. No credentials on device
   const noCredRes = formatFirebaseAuthError({
     code: 'auth/no-credentials',
     message: 'No matching Google account was found',
@@ -1228,7 +1262,7 @@ test('formatFirebaseAuthError: diagnoses cancellation, Developer Error 10, missi
   assert.equal(noCredRes.title, 'Google Account not found');
   assert.match(noCredRes.description, /device Settings/);
 
-  // 4. Native auth failure extracts clean message without [object Object]
+  // 6. Native auth failure extracts clean message without [object Object]
   const nativeErrRes = formatFirebaseAuthError({
     code: 'auth/native-signin-failed',
     message: 'Native Google Sign-In: 7: Network error',

@@ -246,6 +246,27 @@ jobs:
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
             "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
 
+          node -e "
+            const fs = require('fs');
+            const cfg = JSON.parse(fs.readFileSync('android/app/google-services.json', 'utf8'));
+            const clients = Array.isArray(cfg.client) ? cfg.client : [];
+            const pkgs = clients.map((c) => c?.client_info?.android_client_info?.package_name).filter(Boolean);
+            const hasProd = pkgs.includes('com.ibdalabs.nimat');
+            const hasDebug = pkgs.includes('com.ibdalabs.nimat.debug');
+            const hasWebClient = clients.some((c) =>
+              Array.isArray(c?.oauth_client) && c.oauth_client.some((o) => o && o.client_type === 3)
+            );
+            console.log('google-services.json check:', { hasProd, hasDebug, hasWebClient });
+            if (!hasProd || !hasDebug) {
+              console.error('::error::google-services.json is missing com.ibdalabs.nimat or com.ibdalabs.nimat.debug client entry.');
+              process.exit(1);
+            }
+            if (!hasWebClient) {
+              console.error('::error::google-services.json has no Web OAuth client (client_type: 3) required for Credential Manager default_web_client_id.');
+              process.exit(1);
+            }
+          "
+
           chmod +x android/gradlew
           (cd android && ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon)
 
@@ -365,7 +386,11 @@ jobs:
         if: steps.check_tauri.outputs.present == 'true' && hashFiles('src-tauri/tauri.conf.json') != ''
         env:
           VITE_FIREBASE_APP_ENV: production
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
           VITE_APP_VERSION: ${{ needs.prepare.outputs.version }}
+          VITE_DESKTOP_GOOGLE_CLIENT_ID: ${{ vars.VITE_DESKTOP_GOOGLE_CLIENT_ID }}
         run: npm run build
 
       - name: Build and publish Tauri release artifacts
@@ -373,6 +398,13 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_FIREBASE_APP_ENV: production
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
+          VITE_APP_VERSION: ${{ needs.prepare.outputs.version }}
+          VITE_DESKTOP_GOOGLE_CLIENT_ID: ${{ vars.VITE_DESKTOP_GOOGLE_CLIENT_ID }}
+          NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET }}
         with:
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: 'Nimat - Live with Islam ${{ needs.prepare.outputs.tag }}'

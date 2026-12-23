@@ -2,16 +2,20 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
-## 2026-12-23 — Robust Mobile & Desktop Google Sign-In & Release Pipeline Fixes
-- **Android Native Google Sign-In & Credential Manager (`capacitor.config.json`, `android/app/build.gradle`, `firebase.ts`)**:
-  - Enabled `"skipNativeAuth": true` in `capacitor.config.json` and passed `{ skipNativeAuth: true }` in `signInWithGoogle()`. Because the app uses the Firebase Web/JS SDK, this allows Credential Manager to return the Google ID token directly to JS without triggering failing native `FirebaseAuth.getInstance().signInWithCredential()` calls on uninitialized native layers.
-  - Removed `applicationIdSuffix ".debug"` in `android/app/build.gradle` so debug builds maintain the uniform package name `com.ibdalabs.nimat` registered in Firebase Console and Google Cloud OAuth Client IDs.
-  - Added `rgcfaIncludeGoogle = true` to `android/variables.gradle` and defined `default_web_client_id` in `strings.xml`.
-  - Refined `formatFirebaseAuthError` and `signInWithGoogle()` error handling to accurately extract `message` from Error instances and plain objects alike (preventing `[object Object]` description fallbacks), diagnose user cancellations (`auth/popup-closed-by-user`), Developer Error 10 (`auth/native-config-error`), and missing device credentials (`auth/no-credentials`), and surface clean, human-readable diagnostics in toast alerts.
-- **Desktop Tauri Release Pipeline & Fresh Asset Bundling (`release-multiplatform.yml`, `ci-dev.yml`)**:
-  - Fixed `release-multiplatform.yml` tag-push step which previously hardcoded `release_desktop=false` and defaulted `release_desktop: false`, causing Desktop installers to be skipped on releases and leaving stale binaries in distribution.
-  - Added explicit `npm run build` steps prior to `tauri-action` in both `release-multiplatform.yml` and `ci-dev.yml` to guarantee fresh, up-to-date Vite bundles (`AccountSettingsPage` routed page rather than legacy dialogs).
-  - Set `releaseDraft: false` in `release-multiplatform.yml` desktop release step so installers attach directly to the published GitHub release.
+## 2026-12-23 — Android Debug Native Google Sign-In & Tauri Desktop Loopback PKCE
+- **Android Debug Identity & Authoritative `google-services.json` (`android/app/build.gradle`, `android/app/src/main/res/values/strings.xml`, `android/variables.gradle`, `capacitor.config.json`)**:
+  - Restored `applicationIdSuffix ".debug"` in `android/app/build.gradle` so development builds stay `com.ibdalabs.nimat.debug` and release builds stay `com.ibdalabs.nimat` matching the project's `google-services.json`.
+  - Removed the hardcoded `default_web_client_id` override from `android/app/src/main/res/values/strings.xml` so the Google Services Gradle plugin generates the authoritative Web Client ID from the Base64-decoded `google-services.json` secret.
+  - Kept `rgcfaIncludeGoogle = true` in `android/variables.gradle` and `skipNativeAuth: true` in `capacitor.config.json` so Credential Manager returns the Google ID token directly to the Firebase Web/JS SDK (single session owner) with no invalid `getIdToken()` fallback.
+- **Stop Masking Credential Manager `[16] Account reauth failed` (`src/services/firebase.ts`, `tests/core.test.ts`)**:
+  - Removed `16:` from cancellation detection and checked `[16]` / `reauth failed` first so SHA-1 or OAuth client mismatches surface clear diagnostics referencing `com.ibdalabs.nimat.debug` / `com.ibdalabs.nimat` and `google-services.json`.
+  - Expanded unit tests covering `[16] Account reauth failed`, cancellations, Developer Error `10`, desktop OAuth config/secret/timeout errors, missing device accounts, and clean native error formatting.
+- **Tauri Desktop System-Browser Loopback PKCE OAuth (`src-tauri/src/desktop_oauth.rs`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/default.json`, `src/services/nativePlatform.ts`, `src/services/firebase.ts`)**:
+  - Implemented RFC 8252 loopback OAuth 2.0 (`127.0.0.1:0` ephemeral port) + SHA-256 PKCE (`S256`) + constant-time CSRF `state` verification using `tauri-plugin-opener` to launch the default system browser, exchange the authorization code over HTTPS (with optional build-time `NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET` support for Google Desktop clients that require it), display a static parchment-themed confirmation page, refocus the desktop window, and sign into Firebase Auth via `signInWithCredential`.
+- **CI Guardrails & Env Wiring (`.github/workflows/ci-dev.yml`, `.github/workflows/release-multiplatform.yml`, `.env.example`)**:
+  - Added non-secret `google-services.json` validation confirming `com.ibdalabs.nimat`, `com.ibdalabs.nimat.debug`, and a `client_type: 3` Web OAuth client exist before building.
+  - Added optional `ANDROID_DEBUG_KEYSTORE_BASE64` support with cleanup trap and a CI warning when runners generate ephemeral debug keystores.
+  - Enabled `release_desktop=true` on tag pushes, added explicit `npm run build` before `tauri-action`, set `releaseDraft: false`, and wired Firebase + `VITE_DESKTOP_GOOGLE_CLIENT_ID` / optional `NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET` env vars into both build and `tauri-action` steps.
 
 ## 2026-12-22 — Action Item, Toggle & Group Design System Harmonization
 - **Harmonized Primitives (`ControlPrimitives.tsx`, `DataAndActions.tsx`, `LayoutPrimitives.tsx`)**: Extended `SettingToggleRow` with `variant?: 'card' | 'flush'` matching `InteractiveRow`, aligned horizontal insets to standard `px-3.5 sm:px-4 py-[var(--ds-row-py)]`, and established `<RowList framed>` as the canonical container for grouped items with border radius (`rounded-[var(--ds-radius-control)]`), hairline borders, surface background, and hairline dividers.
