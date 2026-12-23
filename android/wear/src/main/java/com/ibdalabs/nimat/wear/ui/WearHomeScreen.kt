@@ -110,7 +110,7 @@ fun WearHomeScreen(syncManager: WearDataSyncManager) {
             val dayKey = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
             val matching = prayerState.prayers.firstOrNull { matchesCurrentPrayerMinute(it.time, cal) }
             if (matching != null) {
-                val slotKey = "${dayKey}_${matching.id}"
+                val slotKey = "${dayKey}_${matching.name}"
                 if (slotKey != lastHapticSlot) {
                     lastHapticSlot = slotKey
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
