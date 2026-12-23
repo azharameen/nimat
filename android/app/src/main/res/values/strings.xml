@@ -4,4 +4,5 @@
     <string name="title_activity_main">Nimat - Live with Islam</string>
     <string name="package_name">com.ibdalabs.nimat</string>
     <string name="custom_url_scheme">com.ibdalabs.nimat</string>
+    <string name="default_web_client_id">678270213339-537o99tm9osc8upahl7bjkgt8d8ht1q0.apps.googleusercontent.com</string>
 </resources>

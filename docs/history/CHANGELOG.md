@@ -2,9 +2,15 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
-## 2026-12-23 — Robust Mobile & Desktop Google Sign-In Fixes (`firebase.ts`)
-- **Native & Webview Auth Resilience (`firebase.ts`)**: Wrapped native Capacitor `FirebaseAuthentication.signInWithGoogle()` in a robust `try/catch` fallback so unconfigured native plugins or preview environments fall back cleanly instead of crashing.
-- **Removed Unsupported Webview Redirects (`firebase.ts`)**: Eliminated `signInWithRedirect` in Tauri desktop and standalone PWA webviews (where redirect OAuth is unsupported) and replaced it with informative, actionable error guidance guiding users to check Firebase Console Authorized Domains or use their standard browser.
+## 2026-12-23 — Robust Mobile & Desktop Google Sign-In & Release Pipeline Fixes
+- **Android Native Google Sign-In Configuration (`variables.gradle`, `strings.xml`, `firebase.ts`)**:
+  - Added `rgcfaIncludeGoogle = true` to `android/variables.gradle` so Gradle packages Google Identity, Credential Manager, and Play Services Auth as runtime `implementation` dependencies rather than `compileOnly` stubs.
+  - Added `default_web_client_id` with Web Client ID (`678270213339-537o99tm9osc8upahl7bjkgt8d8ht1q0.apps.googleusercontent.com`) to `android/app/src/main/res/values/strings.xml`, preventing Credential Manager from failing with `"WILL_BE_OVERRIDDEN"` / Developer Error 10 on account selection.
+  - Updated `signInWithGoogle()` in `src/services/firebase.ts` to retrieve ID tokens with fallback to `FirebaseAuthentication.getIdToken()`, provide actionable messages for user cancellation and SHA-1 configuration, and strictly forbid falling through to `signInWithPopup()` on native Capacitor (which previously triggered the external Chrome browser to open).
+- **Desktop Tauri Release Pipeline & Fresh Asset Bundling (`release-multiplatform.yml`, `ci-dev.yml`)**:
+  - Fixed `release-multiplatform.yml` tag-push step which previously hardcoded `release_desktop=false` and defaulted `release_desktop: false`, causing Desktop installers to be skipped on releases and leaving stale binaries in distribution.
+  - Added explicit `npm run build` steps prior to `tauri-action` in both `release-multiplatform.yml` and `ci-dev.yml` to guarantee fresh, up-to-date Vite bundles (`AccountSettingsPage` routed page rather than legacy dialogs).
+  - Set `releaseDraft: false` in `release-multiplatform.yml` desktop release step so installers attach directly to the published GitHub release.
 
 ## 2026-12-22 — Action Item, Toggle & Group Design System Harmonization
 - **Harmonized Primitives (`ControlPrimitives.tsx`, `DataAndActions.tsx`, `LayoutPrimitives.tsx`)**: Extended `SettingToggleRow` with `variant?: 'card' | 'flush'` matching `InteractiveRow`, aligned horizontal insets to standard `px-3.5 sm:px-4 py-[var(--ds-row-py)]`, and established `<RowList framed>` as the canonical container for grouped items with border radius (`rounded-[var(--ds-radius-control)]`), hairline borders, surface background, and hairline dividers.

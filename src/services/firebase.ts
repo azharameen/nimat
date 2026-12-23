@@ -378,17 +378,53 @@ export async function signInWithGoogle() {
   if (isNativeCapacitor()) {
     try {
       const result = await FirebaseAuthentication.signInWithGoogle();
-      const idToken = result.credential?.idToken;
+      let idToken = result.credential?.idToken;
       if (!idToken) {
-        const err = new Error('Native Google Sign-In did not return an ID token.');
+        try {
+          const tokenRes = await FirebaseAuthentication.getIdToken();
+          idToken = tokenRes.token;
+        } catch (tokenErr) {
+          console.warn('[Native Google Sign-In getIdToken fallback warning]:', tokenErr);
+        }
+      }
+
+      if (!idToken) {
+        const err = new Error('Native Google Sign-In did not return an ID token. Please verify Google Play Services and project configuration.');
         (err as { code?: string }).code = 'auth/missing-id-token';
         throw err;
       }
+
       const credential = GoogleAuthProvider.credential(idToken);
-      return signInWithCredential(auth, credential);
+      return await signInWithCredential(auth, credential);
     } catch (nativeErr) {
-      console.warn('[Native Google Sign-In failed or plugin unavailable, falling back to web popup]:', nativeErr);
-      // Fall through to web popup if native auth is unconfigured or unavailable
+      console.error('[Native Google Sign-In failed]:', nativeErr);
+      const errObj = nativeErr as { message?: string; code?: string };
+      const rawMsg = errObj?.message || String(nativeErr || '');
+      const code = errObj?.code || 'auth/native-signin-failed';
+
+      if (
+        rawMsg.includes('SIGN_IN_CANCELED') ||
+        rawMsg.includes('Cancelled by user') ||
+        rawMsg.includes('activity is cancelled')
+      ) {
+        const cancelErr = new Error('Google Sign-In was cancelled.');
+        (cancelErr as { code?: string }).code = 'auth/popup-closed-by-user';
+        throw cancelErr;
+      }
+
+      if (rawMsg.includes('10:') || rawMsg.includes('DEVELOPER_ERROR')) {
+        const configErr = new Error(
+          'Google Sign-In configuration error (Developer Error 10). Please ensure your Android SHA-1 fingerprint is registered in the Firebase Console.'
+        );
+        (configErr as { code?: string }).code = 'auth/invalid-credential';
+        throw configErr;
+      }
+
+      // Do NOT fall through to web popup or redirect on native Capacitor!
+      // In embedded Android WebViews, signInWithPopup is unsupported and forces an external browser window.
+      const formattedErr = new Error(`Native Google Sign-In error: ${rawMsg}`);
+      (formattedErr as { code?: string }).code = code;
+      throw formattedErr;
     }
   }
 

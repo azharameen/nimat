@@ -21,7 +21,7 @@ on:
       release_desktop:
         description: 'Build & release Desktop installers (Tauri)'
         type: boolean
-        default: false
+        default: true
       release_watch:
         description: 'Build & release Watch apps (Phase 4)'
         type: boolean
@@ -81,7 +81,7 @@ jobs:
             echo "release_web=true" >> "$GITHUB_OUTPUT"
             echo "release_android=true" >> "$GITHUB_OUTPUT"
             echo "release_ios=false" >> "$GITHUB_OUTPUT"
-            echo "release_desktop=false" >> "$GITHUB_OUTPUT"
+            echo "release_desktop=true" >> "$GITHUB_OUTPUT"
             echo "release_watch=false" >> "$GITHUB_OUTPUT"
             echo "release_tv=false" >> "$GITHUB_OUTPUT"
           else
@@ -361,6 +361,13 @@ jobs:
         if: steps.check_tauri.outputs.present == 'true' && hashFiles('src-tauri/tauri.conf.json') != ''
         run: npm ci
 
+      - name: Build web application bundle
+        if: steps.check_tauri.outputs.present == 'true' && hashFiles('src-tauri/tauri.conf.json') != ''
+        env:
+          VITE_FIREBASE_APP_ENV: production
+          VITE_APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: npm run build
+
       - name: Build and publish Tauri release artifacts
         if: steps.check_tauri.outputs.present == 'true' && hashFiles('src-tauri/tauri.conf.json') != ''
         uses: tauri-apps/tauri-action@v1
@@ -369,7 +376,7 @@ jobs:
         with:
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: 'Nimat - Live with Islam ${{ needs.prepare.outputs.tag }}'
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
 
   watch-tv-release:

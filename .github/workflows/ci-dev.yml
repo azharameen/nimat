@@ -283,6 +283,12 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Build web application bundle
+        env:
+          VITE_FIREBASE_APP_ENV: development
+          VITE_APP_VERSION: ${{ needs.prepare-dev-release.outputs.version }}
+        run: npm run build
+
       - name: Build and upload Tauri Dev installers to dev-latest
         uses: tauri-apps/tauri-action@v1
         env:
