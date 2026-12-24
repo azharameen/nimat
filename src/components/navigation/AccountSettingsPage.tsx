@@ -1,8 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Bell,
-  Check,
-  Copy,
   DeviceMobile,
   LinkSimple,
   MoonStars,
@@ -13,6 +11,7 @@ import {
   TextAa,
 } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
+import { useBackOnEscape } from '../../hooks/useDialogA11y';
 import { useEntitlements } from '../../hooks/useEntitlements';
 import { APP_VERSION, isDevVersion } from '../../utils/appVersion';
 import { PlatformsDownloadSheet } from '../platforms/PlatformsDownloadSheet';
@@ -22,6 +21,7 @@ import {
   AtmosphereThemePicker,
   Avatar,
   Button,
+  CopyButton,
   InteractiveRow,
   RowList,
   SectionHeading,
@@ -59,34 +59,13 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
     shortcutsModalOpen,
   } = useApp();
   const { catalog, membership, activeAddonIds } = useEntitlements();
-  const [copiedUid, setCopiedUid] = useState(false);
   const [showPlatformsSheet, setShowPlatformsSheet] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
 
   // Allow Esc to return cleanly when no overlay/dialog or input is focused
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (commandPaletteOpen || shortcutsModalOpen || showPlatformsSheet) return;
-      const active = document.activeElement as HTMLElement | null;
-      if (active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) {
-        active.blur();
-        return;
-      }
-      if (document.querySelector('[role="dialog"]')) return;
-      onBack?.();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commandPaletteOpen, shortcutsModalOpen, showPlatformsSheet, onBack]);
+  useBackOnEscape(
+    Boolean(onBack) && !commandPaletteOpen && !shortcutsModalOpen && !showPlatformsSheet,
+    () => onBack?.(),
+  );
 
   const syncLabel = !user
     ? 'Saved on Device'
@@ -105,21 +84,6 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
     activeAddonIds.length > 0
       ? ` + ${activeAddonIds.map((id) => addonLabelMap[id] ?? id).join(', ')}`
       : '';
-
-  const handleCopyUid = async () => {
-    if (!user?.uid) return;
-    try {
-      await navigator.clipboard.writeText(user.uid);
-      setCopiedUid(true);
-      showToast('Account ID copied to clipboard');
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => setCopiedUid(false), 2000);
-    } catch {
-      showToast('Unable to copy Account ID');
-    }
-  };
 
   const currentTheme = state.preferences.theme;
   const versionLabel = `v${APP_VERSION}${isDevVersion(APP_VERSION) ? ' · Dev' : ''}`;
@@ -193,18 +157,14 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
                   <span className="truncate">
                     ID: <span className="font-mono text-ink">{user.uid}</span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyUid()}
-                    className="shrink-0 min-h-[32px] px-1.5 inline-flex items-center gap-1 font-semibold text-accent hover:underline"
-                  >
-                    {copiedUid ? (
-                      <Check className="w-3.5 h-3.5" weight="bold" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                    <span>{copiedUid ? 'Copied' : 'Copy'}</span>
-                  </button>
+                  <CopyButton
+                    value={user.uid}
+                    label="Copy"
+                    copiedLabel="Copied"
+                    size="xs"
+                    onCopied={() => showToast('Account ID copied to clipboard')}
+                    onCopyError={() => showToast('Unable to copy Account ID')}
+                  />
                 </div>
                 <Button variant="secondary" size="md" fullWidth onClick={() => void signOut()}>
                   <SignOut className="w-4 h-4" />

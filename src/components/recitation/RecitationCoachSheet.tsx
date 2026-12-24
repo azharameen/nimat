@@ -1,10 +1,12 @@
 import React from 'react';
-import { useApp } from '../../context/AppContext';
+import { useModals, useNavigation } from '../../context/AppContext';
 import { BottomSheet, Button } from '../ui';
 import { RecitationCoachPanel } from './RecitationCoachPanel';
 
 export const RecitationCoachSheet: React.FC = () => {
-  const { activeRecitationTarget, closeRecitationCoach, setActiveTab } = useApp();
+  const { activeRecitationTarget, setActiveRecitationTarget } = useModals();
+  const { setActiveTab } = useNavigation();
+  const closeRecitationCoach = () => setActiveRecitationTarget(null);
 
   return (
     <BottomSheet

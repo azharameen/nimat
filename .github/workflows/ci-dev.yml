@@ -100,6 +100,7 @@ jobs:
     name: Web PWA Dev Archive
     needs: prepare-dev-release
     runs-on: ubuntu-latest
+    environment: development
     permissions:
       contents: write
 
@@ -120,6 +121,7 @@ jobs:
         env:
           VITE_FIREBASE_APP_ENV: development
           VITE_APP_VERSION: ${{ needs.prepare-dev-release.outputs.version }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
         run: npm run build
 
       - name: Package & upload Dev Web archive to dev-latest
@@ -196,6 +198,7 @@ jobs:
         run: |
           VITE_FIREBASE_APP_ENV=development \
           VITE_APP_VERSION="${{ needs.prepare-dev-release.outputs.version }}" \
+          VITE_FIREBASE_MEASUREMENT_ID="${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}" \
           npm run build
           npx cap sync android
 
@@ -210,38 +213,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           umask 077
-          trap 'rm -f android/app/google-services.json /tmp/firebase-sa-dev.json "$HOME/.android/debug.keystore"' EXIT
+          trap 'rm -f android/app/google-services.json /tmp/firebase-sa-dev.json /tmp/debug-keytool.txt "$HOME/.android/debug.keystore"' EXIT
           printf '%s' "$GOOGLE_SERVICES_B64" | tr -d '\r\n ' | base64 -d > android/app/google-services.json
           printf '%s' "$FIREBASE_SA_JSON" > /tmp/firebase-sa-dev.json
 
-          node -e "
-            const fs = require('fs');
-            const cfg = JSON.parse(fs.readFileSync('android/app/google-services.json', 'utf8'));
-            const clients = Array.isArray(cfg.client) ? cfg.client : [];
-            const pkgs = clients.map((c) => c?.client_info?.android_client_info?.package_name).filter(Boolean);
-            const hasProd = pkgs.includes('com.ibdalabs.nimat');
-            const hasDebug = pkgs.includes('com.ibdalabs.nimat.debug');
-            const hasWebClient = clients.some((c) =>
-              Array.isArray(c?.oauth_client) && c.oauth_client.some((o) => o && o.client_type === 3)
-            );
-            console.log('google-services.json check:', { hasProd, hasDebug, hasWebClient });
-            if (!hasProd || !hasDebug) {
-              console.error('::error::google-services.json is missing com.ibdalabs.nimat or com.ibdalabs.nimat.debug client entry.');
-              process.exit(1);
-            }
-            if (!hasWebClient) {
-              console.error('::error::google-services.json has no Web OAuth client (client_type: 3) required for Credential Manager default_web_client_id.');
-              process.exit(1);
-            }
-          "
-
-          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$DEBUG_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$HOME/.android/debug.keystore"
-            echo "::notice::Using persistent ANDROID_DEBUG_KEYSTORE_BASE64 for deterministic debug SHA-1."
-          else
-            echo "::warning::ANDROID_DEBUG_KEYSTORE_BASE64 is not set. Gradle will generate an ephemeral debug.keystore whose SHA-1 will not match google-services.json, causing Google Sign-In failure after account selection."
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 is missing in the GitHub 'development' environment. Without your persistent debug keystore, CI generates a random SHA-1 that fails Android Google Sign-In with [16] Account reauth failed."
+            echo "::error::Fix: Base64-encode your local debug.keystore (whose SHA-1 is registered under com.ibdalabs.nimat.debug in Firebase Console) into the development secret ANDROID_DEBUG_KEYSTORE_BASE64."
+            exit 1
           fi
+
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$HOME/.android/debug.keystore"
+          echo "::notice::Using persistent ANDROID_DEBUG_KEYSTORE_BASE64 for deterministic debug SHA-1."
+
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android > /tmp/debug-keytool.txt
+          npx tsx scripts/verify-android-signing.ts android/app/google-services.json /tmp/debug-keytool.txt com.ibdalabs.nimat.debug
 
           chmod +x android/gradlew
           (cd android && ./gradlew assembleDebug --no-daemon)
@@ -283,6 +270,7 @@ jobs:
     needs: prepare-dev-release
     if: needs.prepare-dev-release.outputs.build_desktop == 'true'
     runs-on: ${{ matrix.os }}
+    environment: development
     permissions:
       contents: write
 
@@ -317,6 +305,7 @@ jobs:
         env:
           VITE_FIREBASE_APP_ENV: development
           VITE_APP_VERSION: ${{ needs.prepare-dev-release.outputs.version }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
           VITE_DESKTOP_GOOGLE_CLIENT_ID: ${{ vars.VITE_DESKTOP_GOOGLE_CLIENT_ID }}
         run: npm run build
 
@@ -326,6 +315,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VITE_FIREBASE_APP_ENV: development
           VITE_APP_VERSION: ${{ needs.prepare-dev-release.outputs.version }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
           VITE_DESKTOP_GOOGLE_CLIENT_ID: ${{ vars.VITE_DESKTOP_GOOGLE_CLIENT_ID }}
           NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET }}
         with:

@@ -13,7 +13,7 @@ import { MembershipPlanSheet } from './components/recitation/MembershipPlanSheet
 import { RecitationCoachSheet } from './components/recitation/RecitationCoachSheet';
 import { ShareCardSheet } from './components/ShareCardSheet';
 import { ShortcutsModal } from './components/ShortcutsModal';
-import { Button, ScrollToTopButton, ToastViewport } from './components/ui';
+import { Button, ScrollToTopButton, Shimmer, ToastViewport } from './components/ui';
 import { TAB_TITLES } from './components/navigation/navConfig';
 import { AppProvider, useApp, type LearnSubTab, type WorshipSubTab } from './context/AppContext';
 import { ChromeProvider, useChrome } from './context/ChromeContext';
@@ -84,11 +84,11 @@ const SuperAdminView = lazy(() =>
 );
 
 const ViewLoadingFallback: React.FC = () => (
-  <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-4 animate-pulse" aria-busy="true">
-    <div className="h-7 w-44 rounded-[var(--ds-radius-control)] bg-subtle" />
-    <div className="h-4 w-72 rounded-[var(--ds-radius-inset)] bg-subtle/80" />
-    <div className="h-44 w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline" />
-    <div className="h-32 w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline" />
+  <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-4" aria-busy="true">
+    <Shimmer rounded="control" className="h-7 w-44" />
+    <Shimmer rounded="inset" className="h-4 w-72 max-w-full" />
+    <Shimmer rounded="card" className="h-44 w-full border border-hairline" />
+    <Shimmer rounded="card" className="h-32 w-full border border-hairline" />
   </div>
 );
 

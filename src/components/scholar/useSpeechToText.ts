@@ -58,7 +58,9 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
 
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const callbacksRef = useRef({ onFinalTranscript, onError });
-  callbacksRef.current = { onFinalTranscript, onError };
+  useEffect(() => {
+    callbacksRef.current = { onFinalTranscript, onError };
+  }, [onFinalTranscript, onError]);
 
   useEffect(() => {
     const win = typeof window !== 'undefined' ? (window as unknown as WindowWithSpeech) : null;
@@ -138,6 +140,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        if (recognitionRef.current !== recognition) return;
         if (event.error === 'no-speech') {
           // Normal timeout when silence, keep listening or quiet exit
           return;
@@ -156,6 +159,7 @@ export function useSpeechToText(options?: UseSpeechToTextOptions) {
       };
 
       recognition.onend = () => {
+        if (recognitionRef.current !== recognition) return;
         setIsListening(false);
         setInterimText('');
       };

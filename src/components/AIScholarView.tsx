@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkle } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
 import { useRemoteConfig } from '../context/RemoteConfigContext';
+import { useBackOnEscape } from '../hooks/useDialogA11y';
 import { useEntitlements } from '../hooks/useEntitlements';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 import { buildAuthorizedAiHeaders } from '../services/entitlementService';
@@ -85,21 +86,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
   }, [tts]);
 
   // Allow Esc to return cleanly when no modal/dialog or palette is open
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (commandPaletteOpen || shortcutsModalOpen) return;
-      const active = document.activeElement as HTMLElement | null;
-      if (active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) {
-        active.blur();
-        return;
-      }
-      if (document.querySelector('[role="dialog"]')) return;
-      handleBack();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commandPaletteOpen, shortcutsModalOpen, handleBack]);
+  useBackOnEscape(!commandPaletteOpen && !shortcutsModalOpen, handleBack);
 
   const handleStop = useCallback(() => {
     activeAbortRef.current?.abort();
@@ -128,7 +115,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
     contextSettings?: ScholarContextSettings,
     context?: string,
     contextLabel?: string,
-    options?: { isRetry?: boolean },
+    options?: { isRetry?: boolean; replaceAssistantId?: string },
   ) => {
     const trimmed = questionText.trim();
     const hasAttachments = Boolean(attachments && attachments.length > 0);
@@ -169,15 +156,18 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
     setError(null);
     setFailedRequest(null);
 
-    const baseMessages = options?.isRetry
-      ? messagesRef.current.slice(0, -1)
-      : messagesRef.current;
+    const replaceAssistantId = options?.replaceAssistantId;
+    const baseMessages = replaceAssistantId
+      ? messagesRef.current.slice(0, Math.max(0, messagesRef.current.length - 2))
+      : options?.isRetry
+        ? messagesRef.current.slice(0, -1)
+        : messagesRef.current;
     const priorHistory = baseMessages.slice(-6).map((m) => ({
       role: m.role,
       content: m.content,
     }));
 
-    if (!options?.isRetry) {
+    if (!options?.isRetry && !replaceAssistantId) {
       const userMsg: ScholarMessage = {
         id: `u_${Date.now()}`,
         role: 'user',
@@ -277,7 +267,11 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
                 content: accumulated,
                 createdAt: Date.now(),
               };
-              setMessages((prev) => [...prev, firstMsg]);
+              setMessages((prev) =>
+                replaceAssistantId
+                  ? prev.map((m) => (m.id === replaceAssistantId ? firstMsg : m))
+                  : [...prev, firstMsg],
+              );
             } else {
               const snapshot = accumulated;
               setMessages((prev) =>
@@ -349,7 +343,11 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
         content: data.answer,
         createdAt: Date.now(),
       };
-      setMessages((prev) => [...prev, assistantMsg]);
+      setMessages((prev) =>
+        replaceAssistantId
+          ? prev.map((m) => (m.id === replaceAssistantId ? assistantMsg : m))
+          : [...prev, assistantMsg],
+      );
       recordScholarUsage();
       logAppEvent('ai_scholar_asked', { streaming: false });
     } catch (err) {
@@ -391,6 +389,23 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
       { isRetry: true },
     );
   }, [failedRequest]);
+
+  const handleRegenerate = useCallback(() => {
+    const current = messagesRef.current;
+    if (current.length < 2) return;
+    const lastMsg = current[current.length - 1];
+    const prevUserMsg = current[current.length - 2];
+    if (lastMsg.role !== 'assistant' || prevUserMsg.role !== 'user') return;
+
+    void sendQuestion(
+      prevUserMsg.content,
+      prevUserMsg.attachments,
+      prevUserMsg.contextSettings,
+      undefined,
+      prevUserMsg.contextLabel,
+      { replaceAssistantId: lastMsg.id },
+    );
+  }, []);
 
   useEffect(() => {
     if (scholarDeepLink) {
@@ -555,6 +570,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
         onOpenVerse={openSurahAtAyah}
         onSendTopic={(prompt) => void sendQuestion(prompt)}
         onSendFollowUp={(prompt) => void sendQuestion(prompt)}
+        onRegenerate={handleRegenerate}
         threadScrollRef={threadScrollRef}
         ttsActiveMsgId={tts.activeMessageId}
         ttsIsPlaying={tts.isPlaying}

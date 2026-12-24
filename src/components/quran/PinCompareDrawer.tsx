@@ -1,7 +1,7 @@
 import React from 'react';
-import { ArrowRight, Copy, PushPinSlash, Trash } from '@phosphor-icons/react';
+import { ArrowRight, PushPinSlash, Trash } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
-import { BottomSheet, Button, IconButton, SurfaceCard } from '../ui';
+import { BottomSheet, Button, CopyButton, IconButton, SurfaceCard } from '../ui';
 
 export const PinCompareDrawer: React.FC<{
   open: boolean;
@@ -17,21 +17,12 @@ export const PinCompareDrawer: React.FC<{
 
   const pinned = state.preferences.pinnedVerses;
 
-  const handleCopyAll = async () => {
-    if (pinned.length === 0) return;
-    const formatted = pinned
-      .map(
-        (v) =>
-          `${v.surahName} (${v.verseKey})\n${v.arabic}\n"${v.translation}"`,
-      )
-      .join('\n\n---\n\n');
-    try {
-      await navigator.clipboard.writeText(formatted);
-      showToast(`Copied ${pinned.length} pinned verses`);
-    } catch {
-      showToast('Unable to copy to clipboard on this browser.');
-    }
-  };
+  const copyAllText = pinned
+    .map(
+      (v) =>
+        `${v.surahName} (${v.verseKey})\n${v.arabic}\n"${v.translation}"`,
+    )
+    .join('\n\n---\n\n');
 
   return (
     <BottomSheet
@@ -48,10 +39,15 @@ export const PinCompareDrawer: React.FC<{
               <Trash className="w-4 h-4 text-danger" />
               <span className="text-danger">Clear All</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={() => void handleCopyAll()}>
-              <Copy className="w-4 h-4" />
-              <span>Copy All</span>
-            </Button>
+            <CopyButton
+              value={copyAllText}
+              label="Copy All"
+              copiedLabel="Copied"
+              variant="subtle"
+              size="sm"
+              onCopied={() => showToast(`Copied ${pinned.length} pinned verses`)}
+              onCopyError={() => showToast('Unable to copy to clipboard on this browser.')}
+            />
           </div>
         ) : undefined
       }

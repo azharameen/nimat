@@ -4,6 +4,8 @@ import { getJuzForMushafPage, JUZ_METADATA, RECITERS, SURAHS } from '../data/sur
 import { useApp } from '../context/AppContext';
 import { useChrome } from '../context/ChromeContext';
 import { useRemoteConfig } from '../context/RemoteConfigContext';
+import { useEscapeKey } from '../hooks/useDialogA11y';
+import { useClipboard, useScrollDirection } from '../hooks/useReusableLogic';
 import { audioController, type AudioPlaybackState } from '../services/audioController';
 import { logAppEvent } from '../services/firebaseTelemetry';
 import {
@@ -158,7 +160,6 @@ export const QuranReader: React.FC = () => {
   const mountedRef = useRef(true);
   const lastRecordedKeyRef = useRef<string>('');
   const recordedPagesSessionRef = useRef<Set<number>>(new Set());
-  const lastScrollYRef = useRef(0);
 
   const selectedSurahNum =
     browseMode.kind === 'surah'
@@ -190,42 +191,19 @@ export const QuranReader: React.FC = () => {
   }, [recordReadingMinutes]);
 
   // Dismiss open word popover on outside click or Escape
+  useEscapeKey(Boolean(activeWordSelection), () => setActiveWordSelection(null));
   useEffect(() => {
     if (!activeWordSelection) return;
     const dismiss = () => setActiveWordSelection(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveWordSelection(null);
-    };
     window.addEventListener('click', dismiss);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('click', dismiss);
-      window.removeEventListener('keydown', onKey);
-    };
+    return () => window.removeEventListener('click', dismiss);
   }, [activeWordSelection]);
 
   // Scroll-direction auto-hiding chrome on mobile viewports
-  useEffect(() => {
-    const handleScroll = () => {
-      if (focusMode) return;
-      if (window.innerWidth >= 768) {
-        setChromeHidden(false);
-        return;
-      }
-      const currentY = window.scrollY;
-      const delta = currentY - lastScrollYRef.current;
-      if (currentY < 72) {
-        setChromeHidden(false);
-      } else if (delta > 16 && currentY > 110) {
-        setChromeHidden(true);
-      } else if (delta < -14) {
-        setChromeHidden(false);
-      }
-      lastScrollYRef.current = currentY;
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [focusMode, setChromeHidden]);
+  useScrollDirection({
+    enabled: !focusMode,
+    onChangeHidden: setChromeHidden,
+  });
 
   // Sync external deep-link navigation (Surah:Ayah, Juz, Page)
   useEffect(() => {
@@ -774,17 +752,19 @@ export const QuranReader: React.FC = () => {
     [surahContent],
   );
 
+  const { copy: copyAyahText } = useClipboard({
+    onError: () => showToast('Unable to copy to clipboard on this browser.'),
+  });
+
   const handleCopyAyah = async (ayah: AyahData) => {
     const sNum = ayah.surahNumber ?? selectedSurahNum;
     const sName = SURAHS.find((s) => s.number === sNum)?.englishName ?? surahMeta.englishName;
     const arabicText =
       preferences.script === 'indopak' ? ayah.textIndopak || ayah.textUthmani : ayah.textUthmani;
     const text = `${arabicText}\n\n"${ayah.translation}"\n— Surah ${sName} (${ayah.verseKey})`;
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyAyahText(text);
+    if (ok) {
       showToast(`Copied ${sName} (${ayah.verseKey})`);
-    } catch {
-      showToast('Unable to copy to clipboard on this browser.');
     }
   };
 

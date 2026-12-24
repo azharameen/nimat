@@ -6,5 +6,6 @@ export * from './ScholarUserMessage';
 export * from './ScholarAssistantMessage';
 export * from './ScholarScripturePickerModal';
 export * from './ScholarComposer';
+export * from './scholarCitations';
 export * from './ScholarHeader';
 export * from './ScholarMessageList';

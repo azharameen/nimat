@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Compass, MapPin } from '@phosphor-icons/react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import mushafStudyStillImg from '../../assets/images/mushaf_study_still_1797237567626.webp';
 import { triggerNativeHaptic } from '../../services/nativePlatform';
 import { getCardinalDirection } from '../../services/prayerService';
@@ -148,7 +148,7 @@ export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
         </div>
 
         <div className="relative my-4 w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
-          <motion.div
+          <m.div
             aria-hidden="true"
             animate={{
               opacity: alignedWithQibla ? 1 : 0,
@@ -187,7 +187,7 @@ export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
             />
             <polygon points="130,6 125,15 135,15" className="fill-accent" />
 
-            <motion.g
+            <m.g
               animate={{ rotate: -smoothHeading }}
               transition={COMPASS_SPRING}
               style={{ originX: '130px', originY: '130px' }}
@@ -245,7 +245,7 @@ export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
                   strokeWidth="1.5"
                 />
               </g>
-            </motion.g>
+            </m.g>
 
             <circle cx="130" cy="130" r="6" className="fill-accent" />
           </svg>

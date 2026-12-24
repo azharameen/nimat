@@ -1,16 +1,30 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  CaretDown,
   FileText,
   Microphone,
   MicrophoneSlash,
   Paperclip,
   PaperPlaneRight,
+  SlidersHorizontal,
   Sparkle,
   Stop,
   X,
 } from '@phosphor-icons/react';
-import { Button, Tooltip } from '../ui';
+import {
+  AlertBanner,
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  IconButton,
+  PromptComposer,
+  PromptComposerAttachments,
+  PromptComposerTextarea,
+  PromptComposerToolbar,
+  Tooltip,
+} from '../ui';
 import {
   DEPTH_CONFIG,
   MADHHAB_CONFIG,
@@ -66,8 +80,17 @@ export const ScholarComposer: React.FC<ScholarComposerProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const madhhabBtnRef = useRef<HTMLButtonElement | null>(null);
+  const depthBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // Live Speech to Text integration
+  // Auto-resize textarea smoothly between 1 line and bounded max height
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
+
   const handleFinalSpeechTranscript = useCallback(
     (chunk: string) => {
       onInputChange(input ? `${input.trim()} ${chunk}` : chunk);
@@ -122,7 +145,7 @@ export const ScholarComposer: React.FC<ScholarComposerProps> = ({
               type: 'document',
               name: file.name,
               mimeType: file.type || 'text/plain',
-              data: rawText.slice(0, 5000), // Bounded slice
+              data: rawText.slice(0, 5000),
               sizeBytes: file.size,
             },
           ]);
@@ -149,6 +172,7 @@ export const ScholarComposer: React.FC<ScholarComposerProps> = ({
 
   const handleDepthSelect = (option: ResponseDepth) => {
     if (option === 'deep' && !deepStudyEntitled) {
+      setShowDepthMenu(false);
       onOpenMembershipModal?.();
       return;
     }
@@ -165,186 +189,35 @@ export const ScholarComposer: React.FC<ScholarComposerProps> = ({
     setAttachments([]);
   };
 
-  const activeMadhhab = MADHHAB_CONFIG.find((m) => m.id === contextSettings.madhhab) ?? MADHHAB_CONFIG[0];
-  const activeDepth = DEPTH_CONFIG.find((d) => d.id === contextSettings.depth) ?? DEPTH_CONFIG[0];
+  const activeMadhhab =
+    MADHHAB_CONFIG.find((m) => m.id === contextSettings.madhhab) ?? MADHHAB_CONFIG[0];
+  const activeDepth =
+    DEPTH_CONFIG.find((d) => d.id === contextSettings.depth) ?? DEPTH_CONFIG[0];
+
+  const banners = (error || quotaBanner || paywallBanner) ? (
+    <div className="space-y-2">
+      {error && (
+        <AlertBanner tone="danger" className="flex items-center justify-between gap-3 animate-fade-in">
+          <span className="min-w-0">{error}</span>
+          {onRetry && !loading && (
+            <Button variant="danger" size="sm" onClick={onRetry} className="shrink-0">
+              Retry
+            </Button>
+          )}
+        </AlertBanner>
+      )}
+      {quotaBanner}
+      {paywallBanner}
+    </div>
+  ) : null;
 
   return (
-    <footer className="shrink-0 border-t border-hairline bg-canvas/95 backdrop-blur-md pb-safe">
-      <div className="max-w-3xl mx-auto pt-2.5 pb-2 sm:py-3 space-y-2">
-        {/* Error Banner with Retry */}
-        {error && (
-          <div className="rounded-[var(--ds-radius-control)] border border-danger/30 bg-danger/10 px-3.5 py-2 text-xs text-danger flex items-center justify-between gap-3 animate-fade-in">
-            <span className="min-w-0">{error}</span>
-            {onRetry && !loading && (
-              <Button variant="danger" size="sm" onClick={onRetry} className="shrink-0">
-                Retry
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* Soft Quota / Limit Notice */}
-        {quotaBanner}
-
-        {/* Paywall / Auth Required Card */}
-        {paywallBanner}
-
-        {/* Pending Attachments Tray */}
-        {attachments.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5 no-scrollbar">
-            {attachments.map((att) => (
-              <div
-                key={att.id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--ds-radius-control)] bg-surface border border-accent/40 text-xs text-ink shadow-xs shrink-0"
-              >
-                {att.type === 'scripture' && (
-                  <BookOpen className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" />
-                )}
-                {att.type === 'image' && (
-                  <img
-                    src={att.previewUrl}
-                    alt={att.name}
-                    className="w-5 h-5 rounded-xs object-cover border border-hairline"
-                  />
-                )}
-                {att.type === 'document' && (
-                  <FileText className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" />
-                )}
-                <span className="font-medium truncate max-w-[150px]">{att.name}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveAttachment(att.id)}
-                  aria-label={`Remove attachment ${att.name}`}
-                  className="w-4 h-4 rounded-full hover:bg-subtle flex items-center justify-center text-ink-muted hover:text-ink transition-colors ml-0.5"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Context Strip & Options */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Madhhab Selector Pill */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowMadhhabMenu((v) => !v);
-                  setShowDepthMenu(false);
-                }}
-                className={`min-h-[30px] px-2 py-0.5 rounded-[var(--ds-radius-control)] border text-xs font-medium inline-flex items-center gap-1 transition-colors ${
-                  contextSettings.madhhab !== 'balanced'
-                    ? 'bg-accent/15 border-accent text-accent'
-                    : 'bg-surface border-hairline text-ink-muted hover:text-ink'
-                }`}
-              >
-                <span>Fiqh: {activeMadhhab.shortLabel}</span>
-                <span className="type-micro opacity-60">▾</span>
-              </button>
-
-              {showMadhhabMenu && (
-                <div className="absolute bottom-full left-0 mb-1.5 z-[var(--ds-z-popover)] w-64 rounded-[var(--ds-radius-control)] bg-surface border border-hairline shadow-lg divide-y divide-hairline overflow-hidden p-1">
-                  <p className="px-2.5 py-1 type-micro font-semibold uppercase tracking-wider text-ink-muted">
-                    Fiqh Perspective
-                  </p>
-                  {MADHHAB_CONFIG.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => handleMadhhabSelect(m.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-[var(--ds-radius-inset)] text-xs flex flex-col transition-colors ${
-                        contextSettings.madhhab === m.id
-                          ? 'bg-accent/10 text-accent font-semibold'
-                          : 'text-ink hover:bg-subtle'
-                      }`}
-                    >
-                      <span>{m.label}</span>
-                      <span className="type-micro text-ink-muted font-normal mt-0.5 leading-snug">
-                        {m.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Depth Selector Pill */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDepthMenu((v) => !v);
-                  setShowMadhhabMenu(false);
-                }}
-                className={`min-h-[30px] px-2 py-0.5 rounded-[var(--ds-radius-control)] border text-xs font-medium inline-flex items-center gap-1 transition-colors ${
-                  contextSettings.depth === 'deep'
-                    ? 'bg-accent/15 border-accent text-accent font-semibold'
-                    : 'bg-surface border-hairline text-ink-muted hover:text-ink'
-                }`}
-              >
-                {contextSettings.depth === 'deep' && (
-                  <Sparkle className="w-3 h-3 text-accent" weight="fill" />
-                )}
-                <span>Depth: {activeDepth.shortLabel}</span>
-                <span className="type-micro opacity-60">▾</span>
-              </button>
-
-              {showDepthMenu && (
-                <div className="absolute bottom-full left-0 mb-1.5 z-[var(--ds-z-popover)] w-64 rounded-[var(--ds-radius-control)] bg-surface border border-hairline shadow-lg divide-y divide-hairline overflow-hidden p-1">
-                  <p className="px-2.5 py-1 type-micro font-semibold uppercase tracking-wider text-ink-muted">
-                    Response Depth
-                  </p>
-                  {DEPTH_CONFIG.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => handleDepthSelect(d.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-[var(--ds-radius-inset)] text-xs flex flex-col transition-colors ${
-                        contextSettings.depth === d.id
-                          ? 'bg-accent/10 text-accent font-semibold'
-                          : 'text-ink hover:bg-subtle'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span>{d.label}</span>
-                        {d.id === 'deep' && !deepStudyEntitled && (
-                          <span className="type-micro font-semibold text-accent">Plus</span>
-                        )}
-                      </div>
-                      <span className="type-micro text-ink-muted font-normal mt-0.5 leading-snug">
-                        {d.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Scripture Reference Button */}
-            <button
-              type="button"
-              onClick={() => setShowScriptureModal(true)}
-              className="min-h-[30px] px-2 py-0.5 rounded-[var(--ds-radius-control)] bg-surface border border-hairline hover:border-accent text-ink-muted hover:text-accent text-xs font-medium inline-flex items-center gap-1 transition-colors"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-accent" weight="duotone" />
-              <span>+ Scripture Verse</span>
-            </button>
-          </div>
-
-          <span className="hidden sm:inline type-micro text-ink-muted">
-            Shift + Enter for newline
-          </span>
-        </div>
-
-        {/* Input Form Box */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-[var(--ds-radius-card)] bg-surface border border-hairline-strong focus-within:border-accent/60 p-1.5 sm:p-2 flex items-end gap-1.5 transition-colors shadow-xs"
-        >
-          {/* Hidden File Input */}
+    <footer>
+      <PromptComposer
+        banner={banners}
+        footerNote="Educational references only · Verify binding rulings with a qualified local scholar"
+      >
+        <form onSubmit={handleSubmit}>
           <input
             ref={fileInputRef}
             type="file"
@@ -354,21 +227,41 @@ export const ScholarComposer: React.FC<ScholarComposerProps> = ({
             className="hidden"
           />
 
-          {/* Attachment Paperclip Button */}
-          <Tooltip content="Attach image or text document" side="top">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={disabled || loading}
-              aria-label="Attach image or text file"
-              className="min-h-[44px] min-w-[40px] px-2 flex items-center justify-center rounded-[var(--ds-radius-control)] text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0 disabled:opacity-45"
-            >
-              <Paperclip className="w-4 h-4" />
-            </button>
-          </Tooltip>
+          {attachments.length > 0 && (
+            <PromptComposerAttachments>
+              {attachments.map((att) => (
+                <div
+                  key={att.id}
+                  className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-[var(--ds-radius-inset)] bg-subtle border border-hairline text-xs text-ink shrink-0"
+                >
+                  {att.type === 'scripture' && (
+                    <BookOpen className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" aria-hidden="true" />
+                  )}
+                  {att.type === 'image' && (
+                    <img
+                      src={att.previewUrl}
+                      alt={att.name}
+                      className="w-5 h-5 rounded-xs object-cover border border-hairline"
+                    />
+                  )}
+                  {att.type === 'document' && (
+                    <FileText className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" aria-hidden="true" />
+                  )}
+                  <span className="font-medium truncate max-w-[140px]">{att.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAttachment(att.id)}
+                    aria-label={`Remove attachment ${att.name}`}
+                    className="w-5 h-5 rounded hover:bg-surface flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </PromptComposerAttachments>
+          )}
 
-          {/* Auto-Resizing Textarea */}
-          <textarea
+          <PromptComposerTextarea
             ref={textareaRef}
             rows={1}
             value={input}
@@ -383,72 +276,179 @@ export const ScholarComposer: React.FC<ScholarComposerProps> = ({
             aria-label="Ask AI Scholar a question"
             placeholder={
               isListening
-                ? 'Listening to your voice… speak your question'
+                ? 'Listening… speak your question'
                 : 'Ask about a Quran verse, Hadith, Arabic root, or Islamic ruling…'
             }
-            className="flex-1 min-w-0 resize-none bg-transparent px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none min-h-[44px] max-h-36 leading-relaxed"
           />
 
-          {/* Live Voice Dictation Button (Web Speech API) */}
-          {isSpeechSupported && (
-            <Tooltip
-              content={isListening ? 'Stop listening' : 'Dictate with voice (Speech to Text)'}
-              side="top"
-            >
-              <button
-                type="button"
-                onClick={toggleListening}
-                disabled={disabled || loading}
-                aria-label={isListening ? 'Stop voice dictation' : 'Start voice dictation'}
-                className={`min-h-[44px] min-w-[40px] px-2 flex items-center justify-center rounded-[var(--ds-radius-control)] transition-all shrink-0 ${
-                  isListening
-                    ? 'bg-danger/20 text-danger animate-pulse border border-danger/40'
-                    : 'text-ink-muted hover:text-ink hover:bg-subtle'
-                }`}
-              >
-                {isListening ? (
-                  <MicrophoneSlash className="w-4 h-4 text-danger" weight="fill" />
-                ) : (
-                  <Microphone className="w-4 h-4" />
+          <PromptComposerToolbar
+            left={
+              <>
+                <IconButton
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={disabled || loading}
+                  aria-label="Attach image or text document"
+                  tooltip="Attach image or document"
+                  className="min-w-[40px] min-h-[40px] sm:min-w-8 sm:min-h-8"
+                >
+                  <Paperclip className="w-4 h-4" />
+                </IconButton>
+
+                <IconButton
+                  onClick={() => setShowScriptureModal(true)}
+                  disabled={disabled || loading}
+                  aria-label="Attach Quran verse reference"
+                  tooltip="Attach Quran verse"
+                  className="min-w-[40px] min-h-[40px] sm:min-w-8 sm:min-h-8"
+                >
+                  <BookOpen className="w-4 h-4" />
+                </IconButton>
+
+                <button
+                  ref={madhhabBtnRef}
+                  type="button"
+                  onClick={() => {
+                    setShowMadhhabMenu((v) => !v);
+                    setShowDepthMenu(false);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={showMadhhabMenu}
+                  className={`min-h-[40px] sm:min-h-8 px-2 rounded-[var(--ds-radius-inset)] type-micro font-medium inline-flex items-center gap-1 transition-colors ${
+                    contextSettings.madhhab !== 'balanced'
+                      ? 'bg-accent/10 text-accent'
+                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[92px]">{activeMadhhab.shortLabel}</span>
+                  <CaretDown className="w-3 h-3 opacity-65 shrink-0" aria-hidden="true" />
+                </button>
+
+                <button
+                  ref={depthBtnRef}
+                  type="button"
+                  onClick={() => {
+                    setShowDepthMenu((v) => !v);
+                    setShowMadhhabMenu(false);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={showDepthMenu}
+                  className={`min-h-[40px] sm:min-h-8 px-2 rounded-[var(--ds-radius-inset)] type-micro font-medium inline-flex items-center gap-1 transition-colors ${
+                    contextSettings.depth === 'deep'
+                      ? 'bg-accent/10 text-accent'
+                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                  }`}
+                >
+                  {contextSettings.depth === 'deep' && (
+                    <Sparkle className="w-3 h-3 text-accent shrink-0" weight="fill" aria-hidden="true" />
+                  )}
+                  <span className="truncate max-w-[82px]">{activeDepth.shortLabel}</span>
+                  <CaretDown className="w-3 h-3 opacity-65 shrink-0" aria-hidden="true" />
+                </button>
+              </>
+            }
+            right={
+              <>
+                {isSpeechSupported && (
+                  <IconButton
+                    onClick={toggleListening}
+                    disabled={disabled || loading}
+                    active={isListening}
+                    tone={isListening ? 'danger' : 'default'}
+                    aria-label={isListening ? 'Stop voice dictation' : 'Start voice dictation'}
+                    tooltip={isListening ? 'Stop listening' : 'Dictate with voice'}
+                    className={`min-w-[40px] min-h-[40px] sm:min-w-8 sm:min-h-8 ${
+                      isListening ? 'bg-danger/15 text-danger animate-pulse' : ''
+                    }`}
+                  >
+                    {isListening ? (
+                      <MicrophoneSlash className="w-4 h-4" weight="fill" />
+                    ) : (
+                      <Microphone className="w-4 h-4" />
+                    )}
+                  </IconButton>
                 )}
-              </button>
-            </Tooltip>
-          )}
 
-          {/* Send / Stop Generating Button */}
-          {loading ? (
-            <Tooltip content="Stop generating answer" side="top">
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={onStop}
-                aria-label="Stop generating response"
-                className="px-3 shrink-0 border-accent/40 text-accent font-semibold"
-              >
-                <Stop className="w-4 h-4" weight="fill" />
-                <span className="hidden sm:inline">Stop</span>
-              </Button>
-            </Tooltip>
-          ) : (
-            <Tooltip content="Send question" shortcut="Enter" side="top">
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                disabled={disabled || (!input.trim() && attachments.length === 0)}
-                aria-label="Send question to AI Scholar"
-                className="px-3.5 sm:px-4 shrink-0"
-              >
-                <PaperPlaneRight className="w-4 h-4" weight="fill" />
-                <span className="hidden sm:inline">Ask</span>
-              </Button>
-            </Tooltip>
-          )}
+                {loading ? (
+                  <Tooltip content="Stop generating answer" side="top">
+                    <button
+                      type="button"
+                      onClick={onStop}
+                      aria-label="Stop generating response"
+                      className="min-w-[40px] min-h-[40px] sm:min-w-8 sm:min-h-8 px-2.5 rounded-[var(--ds-radius-control)] bg-subtle border border-hairline-strong text-ink hover:text-accent inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors active:scale-[0.96]"
+                    >
+                      <Stop className="w-3.5 h-3.5" weight="fill" aria-hidden="true" />
+                      <span className="hidden sm:inline">Stop</span>
+                    </button>
+                  </Tooltip>
+                ) : (
+                  <Tooltip content="Send question" shortcut="Enter" side="top">
+                    <button
+                      type="submit"
+                      disabled={disabled || (!input.trim() && attachments.length === 0)}
+                      aria-label="Send question to AI Scholar"
+                      className="min-w-[40px] min-h-[40px] sm:min-w-8 sm:min-h-8 px-2.5 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink hover:opacity-92 disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-all active:scale-[0.96]"
+                    >
+                      <PaperPlaneRight className="w-3.5 h-3.5" weight="fill" aria-hidden="true" />
+                      <span className="hidden sm:inline">Send</span>
+                    </button>
+                  </Tooltip>
+                )}
+              </>
+            }
+          />
         </form>
-      </div>
+      </PromptComposer>
 
-      {/* Scripture Reference Picker Modal */}
+      {/* Adaptive Fiqh Perspective Menu (Desktop Popover ↔ Mobile BottomSheet) */}
+      <DropdownMenu
+        open={showMadhhabMenu}
+        onClose={() => setShowMadhhabMenu(false)}
+        anchorRef={madhhabBtnRef}
+        title="Fiqh Perspective"
+        subtitle="Frame answers through a balanced or specific scholarly lens"
+      >
+        <DropdownMenuLabel>School of Jurisprudence</DropdownMenuLabel>
+        {MADHHAB_CONFIG.map((m) => (
+          <DropdownMenuItem
+            key={m.id}
+            selectable
+            selected={contextSettings.madhhab === m.id}
+            description={m.description}
+            onClick={() => handleMadhhabSelect(m.id)}
+          >
+            {m.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenu>
+
+      {/* Adaptive Response Depth Menu (Desktop Popover ↔ Mobile BottomSheet) */}
+      <DropdownMenu
+        open={showDepthMenu}
+        onClose={() => setShowDepthMenu(false)}
+        anchorRef={depthBtnRef}
+        title="Response Depth"
+        subtitle="Choose concise everyday guidance or deep study"
+      >
+        <DropdownMenuLabel>Study Detail</DropdownMenuLabel>
+        {DEPTH_CONFIG.map((d) => (
+          <DropdownMenuItem
+            key={d.id}
+            selectable
+            selected={contextSettings.depth === d.id}
+            description={d.description}
+            trailing={
+              d.id === 'deep' && !deepStudyEntitled ? (
+                <span className="type-micro font-semibold text-accent">Plus</span>
+              ) : undefined
+            }
+            onClick={() => handleDepthSelect(d.id)}
+          >
+            {d.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenu>
+
       <ScholarScripturePickerModal
         open={showScriptureModal}
         onClose={() => setShowScriptureModal(false)}

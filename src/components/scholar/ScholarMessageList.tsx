@@ -1,9 +1,17 @@
 import React from 'react';
+import { BookOpen, Compass, Scales, Sparkle } from '@phosphor-icons/react';
 import type { ScholarMessage } from '../../types/app';
-import { SkeletonCard } from '../ui';
+import {
+  ChatContainer,
+  PromptGrid,
+  PromptGridItem,
+  StreamingStatus,
+} from '../ui';
 import { STARTER_TOPICS } from './types';
 import { ScholarUserMessage } from './ScholarUserMessage';
 import { ScholarAssistantMessage } from './ScholarAssistantMessage';
+
+const STARTER_ICONS = [BookOpen, Scales, Compass, Sparkle] as const;
 
 export interface ScholarMessageListProps {
   messages: ScholarMessage[];
@@ -13,7 +21,8 @@ export interface ScholarMessageListProps {
   onOpenVerse: (surahNumber: number, ayahNumber: number) => void;
   onSendTopic: (prompt: string) => void;
   onSendFollowUp: (prompt: string) => void;
-  threadScrollRef: React.RefObject<HTMLDivElement | null>;
+  onRegenerate?: () => void;
+  threadScrollRef?: React.RefObject<HTMLDivElement | null>;
   ttsActiveMsgId?: string | null;
   ttsIsPlaying?: boolean;
   onToggleTts?: (msgId: string, text: string) => void;
@@ -27,88 +36,95 @@ export const ScholarMessageList: React.FC<ScholarMessageListProps> = ({
   onOpenVerse,
   onSendTopic,
   onSendFollowUp,
-  threadScrollRef,
+  onRegenerate,
   ttsActiveMsgId,
   ttsIsPlaying,
   onToggleTts,
 }) => {
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
+  const lastMessage = messages[messages.length - 1];
+  const userCount = messages.filter((m) => m.role === 'user').length;
+  const autoScrollKey = `${messages.length}:${lastMessage?.content.length ?? 0}:${loading ? 1 : 0}`;
 
   return (
-    <div
-      ref={threadScrollRef}
-      className="flex-1 min-h-0 overflow-y-auto overscroll-contain ds-scrollbar px-1"
+    <ChatContainer
+      ariaLabel="AI Scholar conversation"
+      autoScrollKey={autoScrollKey}
+      forceScrollKey={userCount}
+      innerClassName="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-6"
     >
-      <div className="max-w-3xl mx-auto py-3 sm:py-5">
-        {messages.length === 0 ? (
-          <div className="space-y-6 pt-2 sm:pt-8">
-            <div className="text-center space-y-2.5 max-w-xl mx-auto">
-              <p className="type-micro uppercase tracking-wider text-accent font-semibold">
-                Quran · Authentic Hadith (Kutub al-Sittah) · Classical Scholarship
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight text-balance">
-                Ask a question grounded in authentic sources.
-              </h2>
-              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
-                Receive cited Quran verses and authentic Hadith for study and reflection. For binding
-                legal verdicts (fatwa), always consult a qualified local scholar.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {STARTER_TOPICS.map((topic) => (
-                <button
-                  key={topic.title}
-                  type="button"
-                  onClick={() => onSendTopic(topic.prompt)}
-                  className="text-left p-4 rounded-[var(--ds-radius-card)] bg-surface border border-hairline hover:border-accent/45 hover:bg-elevated transition-all active:scale-[0.98] group cursor-pointer"
-                >
-                  <p className="text-sm font-semibold text-ink group-hover:text-accent transition-colors">
-                    {topic.title}
-                  </p>
-                  <p className="text-xs text-ink-muted mt-1 line-clamp-2 leading-relaxed">
-                    {topic.prompt}
-                  </p>
-                </button>
-              ))}
-            </div>
+      {messages.length === 0 ? (
+        <div className="space-y-6 pt-3 sm:pt-10 pb-6">
+          <div className="text-center space-y-2.5 max-w-xl mx-auto">
+            <p className="type-micro font-medium text-accent">
+              Quran · Authentic Hadith · Classical Scholarship
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight text-balance">
+              Ask a question grounded in authentic sources.
+            </h2>
+            <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
+              Receive cited verses and Hadith for study and reflection. For binding legal
+              rulings (fatwa), always consult a qualified local scholar.
+            </p>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {messages.map((msg) => {
-              if (msg.role === 'user') {
-                return <ScholarUserMessage key={msg.id} message={msg} />;
-              }
-              const isLatestAssistant = msg.id === lastAssistantId;
-              const isStreaming = streamingMsgId === msg.id;
 
+          <PromptGrid columns={2}>
+            {STARTER_TOPICS.map((topic, idx) => {
+              const Icon = STARTER_ICONS[idx % STARTER_ICONS.length];
               return (
-                <ScholarAssistantMessage
-                  key={msg.id}
-                  message={msg}
-                  isStreaming={isStreaming}
-                  onCopySuccess={onCopySuccess}
-                  onOpenVerse={onOpenVerse}
-                  isLatest={isLatestAssistant && !loading}
-                  onSelectPrompt={onSendFollowUp}
-                  isPlayingAudio={ttsActiveMsgId === msg.id && Boolean(ttsIsPlaying)}
-                  onToggleAudio={onToggleTts}
+                <PromptGridItem
+                  key={topic.title}
+                  icon={<Icon className="w-4 h-4" weight="duotone" />}
+                  title={topic.title}
+                  description={topic.prompt}
+                  onClick={() => onSendTopic(topic.prompt)}
                 />
               );
             })}
+          </PromptGrid>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {messages.map((msg) => {
+            if (msg.role === 'user') {
+              return (
+                <ScholarUserMessage
+                  key={msg.id}
+                  message={msg}
+                  onOpenVerse={onOpenVerse}
+                  onCopySuccess={onCopySuccess}
+                />
+              );
+            }
+            const isLatestAssistant = msg.id === lastAssistantId;
+            const isStreaming = streamingMsgId === msg.id;
 
-            {loading && !streamingMsgId && (
-              <div className="space-y-2 pt-2 animate-fade-in">
-                <p className="text-xs font-medium text-accent px-1 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
-                  Gathering Quranic &amp; authentic Hadith references…
-                </p>
-                <SkeletonCard lines={3} />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+            return (
+              <ScholarAssistantMessage
+                key={msg.id}
+                message={msg}
+                isStreaming={isStreaming}
+                onCopySuccess={onCopySuccess}
+                onOpenVerse={onOpenVerse}
+                isLatest={isLatestAssistant && !loading}
+                onSelectPrompt={onSendFollowUp}
+                onRegenerate={isLatestAssistant && !loading ? onRegenerate : undefined}
+                isPlayingAudio={ttsActiveMsgId === msg.id && Boolean(ttsIsPlaying)}
+                onToggleAudio={onToggleTts}
+              />
+            );
+          })}
+
+          {loading && !streamingMsgId && (
+            <div className="pt-1 pl-0 sm:pl-8 animate-fade-in">
+              <StreamingStatus
+                label="Gathering Quran & authentic Hadith references…"
+                active
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </ChatContainer>
   );
 };

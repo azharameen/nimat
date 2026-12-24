@@ -3,6 +3,8 @@ import {
   isSupported as isAnalyticsSupported,
   logEvent,
   setAnalyticsCollectionEnabled,
+  setUserId as setAnalyticsUserId,
+  setUserProperties as setAnalyticsUserProperties,
   type Analytics,
 } from 'firebase/analytics';
 import {
@@ -11,8 +13,12 @@ import {
 } from 'firebase/app-check';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { getPerformance, trace, type FirebasePerformance } from 'firebase/performance';
-import { FirebaseCrashlytics } from '@capacitor-firebase/crashlytics';
-import { isNativeCapacitor } from './nativePlatform';
+import {
+  FirebaseCrashlytics,
+  type CustomKeyAndValue,
+  type StackFrame,
+} from '@capacitor-firebase/crashlytics';
+import { getRuntimePlatform, isNativeCapacitor } from './nativePlatform';
 import type { AppTab, TelemetryErrorSource } from '../types/app';
 import {
   app,
@@ -49,11 +55,29 @@ export function getTelemetryOptOut(): boolean {
   }
 }
 
+function applyNativeCrashlyticsBaseKeys(): void {
+  if (!isNativeCapacitor() || getTelemetryOptOut()) return;
+  const platform = getRuntimePlatform();
+  void FirebaseCrashlytics.setCustomKey({
+    key: 'platform',
+    value: platform,
+    type: 'string',
+  }).catch(() => {});
+  void FirebaseCrashlytics.setCustomKey({
+    key: 'app_version',
+    value: APP_VERSION.slice(0, 32),
+    type: 'string',
+  }).catch(() => {});
+}
+
 function applyCollectionFlags(optedOut: boolean): void {
   const enabled = !optedOut;
   if (analyticsInstance) {
     try {
       setAnalyticsCollectionEnabled(analyticsInstance, enabled);
+      if (optedOut) {
+        setAnalyticsUserId(analyticsInstance, null);
+      }
     } catch {
       // Ignore analytics flag failures in restricted environments
     }
@@ -70,6 +94,11 @@ function applyCollectionFlags(optedOut: boolean): void {
     void FirebaseCrashlytics.setEnabled({ enabled }).catch(() => {
       // Ignore Crashlytics flag errors if native plugin is unavailable
     });
+    if (optedOut) {
+      void FirebaseCrashlytics.setUserId({ userId: '' }).catch(() => {});
+    } else {
+      applyNativeCrashlyticsBaseKeys();
+    }
   }
 }
 
@@ -88,6 +117,7 @@ export async function initializeFirebaseTelemetry(): Promise<void> {
 
   initPromise = (async () => {
     const optedOut = getTelemetryOptOut();
+    const platform = getRuntimePlatform();
 
     // 1. Firebase App Check (Graceful capability gating on recaptchaSiteKey)
     appCheckInstance = ensureAppCheckInitialized();
@@ -97,6 +127,9 @@ export async function initializeFirebaseTelemetry(): Promise<void> {
       void FirebaseCrashlytics.setEnabled({ enabled: !optedOut }).catch(() => {
         // Non-fatal if Crashlytics is unavailable on current build
       });
+      if (!optedOut) {
+        applyNativeCrashlyticsBaseKeys();
+      }
     }
 
     // 2. Firebase Performance Monitoring
@@ -116,6 +149,12 @@ export async function initializeFirebaseTelemetry(): Promise<void> {
         if (supported) {
           analyticsInstance = getAnalytics(app);
           setAnalyticsCollectionEnabled(analyticsInstance, !optedOut);
+          if (!optedOut) {
+            setAnalyticsUserProperties(analyticsInstance, {
+              platform,
+              app_version: APP_VERSION.slice(0, 36),
+            });
+          }
         }
       } catch {
         analyticsInstance = null;
@@ -174,11 +213,102 @@ export function logAppEvent(
   });
 }
 
+export function setTelemetryUser(user: { uid: string } | null): void {
+  const optedOut = getTelemetryOptOut();
+  const uid = optedOut ? '' : (user?.uid ?? '').trim();
+  const platform = getRuntimePlatform();
+
+  if (isNativeCapacitor()) {
+    void FirebaseCrashlytics.setUserId({ userId: uid }).catch(() => {});
+    if (!optedOut) {
+      applyNativeCrashlyticsBaseKeys();
+    }
+  }
+
+  void initializeFirebaseTelemetry().then(() => {
+    if (!analyticsInstance) return;
+    try {
+      if (getTelemetryOptOut()) {
+        setAnalyticsUserId(analyticsInstance, null);
+        return;
+      }
+      setAnalyticsUserId(analyticsInstance, uid || null);
+      setAnalyticsUserProperties(analyticsInstance, {
+        platform,
+        app_version: APP_VERSION.slice(0, 36),
+        auth_state: uid ? 'signed_in' : 'guest',
+      });
+    } catch {
+      // Never throw from analytics user updates
+    }
+  });
+}
+
+export function logTelemetryBreadcrumb(message: string): void {
+  if (getTelemetryOptOut() || !isNativeCapacitor()) return;
+  const clean = redactPii(message).slice(0, 160);
+  if (!clean) return;
+  void FirebaseCrashlytics.log({ message: clean }).catch(() => {});
+}
+
+export function reportAuthEvent(
+  outcome: 'success' | 'error' | 'cancelled',
+  details?: { code?: string; message?: string },
+): void {
+  if (getTelemetryOptOut()) return;
+  const platform = getRuntimePlatform();
+  const safeCode = (details?.code || (outcome === 'error' ? 'auth/unknown' : '')).slice(0, 64);
+
+  if (outcome === 'cancelled') {
+    logTelemetryBreadcrumb(`auth_cancelled:${platform}`);
+    return;
+  }
+
+  if (outcome === 'success') {
+    logTelemetryBreadcrumb(`auth_success:${platform}`);
+    logAppEvent('login', { method: 'google', platform });
+    return;
+  }
+
+  const cleanDesc = redactPii(details?.message || 'Google Sign-In failed').slice(0, 200);
+  logTelemetryBreadcrumb(`auth_error:${platform}:${safeCode}`);
+  logAppEvent('auth_error', {
+    method: 'google',
+    platform,
+    code: safeCode,
+    description: cleanDesc.slice(0, 100),
+  });
+
+  if (isNativeCapacitor()) {
+    const keysAndValues: CustomKeyAndValue[] = [
+      { key: 'source', value: 'auth_signin', type: 'string' },
+      { key: 'auth_code', value: safeCode || 'auth/unknown', type: 'string' },
+      { key: 'platform', value: platform, type: 'string' },
+      { key: 'app_version', value: APP_VERSION.slice(0, 32), type: 'string' },
+    ];
+    void FirebaseCrashlytics.recordException({
+      message: `[${safeCode || 'auth/unknown'}] ${cleanDesc}`,
+      keysAndValues,
+    }).catch(() => {});
+  }
+}
+
 export function logScreenView(screenName: AppTab): void {
+  logTelemetryBreadcrumb(`screen:${screenName}`);
   logAppEvent('screen_view', {
     firebase_screen: screenName,
     firebase_screen_class: 'NoorWorkspace',
   });
+}
+
+async function waitForTelemetryInitBriefly(maxMs: number = 1200): Promise<void> {
+  if (typeof window === 'undefined' || performanceInstance) return;
+  await Promise.race([
+    initializeFirebaseTelemetry(),
+    new Promise<void>((resolve) => {
+      window.setTimeout(resolve, maxMs);
+    }),
+  ]);
 }
 
 export async function traceAsync<T>(
@@ -186,6 +316,12 @@ export async function traceAsync<T>(
   fn: () => Promise<T>,
   attributes?: Record<string, string>,
 ): Promise<T> {
+  if (getTelemetryOptOut()) {
+    return fn();
+  }
+  if (!performanceInstance && typeof window !== 'undefined') {
+    await waitForTelemetryInitBriefly();
+  }
   if (getTelemetryOptOut() || !performanceInstance) {
     return fn();
   }
@@ -236,10 +372,35 @@ function redactPii(raw: string): string {
     .trim();
 }
 
+function parseStackFrames(rawStack: string): StackFrame[] {
+  if (!rawStack) return [];
+  const frames: StackFrame[] = [];
+  for (const line of rawStack.split('\n')) {
+    if (frames.length >= 10) break;
+    const trimmed = line.trim();
+    const match =
+      trimmed.match(/^at\s+(?:([^\s(]+)\s+\()?([^()\s]+):(\d+):(\d+)\)?$/) ||
+      trimmed.match(/^([^@]+)@([^\s]+):(\d+):(\d+)$/);
+    if (!match) continue;
+    const functionName = (match[1] || '<anonymous>').slice(0, 80);
+    const fileName = redactPii(match[2] || '').slice(0, 140);
+    const lineNumber = Number.parseInt(match[3], 10);
+    const columnNumber = Number.parseInt(match[4], 10);
+    frames.push({
+      functionName,
+      fileName,
+      ...(Number.isFinite(lineNumber) ? { lineNumber } : {}),
+      ...(Number.isFinite(columnNumber) ? { columnNumber } : {}),
+    });
+  }
+  return frames;
+}
+
 export async function reportWebError(input: {
   source: TelemetryErrorSource;
   error: unknown;
   activeTab?: AppTab;
+  componentStack?: string;
 }): Promise<void> {
   if (getTelemetryOptOut()) return;
   if (sessionErrorReportCount >= MAX_ERROR_REPORTS_PER_SESSION) return;
@@ -261,18 +422,34 @@ export async function reportWebError(input: {
   sessionErrorReportCount += 1;
 
   const rawStack = input.error instanceof Error ? (input.error.stack ?? '') : '';
-  const cleanStack = redactPii(rawStack).slice(0, 600);
+  const combinedStack = input.componentStack
+    ? `${rawStack}\n${input.componentStack}`
+    : rawStack;
+  const cleanStack = redactPii(combinedStack).slice(0, 600);
   const safeTab = (input.activeTab ?? 'home').slice(0, 40);
+  const platform = getRuntimePlatform();
 
   logAppEvent('exception', {
     description: cleanMsg.slice(0, 100),
     fatal: input.source === 'error_boundary',
     source: input.source,
     active_tab: safeTab,
+    platform,
   });
 
   if (isNativeCapacitor()) {
-    void FirebaseCrashlytics.recordException({ message: cleanMsg }).catch(() => {
+    const keysAndValues: CustomKeyAndValue[] = [
+      { key: 'source', value: input.source, type: 'string' },
+      { key: 'active_tab', value: safeTab, type: 'string' },
+      { key: 'platform', value: platform, type: 'string' },
+      { key: 'app_version', value: APP_VERSION.slice(0, 32), type: 'string' },
+    ];
+    const stacktrace = parseStackFrames(rawStack);
+    void FirebaseCrashlytics.recordException({
+      message: cleanMsg,
+      keysAndValues,
+      ...(stacktrace.length > 0 ? { stacktrace } : {}),
+    }).catch(() => {
       // Never throw from native crash reporter
     });
   }

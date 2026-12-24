@@ -10,7 +10,7 @@ import {
 import { HADITH_BOOKS } from '../data/hadithBooks';
 import { useApp } from '../context/AppContext';
 import { useChrome } from '../context/ChromeContext';
-import { useFilteredList } from '../hooks/useReusableLogic';
+import { useClipboard, useFilteredList } from '../hooks/useReusableLogic';
 import { fetchHadithSection, getBookSections } from '../services/hadithApi';
 import {
   hadithSpeechController,
@@ -108,6 +108,10 @@ export const HadithLibrary: React.FC = () => {
     setNoteSheetHadith(hadith);
   };
 
+  const { copy: copyToClipboard } = useClipboard({
+    onError: () => showToast('Unable to copy to clipboard on this browser.'),
+  });
+
   const handleCopyHadith = async (hadith: HadithItem) => {
     const parts = [
       hadith.arabic ? hadith.arabic : null,
@@ -115,11 +119,9 @@ export const HadithLibrary: React.FC = () => {
       `"${hadith.english}"`,
       `— ${hadith.bookName} #${hadith.hadithNumber} (${hadith.grade})`,
     ].filter(Boolean);
-    try {
-      await navigator.clipboard.writeText(parts.join('\n\n'));
+    const ok = await copyToClipboard(parts.join('\n\n'));
+    if (ok) {
       showToast(`Copied ${hadith.bookName} #${hadith.hadithNumber}`);
-    } catch {
-      showToast('Unable to copy to clipboard on this browser.');
     }
   };
 

@@ -8,6 +8,18 @@ import {
   toPublicSharedDisplaySchedule,
 } from '../server/tvPairing.ts';
 import {
+  formatStructuredLog,
+  redactServerLogText,
+} from '../server/logger.ts';
+import {
+  extractSha1FromKeytoolOutput,
+  formatSha1Display,
+  normalizeSha1Hex,
+  verifyAndroidSigningParity,
+} from '../src/utils/androidSigningCheck.ts';
+import { shouldRewriteWebPopupError } from '../src/services/firebase.ts';
+import { extractQuranCitations } from '../src/components/scholar/scholarCitations.ts';
+import {
   formatDesktopTrayTooltip,
   getDislikedPrayerWindow,
   getRamadanSanctuaryInfo,
@@ -1273,3 +1285,133 @@ test('formatFirebaseAuthError: diagnoses reauth [16], cancellation, Developer Er
   assert.doesNotMatch(nativeErrRes.description, /\[object Object\]/);
 });
 
+test('androidSigningCheck normalizes SHA-1, parses keytool output, and detects google-services.json mismatches', () => {
+  const sampleSha1 = 'AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD';
+  const normalized = normalizeSha1Hex(sampleSha1);
+  assert.equal(normalized, 'aabbccddeeff00112233445566778899aabbccdd');
+  assert.equal(formatSha1Display(normalized), sampleSha1);
+  assert.equal(normalizeSha1Hex('too-short'), '');
+
+  const keytoolOutput = `
+    Alias name: androiddebugkey
+    Certificate fingerprints:
+         SHA1: ${sampleSha1}
+         SHA256: 00:11:22
+  `;
+  assert.equal(extractSha1FromKeytoolOutput(keytoolOutput), normalized);
+
+  const matchingConfig = {
+    client: [
+      {
+        client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat' } },
+        oauth_client: [
+          {
+            client_type: 1,
+            android_info: {
+              package_name: 'com.ibdalabs.nimat',
+              certificate_hash: '1111111111111111111111111111111111111111',
+            },
+          },
+          { client_type: 3 },
+        ],
+      },
+      {
+        client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat.debug' } },
+        oauth_client: [
+          {
+            client_type: 1,
+            android_info: {
+              package_name: 'com.ibdalabs.nimat.debug',
+              certificate_hash: normalized,
+            },
+          },
+          { client_type: 3 },
+        ],
+      },
+    ],
+  };
+
+  const okRes = verifyAndroidSigningParity(matchingConfig, keytoolOutput, 'com.ibdalabs.nimat.debug');
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.hasProdPackage, true);
+  assert.equal(okRes.hasDebugPackage, true);
+  assert.equal(okRes.hasWebOAuthClient, true);
+  assert.equal(okRes.errors.length, 0);
+
+  const mismatchRes = verifyAndroidSigningParity(
+    matchingConfig,
+    '9999999999999999999999999999999999999999',
+    'com.ibdalabs.nimat.debug',
+  );
+  assert.equal(mismatchRes.ok, false);
+  assert.match(mismatchRes.errors[0] ?? '', /does not match any SHA-1 registered/);
+
+  const missingWebRes = verifyAndroidSigningParity(
+    {
+      client: [
+        { client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat' } }, oauth_client: [] },
+        {
+          client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat.debug' } },
+          oauth_client: [
+            {
+              client_type: 1,
+              android_info: { package_name: 'com.ibdalabs.nimat.debug', certificate_hash: normalized },
+            },
+          ],
+        },
+      ],
+    },
+    normalized,
+    'com.ibdalabs.nimat.debug',
+  );
+  assert.equal(missingWebRes.ok, false);
+  assert.equal(missingWebRes.hasWebOAuthClient, false);
+});
+
+test('shouldRewriteWebPopupError only rewrites genuine popup-blocked or unsupported errors', () => {
+  assert.equal(shouldRewriteWebPopupError('auth/popup-blocked'), true);
+  assert.equal(shouldRewriteWebPopupError('auth/operation-not-supported-in-this-environment'), true);
+  assert.equal(shouldRewriteWebPopupError('auth/network-request-failed'), false);
+  assert.equal(shouldRewriteWebPopupError('auth/unauthorized-domain'), false);
+  assert.equal(shouldRewriteWebPopupError('auth/popup-closed-by-user'), false);
+  assert.equal(shouldRewriteWebPopupError('auth/internal-error'), false);
+});
+
+test('server logger redacts emails, bearer tokens, and Google API keys in structured JSON entries', () => {
+  const scrubbed = redactServerLogText(
+    'Auth failed for user@example.com with Bearer abc.def.ghi and key AIzaSyD12345678901234567890123',
+  );
+  assert.doesNotMatch(scrubbed, /user@example\.com/);
+  assert.doesNotMatch(scrubbed, /abc\.def\.ghi/);
+  assert.doesNotMatch(scrubbed, /AIzaSyD/);
+  assert.match(scrubbed, /\[redacted-email\]/);
+  assert.match(scrubbed, /Bearer \[redacted\]/);
+  assert.match(scrubbed, /\[redacted-key\]/);
+
+  const entry = formatStructuredLog('ERROR', 'ai_scholar', 'Upstream failure for user@example.com', {
+    method: 'POST',
+    route: '/api/ai/scholar',
+    statusCode: 503,
+    durationMs: 412.6,
+  });
+  assert.equal(entry.severity, 'ERROR');
+  assert.equal(entry.scope, 'ai_scholar');
+  assert.equal(entry.method, 'POST');
+  assert.equal(entry.route, '/api/ai/scholar');
+  assert.equal(entry.statusCode, 503);
+  assert.equal(entry.durationMs, 413);
+  assert.doesNotMatch(entry.message, /user@example\.com/);
+});
+
+test('extractQuranCitations returns unique ordered Surah:Ayah references and handles empty text', () => {
+  assert.deepEqual(extractQuranCitations(''), []);
+  assert.deepEqual(extractQuranCitations('No verse references in this note.'), []);
+  const extracted = extractQuranCitations(
+    'Reflect on Quran 2:255 (Ayat al-Kursi), then revisit Surah 2:255 and Quran 3:185 for balance.',
+  );
+  assert.equal(extracted.length, 2);
+  assert.equal(extracted[0].id, '2:255');
+  assert.equal(extracted[1].id, '3:185');
+  assert.equal(extracted[0].label, '2:255');
+  assert.ok(extracted[0].sublabel.length > 0);
+});

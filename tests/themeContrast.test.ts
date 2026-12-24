@@ -185,6 +185,7 @@ test('semantic z-index layer scale is strictly ordered from sticky to toast', ()
     '--ds-z-overlay',
     '--ds-z-sheet',
     '--ds-z-popover',
+    '--ds-z-tooltip',
     '--ds-z-toast',
   ] as const;
 

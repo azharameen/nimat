@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
+import { m, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import {
   ArrowCounterClockwise,
   BookOpen,
@@ -81,7 +81,7 @@ const SwipeableHifzCard: React.FC<{
   };
 
   return (
-    <motion.div
+    <m.div
       style={{ x, rotate }}
       initial={{ opacity: 0, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -93,22 +93,22 @@ const SwipeableHifzCard: React.FC<{
       onDragEnd={handleDragEnd}
       className="relative touch-pan-y will-change-transform"
     >
-      <motion.div
+      <m.div
         aria-hidden="true"
         style={{ opacity: rightBadgeOpacity }}
         className="pointer-events-none absolute top-3 left-3 z-[var(--ds-z-bar)] px-3 py-1 rounded-[var(--ds-radius-control)] bg-accent text-accent-ink text-xs font-semibold shadow-md"
       >
         Good · Next Step →
-      </motion.div>
-      <motion.div
+      </m.div>
+      <m.div
         aria-hidden="true"
         style={{ opacity: leftBadgeOpacity }}
         className="pointer-events-none absolute top-3 right-3 z-[var(--ds-z-bar)] px-3 py-1 rounded-[var(--ds-radius-control)] bg-danger text-accent-ink text-xs font-semibold shadow-md"
       >
         ← Again · 10 min
-      </motion.div>
+      </m.div>
       {children}
-    </motion.div>
+    </m.div>
   );
 };
 

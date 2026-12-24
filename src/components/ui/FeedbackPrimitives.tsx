@@ -1,12 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowUp, Check } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useOptionalChrome } from '../../context/ChromeContext';
 import { THEME_DEFINITIONS, THEME_MAP } from '../../data/themes';
 import { useScrollThreshold } from '../../hooks/useReusableLogic';
 import type { ThemeMode } from '../../types/app';
 import { SurfaceCard } from './LayoutPrimitives';
 import { GENTLE_EASE } from './motionTokens';
+import { Shimmer } from './StandardExtras';
 import { Tooltip } from './Tooltip';
 
 /* ============================================================================
@@ -199,7 +200,7 @@ export const AtmosphereThemePicker: React.FC<AtmosphereThemePickerProps> = ({
               }`}
             >
               <div
-                className="h-8 sm:h-9 rounded-[var(--ds-radius-inset)] border border-black/12 p-1.5 flex flex-col justify-between relative overflow-hidden"
+                className="h-8 sm:h-9 rounded-[var(--ds-radius-inset)] border border-ink/15 p-1.5 flex flex-col justify-between relative overflow-hidden"
                 style={{ backgroundColor: swatch.canvas }}
                 aria-hidden="true"
               >
@@ -291,7 +292,7 @@ export const ScrollToTopButton: React.FC<{
   return (
     <AnimatePresence>
       {showBackToTop && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 12, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 10, scale: 0.92 }}
@@ -308,7 +309,7 @@ export const ScrollToTopButton: React.FC<{
               <ArrowUp className="w-4 h-4" />
             </button>
           </Tooltip>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );
@@ -353,12 +354,12 @@ export const EmptyState: React.FC<{
 );
 
 export const SkeletonCard: React.FC<{ lines?: number }> = ({ lines = 3 }) => (
-  <SurfaceCard padding="md" className="animate-pulse space-y-[var(--ds-space-3)]">
-    <div className="h-6 w-3/4 ml-auto rounded-[var(--ds-radius-inset)] bg-subtle" />
+  <SurfaceCard padding="md" className="space-y-[var(--ds-space-3)]">
+    <Shimmer className="h-6 w-3/4 ml-auto" />
     {Array.from({ length: lines }).map((_, idx) => (
-      <div
+      <Shimmer
         key={idx}
-        className={`h-3.5 rounded-[var(--ds-radius-inset)] bg-subtle ${idx === lines - 1 ? 'w-1/2' : 'w-5/6'}`}
+        className={`h-3.5 ${idx === lines - 1 ? 'w-1/2' : 'w-5/6'}`}
       />
     ))}
   </SurfaceCard>

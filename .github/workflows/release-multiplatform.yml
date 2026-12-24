@@ -338,6 +338,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.release_desktop == 'true'
     runs-on: ${{ matrix.os }}
+    environment: production
     permissions:
       contents: write
 

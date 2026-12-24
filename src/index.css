@@ -95,7 +95,7 @@
     --ds-shadow-gold-ring: 0 0 0 1px rgba(214, 174, 94, 0.30);
     --ds-shadow-gold-ring-hover: 0 0 0 2px rgba(214, 174, 94, 0.45);
 
-    /* Semantic Z-Index Layer Scale (base → sticky → bar → chrome → dock → overlay → sheet → popover → toast) */
+    /* Semantic Z-Index Layer Scale (base → sticky → bar → chrome → dock → overlay → sheet → popover → tooltip → toast) */
     --ds-z-sticky: 10;
     --ds-z-bar: 20;
     --ds-z-chrome: 30;
@@ -103,6 +103,7 @@
     --ds-z-overlay: 40;
     --ds-z-sheet: 50;
     --ds-z-popover: 70;
+    --ds-z-tooltip: 80;
     --ds-z-toast: 100;
 
     /* Tajweed Color Palette — WCAG AA Calibrated for Classic Mushaf Cream */
@@ -649,6 +650,60 @@
   animation: ds-scale-in 150ms var(--ds-ease-out) both;
 }
 
+@keyframes ds-shimmer-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ds-shimmer-text {
+  from {
+    background-position: 200% center;
+  }
+  to {
+    background-position: -200% center;
+  }
+}
+
+.ds-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--ds-surface) 70%, transparent) 50%,
+    transparent 100%
+  );
+  animation: ds-shimmer-sweep 1.5s var(--ds-ease-out) infinite;
+  pointer-events: none;
+}
+
+.ds-shimmer-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--ds-ink-muted) 0%,
+    var(--ds-ink-muted) 35%,
+    var(--ds-ink) 50%,
+    var(--ds-ink-muted) 65%,
+    var(--ds-ink-muted) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ds-shimmer-text 2.2s linear infinite;
+}
+
 /* Respect OS Reduced Motion Preference */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -660,6 +715,13 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .ds-shimmer::after {
+    display: none;
+  }
+  .ds-shimmer-text {
+    background-image: none;
+    color: var(--ds-ink-muted);
   }
 }
 

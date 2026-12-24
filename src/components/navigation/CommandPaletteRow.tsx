@@ -17,6 +17,8 @@ import {
 import { parseSearchHighlights } from '../../services/quranTextParser';
 import type { PaletteIconKind, PaletteResultItem } from '../../utils/commandPaletteSearch';
 
+import { CommandItem } from '../ui';
+
 const PALETTE_ICON_MAP: Record<PaletteIconKind, React.ReactNode> = {
   quran: <BookOpen className="w-4 h-4 text-accent" weight="duotone" />,
   hadith: <Books className="w-4 h-4 text-gold" weight="duotone" />,
@@ -53,23 +55,39 @@ export const CommandPaletteRow: React.FC<CommandPaletteRowProps> = ({
     ? parseSearchHighlights(item.highlightedHtml)
     : null;
 
+  const descriptionNode =
+    highlightParts && highlightParts.length > 0 ? (
+      <span className="line-clamp-2 leading-snug">
+        {highlightParts.map((seg, sIdx) =>
+          seg.highlighted ? (
+            <mark
+              key={sIdx}
+              className="bg-accent/18 text-ink rounded px-0.5 font-medium"
+            >
+              {seg.text}
+            </mark>
+          ) : (
+            <React.Fragment key={sIdx}>{seg.text}</React.Fragment>
+          ),
+        )}
+      </span>
+    ) : (
+      item.subtitle
+    );
+
   return (
     <React.Fragment>
       {showGroup && (
-        <p className="px-2.5 pt-2.5 pb-1 type-micro font-semibold">
+        <p className="px-2.5 pt-2.5 pb-1 type-micro font-semibold text-ink-muted">
           {item.group}
         </p>
       )}
-      <button
-        type="button"
+      <CommandItem
         data-idx={index}
+        active={active}
         onMouseEnter={() => onHover(index)}
         onClick={() => onExecute(item)}
-        className={`w-full min-h-[var(--ds-row-h)] px-3 py-[var(--ds-row-py)] rounded-[var(--ds-radius-control)] flex items-center justify-between gap-3 text-left transition-colors ${
-          active ? 'bg-accent/12 text-ink' : 'hover:bg-subtle text-ink'
-        }`}
-      >
-        <div className="flex items-center gap-3 min-w-0">
+        icon={
           <span
             className={`w-8 h-8 rounded-[var(--ds-radius-inset)] flex items-center justify-center shrink-0 ${
               active ? 'bg-surface border border-accent/25' : 'bg-subtle'
@@ -77,43 +95,26 @@ export const CommandPaletteRow: React.FC<CommandPaletteRowProps> = ({
           >
             {PALETTE_ICON_MAP[item.icon]}
           </span>
-          <div className="min-w-0">
-            <p className="text-sm sm:text-xs font-medium text-ink truncate">{item.title}</p>
-            {highlightParts && highlightParts.length > 0 ? (
-              <p className="type-meta line-clamp-2 leading-snug mt-0.5">
-                {highlightParts.map((seg, sIdx) =>
-                  seg.highlighted ? (
-                    <mark
-                      key={sIdx}
-                      className="bg-accent/18 text-ink rounded px-0.5 font-medium"
-                    >
-                      {seg.text}
-                    </mark>
-                  ) : (
-                    <React.Fragment key={sIdx}>{seg.text}</React.Fragment>
-                  ),
-                )}
-              </p>
-            ) : (
-              <p className="type-meta truncate">{item.subtitle}</p>
+        }
+        description={descriptionNode}
+        trailing={
+          <span className="flex items-center gap-2 shrink-0">
+            {item.arabic && (
+              <span
+                dir="rtl"
+                className="font-uthmani text-base text-ink-muted max-w-[130px] truncate"
+              >
+                {item.arabic}
+              </span>
             )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          {item.arabic && (
-            <span
-              dir="rtl"
-              className="font-uthmani text-base text-ink-muted max-w-[130px] truncate"
-            >
-              {item.arabic}
-            </span>
-          )}
-          {active && (
-            <KeyReturn className="hidden md:block w-3.5 h-3.5 text-accent" />
-          )}
-        </div>
-      </button>
+            {active && (
+              <KeyReturn className="hidden md:block w-3.5 h-3.5 text-accent" />
+            )}
+          </span>
+        }
+      >
+        {item.title}
+      </CommandItem>
     </React.Fragment>
   );
 };

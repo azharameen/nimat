@@ -10,6 +10,7 @@ import {
   Sparkle,
   SpeakerHigh,
 } from '@phosphor-icons/react';
+import { useClipboard } from '../../hooks/useReusableLogic';
 import {
   RECITATION_LANGUAGE_OPTIONS,
   RECITATION_VOICE_OPTIONS,
@@ -33,7 +34,7 @@ import type {
   SubscriptionCatalog,
   SubscriptionFeatureItem,
 } from '../../types/app';
-import { Button, FilterChip, LinkButton, SegmentedTabs, SurfaceCard } from '../ui';
+import { Button, CopyButton, FilterChip, LinkButton, SegmentedTabs, SurfaceCard } from '../ui';
 import { SignInBenefitsCard } from './SignInBenefitsCard';
 import { SubscriptionAddonBuilder } from './SubscriptionAddonBuilder';
 import { SubscriptionComparisonTables } from './SubscriptionComparisonTables';
@@ -126,8 +127,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
   onActivatePreview,
   onSwitchToFree,
 }) => {
-  const [copiedUid, setCopiedUid] = useState(false);
-  const [copyError, setCopyError] = useState(false);
+  const { copied: copiedUid, error: copyError, copy: copyText } = useClipboard({ resetMs: 2200 });
 
   const isPlus = effectiveTier === 'premium';
   const addonsList = useMemo(
@@ -350,15 +350,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
 
   const handleCopyUid = async () => {
     if (!userUid) return;
-    try {
-      await navigator.clipboard.writeText(userUid);
-      setCopyError(false);
-      setCopiedUid(true);
-      window.setTimeout(() => setCopiedUid(false), 2000);
-    } catch {
-      setCopyError(true);
-      window.setTimeout(() => setCopyError(false), 2500);
-    }
+    await copyText(userUid);
   };
 
   if (!catalog.premiumMembershipEnabled) {
@@ -489,21 +481,13 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
                 </p>
               </div>
               {userUid && (
-                <Button variant="secondary" size="sm" onClick={() => void handleCopyUid()}>
-                  {copiedUid ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-accent" weight="bold" />
-                      <span>Copied ID</span>
-                    </>
-                  ) : copyError ? (
-                    <span>Clipboard Blocked</span>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Account ID</span>
-                    </>
-                  )}
-                </Button>
+                <CopyButton
+                  value={userUid}
+                  label="Copy Account ID"
+                  copiedLabel="Copied ID"
+                  variant="subtle"
+                  size="sm"
+                />
               )}
             </>
           )}

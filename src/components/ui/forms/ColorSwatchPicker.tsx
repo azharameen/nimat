@@ -79,7 +79,7 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({
                 onChange(next);
               }}
               style={{ backgroundColor: swatch.value }}
-              className={`w-9 h-9 sm:w-8 sm:h-8 ${shapeClass} border border-black/15 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+              className={`w-9 h-9 sm:w-8 sm:h-8 ${shapeClass} border border-ink/15 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                 selected ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''
               }`}
             >

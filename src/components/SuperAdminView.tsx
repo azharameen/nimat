@@ -21,6 +21,7 @@ import { notifyServerPolicyRefresh } from '../services/entitlementService';
 import { parseBannerJson } from '../services/remoteConfigService';
 import type { AppTab, ScholarModelId, ScholarThinkingLevel } from '../types/app';
 import { useApp } from '../context/AppContext';
+import { useTimeout } from '../hooks/useReusableLogic';
 import {
   AlertBanner,
   Button,
@@ -119,6 +120,7 @@ export const SuperAdminView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { schedule: scheduleSavedReset } = useTimeout();
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -165,7 +167,7 @@ export const SuperAdminView: React.FC = () => {
       });
       await notifyServerPolicyRefresh();
       setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
+      scheduleSavedReset(() => setSavedSuccess(false), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save configuration');
     } finally {

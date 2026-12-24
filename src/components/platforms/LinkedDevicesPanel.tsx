@@ -14,6 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { getApiUrl } from '../../utils/apiUrl';
 import { useApp } from '../../context/AppContext';
+import { useClipboard } from '../../hooks/useReusableLogic';
 import { isFirestoreDegraded } from '../../services/firebase';
 import { isNativeCapacitor } from '../../services/nativePlatform';
 import {
@@ -42,7 +43,9 @@ import {
   PageHeader,
   RowList,
   SettingToggleRow,
+  Spinner,
   Stack,
+  StatusDot,
   SurfaceCard,
   type BadgeTone,
 } from '../ui';
@@ -189,6 +192,10 @@ function formatRelativeTime(epochMs: number): string {
 
 export const LinkedDevicesPanel: React.FC = () => {
   const { user, state, showToast } = useApp();
+  const { copy: copyOfflineJson } = useClipboard({
+    onCopied: () => showToast('Copied offline schedule JSON (no personal logs included).'),
+    onError: () => showToast('Could not access clipboard on this browser.'),
+  });
   const [devices, setDevices] = useState<LinkedDeviceRecord[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [showAllPlatforms, setShowAllPlatforms] = useState(false);
@@ -394,7 +401,11 @@ export const LinkedDevicesPanel: React.FC = () => {
               onClick={() => void refreshDevices()}
               disabled={syncing}
             >
-              <ArrowsClockwise className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? (
+                <Spinner size="xs" label="Syncing linked devices" />
+              ) : (
+                <ArrowsClockwise className="w-4 h-4" />
+              )}
               <span>{syncing ? 'Syncing…' : 'Sync Now'}</span>
             </Button>
             <Button
@@ -433,10 +444,8 @@ export const LinkedDevicesPanel: React.FC = () => {
                     <Cluster gap="xs">
                       <p className="type-title truncate">{device.deviceName}</p>
                       {isCurrent && <Badge tone="accent">This Device</Badge>}
-                      <Badge
-                        tone={statusMeta.tone}
-                        className={statusMeta.pulse ? 'animate-pulse' : ''}
-                      >
+                      <Badge tone={statusMeta.tone} className="inline-flex items-center gap-1.5">
+                        {statusMeta.pulse && <StatusDot tone="accent" size="xs" live />}
                         {statusMeta.label}
                       </Badge>
                     </Cluster>
@@ -556,8 +565,7 @@ export const LinkedDevicesPanel: React.FC = () => {
                     autoNightMode: state.preferences.autoNightMode,
                     elderComfort: state.preferences.elderComfort,
                   };
-                  void navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
-                  showToast('Copied offline schedule JSON (no personal logs included).');
+                  void copyOfflineJson(JSON.stringify(payload, null, 2));
                 }}
               >
                 Copy Offline JSON

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MagnifyingGlass, X } from '@phosphor-icons/react';
+import { X } from '@phosphor-icons/react';
 import { useApp } from '../context/AppContext';
+import { useHotkeys } from '../hooks/useReusableLogic';
 import { searchQuranVerses } from '../services/quranApi';
 import type { QuranSearchHit } from '../types/app';
 import {
@@ -12,7 +13,7 @@ import {
 import { setPendingGuideTarget } from '../utils/islamicContentHelpers';
 import { setPendingHubTab, setPendingWorshipTarget } from '../utils/navigationRoutes';
 import { CommandPaletteRow } from './navigation/CommandPaletteRow';
-import { BottomSheet, Kbd } from './ui';
+import { BottomSheet, CommandEmpty, CommandInput, CommandList, Kbd } from './ui';
 
 export const CommandPalette: React.FC = () => {
   const {
@@ -40,17 +41,22 @@ export const CommandPalette: React.FC = () => {
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // Global Cmd/Ctrl + K shortcut
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setShortcutsModalOpen(false);
-        setCommandPaletteOpen(!commandPaletteOpen);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [commandPaletteOpen, setCommandPaletteOpen, setShortcutsModalOpen]);
+  useHotkeys(
+    useMemo(
+      () => [
+        {
+          key: 'k',
+          metaOrCtrl: true,
+          allowInInput: true,
+          handler: () => {
+            setShortcutsModalOpen(false);
+            setCommandPaletteOpen(!commandPaletteOpen);
+          },
+        },
+      ],
+      [commandPaletteOpen, setCommandPaletteOpen, setShortcutsModalOpen],
+    ),
+  );
 
   // Focus input & reset transient state when toggled
   useEffect(() => {
@@ -219,44 +225,45 @@ export const CommandPalette: React.FC = () => {
       bodyRef={listRef}
       bodyClassName="py-2.5 space-y-1"
       headerContent={
-        <div className="flex items-center gap-[var(--ds-space-3)]">
-          <MagnifyingGlass className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            onPointerDown={(e) => e.stopPropagation()}
-            placeholder="Search Quran, 2:255, Hadith, Duas, Janazah, Guides, or Events…"
-            aria-label="Search Quran, Hadith, Duas, Guides, Events, 99 Names, or Quick Jump"
-            className="flex-1 min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none min-h-[var(--ds-control-h)]"
-          />
-          {query && (
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => {
-                setQuery('');
-                inputRef.current?.focus();
-              }}
-              aria-label="Clear search"
-              className="min-w-[var(--ds-control-h-sm)] min-h-[var(--ds-control-h-sm)] flex items-center justify-center rounded-[var(--ds-radius-inset)] text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => setCommandPaletteOpen(false)}
-            aria-label="Close Quick-Jump"
-            className="min-w-[var(--ds-control-h)] min-h-[var(--ds-control-h)] md:min-w-0 md:min-h-[var(--ds-control-h-sm)] -mr-1.5 md:mr-0 flex items-center justify-center rounded-[var(--ds-radius-control)] type-meta hover:text-ink hover:bg-subtle md:border md:border-hairline md:px-2.5 transition-colors shrink-0"
-          >
-            <span className="hidden md:inline font-mono">Esc</span>
-            <X className="w-5 h-5 md:hidden" />
-          </button>
-        </div>
+        <CommandInput
+          ref={inputRef}
+          bordered={false}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onPointerDown={(e) => e.stopPropagation()}
+          placeholder="Search Quran, 2:255, Hadith, Duas, Janazah, Guides, or Events…"
+          aria-label="Search Quran, Hadith, Duas, Guides, Events, 99 Names, or Quick Jump"
+          className="min-h-[var(--ds-control-h)]"
+          trailing={
+            <div className="flex items-center gap-1 shrink-0">
+              {query && (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => {
+                    setQuery('');
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="min-w-[var(--ds-control-h-sm)] min-h-[var(--ds-control-h-sm)] flex items-center justify-center rounded-[var(--ds-radius-inset)] text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setCommandPaletteOpen(false)}
+                aria-label="Close Quick-Jump"
+                className="min-w-[var(--ds-control-h)] min-h-[var(--ds-control-h)] md:min-w-0 md:min-h-[var(--ds-control-h-sm)] -mr-1.5 md:mr-0 flex items-center justify-center rounded-[var(--ds-radius-control)] type-meta hover:text-ink hover:bg-subtle md:border md:border-hairline md:px-2.5 transition-colors shrink-0"
+              >
+                <span className="hidden md:inline font-mono">Esc</span>
+                <X className="w-5 h-5 md:hidden" />
+              </button>
+            </div>
+          }
+        />
       }
       footer={
         <div className="flex items-center justify-between gap-3 type-meta">
@@ -282,24 +289,26 @@ export const CommandPalette: React.FC = () => {
         </p>
       )}
       {results.length === 0 && !searchingVerses ? (
-        <div className="py-10 px-4 text-center">
+        <CommandEmpty>
           <p className="text-sm font-medium text-ink">No matching scripture or action</p>
           <p className="mt-1 type-meta">
             Try <Kbd>2:255</Kbd>, <Kbd>Juz 30</Kbd>, <Kbd>Page 604</Kbd>, or any keyword like mercy or patience.
           </p>
-        </div>
+        </CommandEmpty>
       ) : (
-        results.map((item, idx) => (
-          <CommandPaletteRow
-            key={item.id}
-            item={item}
-            index={idx}
-            active={idx === selectedIndex}
-            showGroup={idx === 0 || item.group !== results[idx - 1].group}
-            onHover={setSelectedIndex}
-            onExecute={handleExecuteItem}
-          />
-        ))
+        <CommandList ariaLabel="Search results" className="max-h-none overflow-visible px-0 py-0 space-y-1">
+          {results.map((item, idx) => (
+            <CommandPaletteRow
+              key={item.id}
+              item={item}
+              index={idx}
+              active={idx === selectedIndex}
+              showGroup={idx === 0 || item.group !== results[idx - 1].group}
+              onHover={setSelectedIndex}
+              onExecute={handleExecuteItem}
+            />
+          ))}
+        </CommandList>
       )}
     </BottomSheet>
   );

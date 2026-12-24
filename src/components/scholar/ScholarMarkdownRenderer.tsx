@@ -1,5 +1,6 @@
 import React from 'react';
 import { splitVerseCitations } from '../../services/readingHelpers';
+import { CitationMarker } from '../ui';
 
 export type VerseClickHandler = (surahNumber: number, ayahNumber: number) => void;
 
@@ -20,16 +21,13 @@ function renderCitationsInPlainText(
       return <React.Fragment key={`${keyPrefix}_${idx}`}>{seg.text}</React.Fragment>;
     }
     return (
-      <button
+      <CitationMarker
         key={`${keyPrefix}_${idx}`}
-        type="button"
+        label={seg.text}
         onClick={() => onOpenVerse(seg.surahNumber, seg.ayahNumber)}
         title={`Open Surah ${seg.surahName} (${seg.surahNumber}:${seg.ayahNumber}) in Quran Reader`}
         aria-label={`Open Surah ${seg.surahName} verse ${seg.ayahNumber} in Quran Reader`}
-        className="inline font-semibold tabular-nums text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent hover:text-accent/85 transition-colors cursor-pointer"
-      >
-        {seg.text}
-      </button>
+      />
     );
   });
 }
@@ -39,7 +37,6 @@ function renderInlineCodeAndBold(
   onOpenVerse: VerseClickHandler,
   keyPrefix: string,
 ): React.ReactNode {
-  // Split inline code blocks first: `...`
   const codeParts = text.split(/(`[^`]+`)/g);
 
   return codeParts.map((part, pIdx) => {
@@ -48,14 +45,13 @@ function renderInlineCodeAndBold(
       return (
         <code
           key={`${keyPrefix}_code_${pIdx}`}
-          className="font-mono text-xs px-1.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-subtle/80 border border-hairline text-accent"
+          className="font-mono text-xs px-1.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-subtle border border-hairline text-accent"
         >
           {codeContent}
         </code>
       );
     }
 
-    // Split bold: **...**
     const boldParts = part.split(/(\*\*[^*]+\*\*)/g);
     return boldParts.map((bPart, bIdx) => {
       if (bPart.startsWith('**') && bPart.endsWith('**')) {
@@ -70,7 +66,6 @@ function renderInlineCodeAndBold(
         );
       }
 
-      // Split italic: *...*
       const italicParts = bPart.split(/(\*[^*]+\*)/g);
       return italicParts.map((iPart, iIdx) => {
         if (iPart.startsWith('*') && iPart.endsWith('*') && !iPart.startsWith('**')) {
@@ -103,7 +98,7 @@ export const ScholarMarkdownRenderer: React.FC<ScholarMarkdownRendererProps> = (
   const lines = content.split('\n');
 
   return (
-    <div className={`space-y-2.5 text-sm sm:text-[15px] leading-relaxed text-ink-body ${className}`}>
+    <div className={`space-y-2.5 text-sm sm:text-[15px] leading-[1.68] text-ink-body ${className}`}>
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
         if (!line) return <div key={idx} className="h-1" />;
@@ -113,7 +108,7 @@ export const ScholarMarkdownRenderer: React.FC<ScholarMarkdownRendererProps> = (
           return (
             <h4
               key={idx}
-              className="font-display text-base font-semibold text-accent pt-2.5 pb-0.5 border-b border-hairline"
+              className="font-display text-base sm:text-[17px] font-semibold text-ink pt-3 pb-1 border-b border-hairline/80"
             >
               {renderCitationsInPlainText(
                 line.replace(/^#{1,3}\s+/, ''),
@@ -124,16 +119,16 @@ export const ScholarMarkdownRenderer: React.FC<ScholarMarkdownRendererProps> = (
           );
         }
 
-        // Blockquotes / Hadith Callouts: >
+        // Blockquotes / Hadith Callouts: calm all-around hairline + soft surface tint (no thick left bar)
         if (line.startsWith('> ') || line.startsWith('>')) {
           const quoteText = line.replace(/^>\s?/, '');
           return (
-            <div
+            <blockquote
               key={idx}
-              className="pl-3 py-1 my-1 border-l-2 border-accent/60 bg-subtle/40 rounded-r-[var(--ds-radius-inset)] text-sm italic text-ink"
+              className="my-2 px-3.5 py-2.5 rounded-[var(--ds-radius-control)] border border-hairline bg-subtle/55 text-sm leading-relaxed italic text-ink"
             >
               {renderInlineCodeAndBold(quoteText, onOpenVerse, `q_${idx}`)}
-            </div>
+            </blockquote>
           );
         }
 
@@ -142,7 +137,9 @@ export const ScholarMarkdownRenderer: React.FC<ScholarMarkdownRendererProps> = (
           const itemText = line.slice(2);
           return (
             <div key={idx} className="pl-4 relative text-ink-body">
-              <span className="absolute left-0 text-gold font-bold select-none">•</span>
+              <span className="absolute left-0 text-gold font-bold select-none" aria-hidden="true">
+                ·
+              </span>
               {renderInlineCodeAndBold(itemText, onOpenVerse, `bullet_${idx}`)}
             </div>
           );
@@ -163,7 +160,7 @@ export const ScholarMarkdownRenderer: React.FC<ScholarMarkdownRendererProps> = (
 
         // Horizontal rules: --- or ***
         if (/^[-*_]{3,}$/.test(line)) {
-          return <hr key={idx} className="my-3 border-hairline" />;
+          return <hr key={idx} className="my-3.5 border-0 border-t border-hairline" />;
         }
 
         // Regular paragraph

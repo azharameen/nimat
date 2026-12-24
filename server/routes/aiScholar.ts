@@ -12,6 +12,7 @@ import {
 import { authorizeAiRoute, getGeminiClient, mapGeminiError } from '../ai/clientsAndAuth.ts';
 import { recordAuthoritativeDailyUsage } from '../entitlementGuard.ts';
 import { scholarRateLimiter } from '../middleware/security.ts';
+import { serverLogger } from '../logger.ts';
 
 const SCHOLAR_SYSTEM_INSTRUCTION = `You are the Nimat - Live with Islam Research Assistant—a respectful, scholarly, source-grounded companion helping users explore the Holy Quran, authentic Hadith collections, Seerah, and mainstream classical Islamic scholarship.
 
@@ -443,7 +444,11 @@ export function registerAiScholarRoutes(app: Express): void {
         unavailable:
           'The AI research service is experiencing temporary high demand. Please retry in a few seconds.',
       });
-      console.error('[AI Scholar Error]:', rawMessage);
+      serverLogger.error('ai_scholar', rawMessage, {
+        method: req.method,
+        route: req.path,
+        statusCode,
+      });
 
       if (sseStarted) {
         if (!res.writableEnded) {

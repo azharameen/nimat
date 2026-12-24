@@ -1,7 +1,7 @@
 import React from 'react';
 import { Keyboard } from '@phosphor-icons/react';
 import { useModals } from '../context/AppContext';
-import { BottomSheet, Button, Kbd, SurfaceCard } from './ui';
+import { BottomSheet, Button, KbdGroup, SurfaceCard } from './ui';
 
 export interface ShortcutEntry {
   keys: string[];
@@ -102,13 +102,12 @@ export const ShortcutsModal: React.FC = () => {
                       <p className="type-micro mt-0.5">{entry.note}</p>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {entry.keys.map((keycap) => (
-                      <Kbd key={keycap} size="md" tone="surface">
-                        {keycap}
-                      </Kbd>
-                    ))}
-                  </div>
+                  <KbdGroup
+                    keys={entry.keys}
+                    separator=""
+                    size="md"
+                    tone="surface"
+                  />
                 </div>
               ))}
             </SurfaceCard>

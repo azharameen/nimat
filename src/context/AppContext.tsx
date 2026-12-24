@@ -26,7 +26,9 @@ import {
 import {
   initializeFirebaseTelemetry,
   logAppEvent,
+  reportAuthEvent,
   setTelemetryOptOut,
+  setTelemetryUser,
 } from '../services/firebaseTelemetry';
 import {
   reconcileExpiredMasjidRingerSnapshot,
@@ -334,9 +336,6 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     section: HubSubTab;
     nonce: number;
   } | null>(null);
-  const [activeShare, setActiveShare] = useState<ShareableScripture | null>(null);
-  const [activeRecitationTarget, setActiveRecitationTarget] =
-    useState<RecitationPracticeTarget | null>(null);
   const {
     membershipModalOpen,
     setMembershipModalOpen,
@@ -348,6 +347,10 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setShortcutsModalOpen,
     locationModalOpen,
     setLocationModalOpen,
+    activeShare,
+    setActiveShare,
+    activeRecitationTarget,
+    setActiveRecitationTarget,
   } = useModals();
   const [locationPermissionState, setLocationPermissionState] = useState<PermissionState | 'unknown'>(
     'unknown',
@@ -478,6 +481,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       if (!active) return;
       setUser(firebaseUser);
       setAuthReady(true);
+      setTelemetryUser(firebaseUser ? { uid: firebaseUser.uid } : null);
 
       if (!firebaseUser) {
         cancelPendingSyncTimers();
@@ -732,6 +736,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         // ignore storage restrictions
       }
       await signInWithGoogle();
+      reportAuthEvent('success');
     } catch (err) {
       try {
         window.sessionStorage.removeItem('noor_pending_signin_toast');
@@ -739,7 +744,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         // ignore
       }
       const summary = await diagnoseFirebaseAuthError(err);
-      if (!summary.cancelled) {
+      if (summary.cancelled) {
+        reportAuthEvent('cancelled', { code: summary.code });
+      } else {
+        reportAuthEvent('error', {
+          code: summary.code,
+          message: summary.description || summary.title,
+        });
         console.warn('[Firebase Auth Sign-In]:', summary.code);
         showToast({
           title: summary.title,
@@ -853,22 +864,28 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     [setActiveTab],
   );
 
-  const openShareCard = useCallback((item: ShareableScripture) => {
-    setActiveShare(item);
-  }, []);
+  const openShareCard = useCallback(
+    (item: ShareableScripture) => {
+      setActiveShare(item);
+    },
+    [setActiveShare],
+  );
 
   const closeShareCard = useCallback(() => {
     setActiveShare(null);
-  }, []);
+  }, [setActiveShare]);
 
-  const openRecitationCoach = useCallback((target: RecitationPracticeTarget) => {
-    setActiveRecitationTarget(target);
-    logAppEvent('recitation_coach_opened', { kind: target.kind, ref: target.referenceKey });
-  }, []);
+  const openRecitationCoach = useCallback(
+    (target: RecitationPracticeTarget) => {
+      setActiveRecitationTarget(target);
+      logAppEvent('recitation_coach_opened', { kind: target.kind, ref: target.referenceKey });
+    },
+    [setActiveRecitationTarget],
+  );
 
   const closeRecitationCoach = useCallback(() => {
     setActiveRecitationTarget(null);
-  }, []);
+  }, [setActiveRecitationTarget]);
 
   const openMembershipModal = useCallback(
     (focusFeatureId: string | null = null) => {

@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from '@phosphor-icons/react';
-import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
-import { useEscapeKey } from '../../hooks/useDialogA11y';
+import { AnimatePresence, m, useDragControls, type PanInfo } from 'motion/react';
+import { useEscapeKey, useFocusTrap } from '../../hooks/useDialogA11y';
 import { useMediaQuery } from '../../hooks/useReusableLogic';
 import { GENTLE_EASE, SHEET_SPRING } from './motionTokens';
 import { ScrollArea } from './ScrollArea';
@@ -45,7 +45,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   bodyRef,
   children,
 }) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
   useEscapeKey(open, onClose);
+  useFocusTrap(panelRef, open);
   const dragControls = useDragControls();
   const isMobile = useMediaQuery('(max-width: 767px)');
 
@@ -114,7 +116,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -127,7 +129,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           }}
           className={`fixed inset-0 z-[var(--ds-z-sheet)] flex bg-[var(--ds-scrim)] backdrop-blur-sm ${backdropPositionClass}`}
         >
-          <motion.div
+          <m.div
+            ref={panelRef}
+            tabIndex={-1}
             initial={initialMotion}
             animate={animateMotion}
             exit={exitMotion}
@@ -194,8 +198,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                 {resolvedFooter}
               </div>
             )}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

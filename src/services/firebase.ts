@@ -647,13 +647,12 @@ export async function signInWithGoogle() {
         ? String((err as { code?: unknown }).code ?? '')
         : '';
 
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      isStandalonePwaContext()
-    ) {
+    if (shouldRewriteWebPopupError(code)) {
+      const standalone = isStandalonePwaContext();
       const customErr = new Error(
-        'Google Sign-In popup was blocked or is unsupported in this standalone app. Please allow popups or use your standard web browser.',
+        standalone
+          ? 'Google Sign-In popup was blocked or is unsupported in this installed app window. Please allow popups or open Nimat in your standard web browser.'
+          : 'Google Sign-In popup was blocked or is unsupported in this browser. Please allow popups and try again.',
       );
       (customErr as { code?: string }).code = code || 'auth/popup-blocked';
       throw customErr;
@@ -661,6 +660,13 @@ export async function signInWithGoogle() {
 
     throw err;
   }
+}
+
+export function shouldRewriteWebPopupError(code: string): boolean {
+  return (
+    code === 'auth/popup-blocked' ||
+    code === 'auth/operation-not-supported-in-this-environment'
+  );
 }
 
 export async function signOutUser() {

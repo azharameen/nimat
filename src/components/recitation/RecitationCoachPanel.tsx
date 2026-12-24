@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowCounterClockwise,
   ClosedCaptioning,
@@ -33,7 +34,7 @@ import type {
   RecitationPracticeTarget,
   RecitationVoiceName,
 } from '../../types/app';
-import { AlertBanner, Button, SurfaceCard } from '../ui';
+import { AlertBanner, Button, GENTLE_EASE, ShimmerText, StatusDot, SurfaceCard } from '../ui';
 import { RecitationFeedbackReport } from './RecitationFeedbackReport';
 import { RecitationScripturePlate, type RecitationTextDisplayMode } from './RecitationScripturePlate';
 import { RecitationVoiceSettingsPanel } from './RecitationVoiceSettingsPanel';
@@ -777,21 +778,31 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
       </div>
 
       {/* Expandable Voice Persona & Feedback Language Options */}
-      {showVoiceSettings && (
-        <RecitationVoiceSettingsPanel
-          effectiveVoiceName={effectiveVoiceName}
-          effectiveFeedbackLanguage={effectiveFeedbackLanguage}
-          voiceEnabled={voice.enabled}
-          personasCanUse={personas.canUse}
-          bilingualCanUse={bilingual.canUse}
-          premiumMembershipEnabled={catalog.premiumMembershipEnabled}
-          onChangeVoice={(chosen) => updatePreferences({ recitationVoiceName: chosen })}
-          onChangeLanguage={(chosen) =>
-            updatePreferences({ recitationFeedbackLanguage: chosen })
-          }
-          onOpenMembership={openMembershipModal}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {showVoiceSettings && (
+          <m.div
+            key="voice-settings"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: GENTLE_EASE }}
+          >
+            <RecitationVoiceSettingsPanel
+              effectiveVoiceName={effectiveVoiceName}
+              effectiveFeedbackLanguage={effectiveFeedbackLanguage}
+              voiceEnabled={voice.enabled}
+              personasCanUse={personas.canUse}
+              bilingualCanUse={bilingual.canUse}
+              premiumMembershipEnabled={catalog.premiumMembershipEnabled}
+              onChangeVoice={(chosen) => updatePreferences({ recitationVoiceName: chosen })}
+              onChangeLanguage={(chosen) =>
+                updatePreferences({ recitationFeedbackLanguage: chosen })
+              }
+              onOpenMembership={openMembershipModal}
+            />
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* Target Arabic Scripture Plate with Blur-to-Recite Peek & Recitation Pace */}
       <RecitationScripturePlate
@@ -895,15 +906,19 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
               </div>
               <div className="flex items-center gap-2 text-xs text-ink-muted tabular-nums">
                 {phase === 'recording' && (
-                  <span className="inline-block w-2 h-2 rounded-full bg-danger animate-pulse" />
+                  <StatusDot tone="danger" size="sm" live label="Recording active" />
                 )}
-                <span>
-                  {phase === 'recording'
-                    ? `Recording · ${formatDurationSeconds(elapsedSeconds)} / ${formatDurationSeconds(MAX_RECORDING_SECONDS)}`
-                    : phase === 'analyzing'
-                      ? 'Listening carefully to Makharij, Tajweed, and fluency…'
+                {phase === 'analyzing' ? (
+                  <ShimmerText>
+                    Listening carefully to Makharij, Tajweed, and fluency…
+                  </ShimmerText>
+                ) : (
+                  <span>
+                    {phase === 'recording'
+                      ? `Recording · ${formatDurationSeconds(elapsedSeconds)} / ${formatDurationSeconds(MAX_RECORDING_SECONDS)}`
                       : 'Tap to recite aloud in a quiet room'}
-                </span>
+                  </span>
+                )}
               </div>
             </div>
 

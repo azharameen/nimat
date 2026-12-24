@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useMediaQuery } from '../../../hooks/useReusableLogic';
+import { useEscapeKey } from '../../../hooks/useDialogA11y';
+import { useMediaQuery, useOnClickOutside } from '../../../hooks/useReusableLogic';
 import { computePopoverPosition, type PopoverPositionResult } from '../../../utils/formControls';
 import { BottomSheet } from '../BottomSheet';
 
@@ -22,6 +23,8 @@ export interface PopoverSurfaceProps {
   forcePopover?: boolean;
   /** Desktop positioning mode (default 'auto' flips vertically; 'right-bottom' anchors beside a rail/sidebar) */
   placement?: 'auto' | 'right-bottom';
+  /** Override ARIA role on desktop portal container (use 'none' when child owns role='menu') */
+  role?: 'dialog' | 'none';
   children: React.ReactNode;
 }
 
@@ -44,12 +47,21 @@ export const PopoverSurface: React.FC<PopoverSurfaceProps> = ({
   className = '',
   forcePopover = false,
   placement = 'auto',
+  role = 'dialog',
   children,
 }) => {
   const isMobile = useMediaQuery('(max-width: 767px)');
   const useSheet = isMobile && !forcePopover;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<PopoverPositionResult | null>(null);
+
+  const handleCloseAndRestore = useCallback(() => {
+    onClose();
+    anchorRef.current?.focus();
+  }, [onClose, anchorRef]);
+
+  useEscapeKey(open && !useSheet, handleCloseAndRestore);
+  useOnClickOutside([panelRef, anchorRef], onClose, open && !useSheet);
 
   const updatePosition = useCallback(() => {
     const anchor = anchorRef.current;
@@ -89,39 +101,14 @@ export const PopoverSurface: React.FC<PopoverSurfaceProps> = ({
 
   useEffect(() => {
     if (!open || useSheet) return;
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (panelRef.current?.contains(target)) return;
-      if (anchorRef.current?.contains(target)) return;
-      onClose();
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-        anchorRef.current?.focus();
-      }
-    };
-
     const handleRelayout = () => updatePosition();
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleRelayout);
     window.addEventListener('scroll', handleRelayout, true);
-
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleRelayout);
       window.removeEventListener('scroll', handleRelayout, true);
     };
-  }, [open, useSheet, onClose, anchorRef, updatePosition]);
+  }, [open, useSheet, updatePosition]);
 
   if (useSheet) {
     return (
@@ -143,8 +130,8 @@ export const PopoverSurface: React.FC<PopoverSurfaceProps> = ({
   return createPortal(
     <div
       ref={panelRef}
-      role="dialog"
-      aria-label={title}
+      role={role === 'none' ? undefined : role}
+      aria-label={role === 'none' ? undefined : title}
       style={{
         position: 'fixed',
         top: position ? `${position.top}px` : '-9999px',

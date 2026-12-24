@@ -30,11 +30,12 @@ export class ErrorBoundary extends React.Component<
     return { hasError: true, message: displayMsg };
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[Nimat Boundary]:', error);
     void reportWebError({
       source: 'error_boundary',
       error,
+      componentStack: info.componentStack ?? undefined,
     });
   }
 

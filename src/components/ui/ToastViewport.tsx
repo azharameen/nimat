@@ -8,9 +8,9 @@ import {
   X,
   type IconWeight,
 } from '@phosphor-icons/react';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, animate, m, useMotionValue } from 'motion/react';
 import type { ToastItem, ToastVariant } from '../../types/app';
-import { GENTLE_EASE, SERENE_SPRING } from './motionTokens';
+import { SERENE_SPRING } from './motionTokens';
 
 const VARIANT_META: Record<
   ToastVariant,
@@ -46,6 +46,7 @@ const ToastCard: React.FC<{
   const remainingRef = useRef(item.durationMs);
   const startedAtRef = useRef<number>(Date.now());
   const timerRef = useRef<number | null>(null);
+  const progress = useMotionValue(1);
 
   useEffect(() => {
     if (paused) {
@@ -54,20 +55,26 @@ const ToastCard: React.FC<{
         timerRef.current = null;
       }
       remainingRef.current = Math.max(400, remainingRef.current - (Date.now() - startedAtRef.current));
+      progress.stop();
       return;
     }
 
     startedAtRef.current = Date.now();
+    const controls = animate(progress, 0, {
+      duration: remainingRef.current / 1000,
+      ease: 'linear',
+    });
     timerRef.current = window.setTimeout(() => {
       onDismiss(item.id);
     }, remainingRef.current);
 
     return () => {
+      controls.stop();
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
     };
-  }, [item.id, onDismiss, paused]);
+  }, [item.id, onDismiss, paused, progress]);
 
   const meta = VARIANT_META[item.variant];
   const Icon = meta.icon;
@@ -95,7 +102,7 @@ const ToastCard: React.FC<{
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-ink leading-snug">{item.title}</p>
           {item.description && (
-            <p className="mt-0.5 type-micro truncate">{item.description}</p>
+            <p className="mt-0.5 type-micro break-words leading-snug">{item.description}</p>
           )}
         </div>
 
@@ -123,16 +130,10 @@ const ToastCard: React.FC<{
         </div>
       </div>
 
-      {/* Subtle compositor-only auto-dismiss hairline */}
+      {/* Subtle compositor-only auto-dismiss hairline that truly pauses/resumes */}
       <m.div
         aria-hidden="true"
-        initial={{ scaleX: 1 }}
-        animate={{ scaleX: paused ? 1 : 0 }}
-        transition={{
-          duration: paused ? 0 : item.durationMs / 1000,
-          ease: GENTLE_EASE,
-        }}
-        style={{ transformOrigin: 'left center' }}
+        style={{ scaleX: progress, transformOrigin: 'left center' }}
         className={`h-[2px] w-full opacity-55 ${meta.barClass}`}
       />
     </m.div>

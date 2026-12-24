@@ -7,11 +7,21 @@ import WatchKit
 // MARK: - Palette (Serene Emerald & Parchment)
 
 private enum NimatWatchPalette {
-    static let background = Color(red: 0.05, green: 0.14, blue: 0.11)
-    static let surface = Color(red: 0.08, green: 0.21, blue: 0.17)
-    static let emeraldAccent = Color(red: 0.20, green: 0.65, blue: 0.49)
-    static let parchment = Color(red: 0.96, green: 0.93, blue: 0.86)
-    static let parchmentMuted = Color(red: 0.80, green: 0.77, blue: 0.69)
+    private static let tokens = NimatDesignTokens.dark
+    static let background = tokens.canvas
+    static let surface = tokens.surface
+    static let emeraldAccent = tokens.accent
+    static let parchment = tokens.ink
+    static let parchmentMuted = tokens.muted
+}
+
+private enum WatchPrayerTimeParsers {
+    static let all: [DateFormatter] = ["HH:mm", "H:mm", "h:mm a", "hh:mm a"].map { fmt in
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = fmt
+        return df
+    }
 }
 
 // MARK: - Models
@@ -218,12 +228,7 @@ struct PrayerSummaryView: View {
             guard let nowHour = nowComps.hour, let nowMinute = nowComps.minute else { return }
             let dayKey = "\(nowComps.year ?? 0)-\(nowComps.month ?? 0)-\(nowComps.day ?? 0)"
 
-            let parsers: [DateFormatter] = ["HH:mm", "H:mm", "h:mm a", "hh:mm a"].map { fmt in
-                let df = DateFormatter()
-                df.locale = Locale(identifier: "en_US_POSIX")
-                df.dateFormat = fmt
-                return df
-            }
+            let parsers = WatchPrayerTimeParsers.all
 
             if let match = syncManager.prayers.first(where: { item in
                 let clean = item.time.trimmingCharacters(in: .whitespacesAndNewlines)

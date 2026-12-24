@@ -19,6 +19,7 @@ import {
   recordAuthoritativeDailyUsage,
 } from '../entitlementGuard.ts';
 import { scholarRateLimiter } from '../middleware/security.ts';
+import { serverLogger } from '../logger.ts';
 
 const RECITATION_SYSTEM_INSTRUCTION = `You are Ustadha/Ustadh Noor — a warm, patient, certified Ijazah Quran Tajweed and Classical Arabic Hadith recitation teacher.
 You listen closely to a student's audio recording and compare it carefully against the exact expected Arabic text.
@@ -419,7 +420,11 @@ Listen carefully to the attached student audio recording and return the structur
         unavailable:
           'The AI recitation teacher is experiencing brief high demand. Please tap Recite Again in a few seconds.',
       });
-      console.error('[Recitation Tutor Error]:', rawMessage);
+      serverLogger.error('ai_recitation', rawMessage, {
+        method: req.method,
+        route: req.path,
+        statusCode,
+      });
       res.status(statusCode).json({ error: userMessage });
     }
   });
@@ -481,7 +486,11 @@ Listen carefully to the attached student audio recording and return the structur
         usage: updatedUsage,
       });
     } catch (error) {
-      console.error('[Recitation TTS Route Error]:', summarizeUpstreamError(error));
+      serverLogger.error('ai_recitation_tts', summarizeUpstreamError(error), {
+        method: req.method,
+        route: req.path,
+        statusCode: 503,
+      });
       res.status(503).json({ error: 'Teacher voice synthesis is temporarily unavailable.' });
     }
   });

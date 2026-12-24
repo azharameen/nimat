@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, CalendarPlus, CaretDown, Check, Info, Trash, WarningCircle } from '@phosphor-icons/react';
+import { Bell, CalendarPlus, Check, Info, Trash, WarningCircle } from '@phosphor-icons/react';
 import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { useRemoteConfig } from '../../context/RemoteConfigContext';
 import {
@@ -18,6 +18,7 @@ import {
 import {
   BottomSheet,
   Button,
+  Collapsible,
   EmptyState,
   FormField,
   Input,
@@ -25,6 +26,9 @@ import {
   ScrollArea,
   Select,
   SurfaceCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   Textarea,
 } from '../ui';
 
@@ -257,37 +261,24 @@ export const IslamicCalendarEventsSection: React.FC<{
       </div>
 
       {/* Category Filter Tabs */}
-      <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="pb-1">
-        <div className="flex items-center gap-1.5" role="tablist" aria-label="Islamic event categories">
-          {CATEGORY_TABS.map((tab) => {
-            const active = activeCategory === tab.id;
-            const count = categoryCounts[tab.id] ?? 0;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveCategory(tab.id)}
-                className={`min-h-[40px] sm:min-h-[38px] px-3.5 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors ${
-                  active
-                    ? 'bg-accent text-accent-ink shadow-sm'
-                    : 'bg-canvas border border-hairline text-ink-muted hover:text-ink'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`type-micro text-inherit tabular-nums ${
-                    active ? 'text-accent-ink/80' : 'text-ink-muted/75'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </ScrollArea>
+      <Tabs
+        value={activeCategory}
+        onValueChange={setActiveCategory}
+        variant="segmented"
+        className="max-w-full"
+      >
+        <TabsList ariaLabel="Islamic event categories">
+          {CATEGORY_TABS.map((tab) => (
+            <TabsTrigger
+              key={tab.id}
+              value={tab.id}
+              count={categoryCounts[tab.id] ?? 0}
+            >
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {/* Authenticity Note on Prophets' Dates */}
       <div className="flex items-start gap-2 rounded-[var(--ds-radius-inset)] bg-subtle/50 border border-hairline px-3 py-2 type-micro text-ink-body">
@@ -444,31 +435,26 @@ export const IslamicCalendarEventsSection: React.FC<{
                 )}
                 {(event.scholarlyNote || (event.sources && event.sources.length > 0)) && (
                   <div className="mt-2 pt-1.5 border-t border-hairline/70">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedNoteId(expandedNoteId === event.id ? null : event.id)
+                    <Collapsible
+                      open={expandedNoteId === event.id}
+                      onOpenChange={(nextOpen) =>
+                        setExpandedNoteId(nextOpen ? event.id : null)
                       }
-                      aria-expanded={expandedNoteId === event.id}
-                      className="inline-flex items-center gap-1 type-micro font-medium hover:text-ink transition-colors"
+                      trigger={
+                        <span className="type-micro font-medium text-ink-muted hover:text-ink transition-colors">
+                          Scholarly Note &amp; Sources
+                        </span>
+                      }
+                      triggerClassName="py-1"
+                      contentClassName="mt-1.5 space-y-1 type-micro text-ink-body leading-relaxed bg-subtle/45 rounded-[var(--ds-radius-inset)] px-2.5 py-2"
                     >
-                      <CaretDown
-                        className={`w-3 h-3 transition-transform ${
-                          expandedNoteId === event.id ? 'rotate-180' : ''
-                        }`}
-                      />
-                      <span>Scholarly Note &amp; Sources</span>
-                    </button>
-                    {expandedNoteId === event.id && (
-                      <div className="mt-1.5 space-y-1 type-micro text-ink-body leading-relaxed bg-subtle/45 rounded-[var(--ds-radius-inset)] px-2.5 py-2">
-                        {event.scholarlyNote && <p>{event.scholarlyNote}</p>}
-                        {event.sources && event.sources.length > 0 && (
-                          <p className="text-ink-muted font-medium">
-                            Sources: {event.sources.join(' · ')}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      {event.scholarlyNote && <p>{event.scholarlyNote}</p>}
+                      {event.sources && event.sources.length > 0 && (
+                        <p className="text-ink-muted font-medium">
+                          Sources: {event.sources.join(' · ')}
+                        </p>
+                      )}
+                    </Collapsible>
                   </div>
                 )}
               </SurfaceCard>

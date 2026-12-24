@@ -10,6 +10,7 @@ import {
   Sparkle,
   Warning,
 } from '@phosphor-icons/react';
+import { useTimeout } from '../../hooks/useReusableLogic';
 import {
   DEFAULT_SYSTEM_CONFIG,
   fetchSystemConfig,
@@ -64,6 +65,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { schedule: scheduleSavedReset } = useTimeout();
   const [confirmReset, setConfirmReset] = useState(false);
   const [previewCycle, setPreviewCycle] = useState<BillingCycle>('annual');
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
@@ -190,7 +192,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
       await notifyServerPolicyRefresh();
 
       setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
+      scheduleSavedReset(() => setSavedSuccess(false), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to publish subscription catalog');
     } finally {

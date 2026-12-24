@@ -19,6 +19,11 @@ Defined in `src/data/themes.ts` and applied via `[data-theme="..."]` in `src/ind
 | `dark` | Dark | Dark | Comfortable low-light study |
 | `oled` | OLED | Dark | True-black energy-saving night reading |
 
+### Cross-Platform Token Codegen (Web → TV & Watch)
+- `src/data/themes.ts` is the **single source of truth** for all 8 themes across Web/PWA, Desktop, Mobile, Android TV, Wear OS, Apple TV (`tvOS`), and Apple Watch (`watchOS`).
+- Run `npm run tokens:generate` (`scripts/generate-design-tokens.ts`) after modifying any theme color to regenerate `NimatDesignTokens.kt` (Android TV & Wear OS) and `NimatDesignTokens.swift` (tvOS & watchOS).
+- Run `npm run tokens:check` or `npm test` (`tests/designTokensParity.test.ts`) to verify zero drift, zero hardcoded native palette colors, and unified TV verse copy.
+
 ## 3. Semantic Tokens (Use Instead of Hardcoded Colors)
 
 Mapped via `@theme inline` in `src/index.css`:
@@ -28,7 +33,7 @@ Mapped via `@theme inline` in `src/index.css`:
 - Borders: `border-hairline`, `border-hairline-strong`
 - Status: `text-danger`/`border-danger`, `text-warning`/`border-warning`, `text-success`/`border-success`, `text-info`/`border-info`
 - Fixed Hero & Qibla Compass accents: `--ds-hero-bg`, `--ds-hero-ink`, `--ds-hero-ink-muted`, `--ds-hero-gold`, `--ds-hero-cta-bg`, `--ds-hero-cta-ink` (`bg-hero-bg`, `text-hero-ink`, `text-hero-ink-muted`, `text-hero-gold`, `bg-hero-cta-bg`, `text-hero-cta-ink`), `--ds-compass-brass`, `--ds-compass-kaaba`
-- Semantic z-index layers: `--ds-z-sticky` (10), `--ds-z-bar` (20), `--ds-z-chrome` (30), `--ds-z-dock` (35), `--ds-z-overlay` (40), `--ds-z-sheet` (50), `--ds-z-popover` (70), `--ds-z-toast` (100)
+- Semantic z-index layers: `--ds-z-sticky` (10), `--ds-z-bar` (20), `--ds-z-chrome` (30), `--ds-z-dock` (35), `--ds-z-overlay` (40), `--ds-z-sheet` (50), `--ds-z-popover` (70), `--ds-z-tooltip` (80), `--ds-z-toast` (100)
 - Tajweed colors: `--tj-ghunnah`, `--tj-ikhfa`, `--tj-idgham`, `--tj-qalqalah`, `--tj-madd`, `--tj-iqlab`, `--tj-silent`
 - Radii: `--ds-radius-sheet` (24px), `--ds-radius-overlay` (16px), `--ds-radius-card` (16px), `--ds-radius-control` (12px), `--ds-radius-inset` (8px)
 
@@ -60,8 +65,9 @@ Mapped via `@theme inline` in `src/index.css`:
   - Date, Time & Color: `DatePicker` (42-cell Gregorian calendar grid with optional offline Hijri subtitles powered by `getHijriDate`, min/max bounds, `Today`/`Clear`), `TimePicker` (`12h`/`24h`, hour/minute steppers, AM/PM toggle, `:00`/`:15`/`:30`/`:45` presets), `ColorSwatchPicker` (`DEFAULT_NIMAT_SWATCHES`, contrast-aware checks, validated hex input)
   - Adaptive Overlay Core: `PopoverSurface` (shared portal popover + mobile `BottomSheet` shell)
   - Rule: Avoid raw `<select>`, `<table>`, `<a>`, `type="range"`, `type="date"`, `type="time"`, `type="color"`, `type="checkbox"`, `type="radio"`, or `type="number"` outside `src/components/ui/` (the borderless auto-grow chat composer in `AIScholarView.tsx` is the single intentional exception). Use `LinkButton` and `DataTable` instead of raw `<a>` and `<table>`.
-- Actions, Data Display & Feedback: `Button` (`primary` | `secondary` | `ghost` | `danger` | `danger-subtle`), `IconButton`, `LinkButton`, `Badge` (`neutral` | `accent` | `success` | `info` | `gold` | `warning` | `danger`), `FilterChip` (`aria-pressed`, optional `icon`/`count`, `>= 44px` mobile target), `CardHeader`, `InteractiveRow`, `SegmentedTabs`, `AdaptiveActionToolbar`, `AlertBanner`, `EmptyState`, `SkeletonCard`, `ProgressTrack`, `ToastViewport`, `Tooltip`
-- Overlays: `BottomSheet` (mobile sheet + desktop dialog with accessible focus handling), `ConfirmSheet` (standardized destructive / high-impact confirmation built on `BottomSheet`)
+- Actions, Data Display & Feedback: `Button` (`primary` | `secondary` | `ghost` | `danger` | `danger-subtle`), `ButtonGroup` / `ButtonGroupItem`, `IconButton`, `LinkButton`, `CopyButton`, `Badge` (`neutral` | `accent` | `success` | `info` | `gold` | `warning` | `danger`), `FilterChip` (`aria-pressed`, optional `icon`/`count`, `>= 44px` mobile target), `CardHeader`, `InteractiveRow`, `Item`, `Tabs` (`TabsList` / `TabsTrigger` / `TabsContent`, `underline` & `segmented`), `SegmentedTabs`, `Collapsible` / `Accordion` / `AccordionItem`, `Command` kit (`CommandInput` / `CommandList` / `CommandGroup` / `CommandItem` / `CommandEmpty` / `CommandSeparator` / `CommandShortcut`), `Kbd` / `KbdGroup`, `Breadcrumb`, `Stepper`, `Spinner`, `StatusDot` (live-only pulse), `Shimmer` / `ShimmerText` (reduced-motion safe), `AdaptiveActionToolbar`, `AlertBanner`, `EmptyState`, `SkeletonCard`, `ProgressTrack`, `ToastViewport`, `Tooltip`
+- Adaptive Action Overlays: `PopoverSurface`, `DropdownMenu` (`DropdownMenuItem` / `DropdownMenuLabel` / `DropdownMenuSeparator`, portal popover on desktop ↔ swipe `BottomSheet` on mobile), `BottomSheet`, `ConfirmSheet`
+- Reusable Domain-Pure AI Elements (`src/components/ui/ai/`): `ChatContainer`, `ChatScrollToBottom`, `ChatMessage`, `ChatBubble` (`editorial` | `user`), `ChatMessageHeader`, `ChatMessageActions`, `ChatMessageAction`, `PromptGrid`, `PromptGridItem`, `FollowUpList`, `StreamingStatus`, `CitationMarker`, `SourcesPanel`, `PromptComposer` (`PromptComposerAttachments`, `PromptComposerTextarea`, `PromptComposerToolbar`)
 
 ## 6. Responsive, Overflow & Accessibility Standards
 

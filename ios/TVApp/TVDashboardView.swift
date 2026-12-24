@@ -3,13 +3,48 @@ import SwiftUI
 // MARK: - Palette (Serene Emerald & Parchment)
 
 private enum NimatTVPalette {
-    static let backgroundTop = Color(red: 0.04, green: 0.13, blue: 0.10)
-    static let backgroundBottom = Color(red: 0.02, green: 0.08, blue: 0.06)
-    static let surface = Color(red: 0.07, green: 0.20, blue: 0.16)
-    static let surfaceElevated = Color(red: 0.10, green: 0.27, blue: 0.21)
-    static let emeraldAccent = Color(red: 0.24, green: 0.72, blue: 0.54)
-    static let parchment = Color(red: 0.96, green: 0.93, blue: 0.86)
-    static let parchmentMuted = Color(red: 0.80, green: 0.77, blue: 0.69)
+    private static let tokens = NimatDesignTokens.dark
+    static let backgroundTop = tokens.canvas
+    static let backgroundBottom = tokens.canvas
+    static let surface = tokens.surface
+    static let surfaceElevated = tokens.subtle
+    static let emeraldAccent = tokens.accent
+    static let parchment = tokens.ink
+    static let parchmentMuted = tokens.muted
+}
+
+private enum TVFormatterCache {
+    private static let lock = NSLock()
+    private static var clockFormatters: [String: DateFormatter] = [:]
+    private static var dateFormatters: [String: DateFormatter] = [:]
+
+    static func clock(for timeZone: TimeZone) -> DateFormatter {
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = clockFormatters[timeZone.identifier] {
+            return existing
+        }
+        let formatter = DateFormatter()
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        clockFormatters[timeZone.identifier] = formatter
+        return formatter
+    }
+
+    static func date(for timeZone: TimeZone) -> DateFormatter {
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = dateFormatters[timeZone.identifier] {
+            return existing
+        }
+        let formatter = DateFormatter()
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .full
+        formatter.timeStyle = .none
+        dateFormatters[timeZone.identifier] = formatter
+        return formatter
+    }
 }
 
 // MARK: - Models
@@ -261,19 +296,11 @@ struct TVDashboardView: View {
     // MARK: - City Clock Formatters
 
     private func formatCityClock(_ date: Date, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.timeZone = timeZone
-        formatter.dateStyle = .none
-        formatter.timeStyle = .medium
-        return formatter.string(from: date)
+        TVFormatterCache.clock(for: timeZone).string(from: date)
     }
 
     private func formatCityDate(_ date: Date, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.timeZone = timeZone
-        formatter.dateStyle = .full
-        formatter.timeStyle = .none
-        return formatter.string(from: date)
+        TVFormatterCache.date(for: timeZone).string(from: date)
     }
 }
 

@@ -25,6 +25,7 @@ import type { AyahData, QuranBrowseMode, ReadingScript, WordData } from '../../t
 import {
   Button,
   NumberInput,
+  PopoverSurface,
   Tooltip,
 } from '../ui';
 import { type ActiveWordSelection } from './InteractiveArabicText';
@@ -135,7 +136,8 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
   const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const jumpTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const sajdahTriggerRef = useRef<HTMLButtonElement | null>(null);
   const jumpInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -259,28 +261,6 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
     lastReportedPageRef.current = activeVisiblePage;
     onVisiblePageChange?.(activeVisiblePage);
   }, [activeVisiblePage, onVisiblePageChange]);
-
-  useEffect(() => {
-    if (!jumpOpen && !sajdahHintOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setJumpOpen(false);
-        setSajdahHintOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setJumpOpen(false);
-        setSajdahHintOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [jumpOpen, sajdahHintOpen]);
 
   const arabicFontClass = script === 'indopak' ? 'font-indopak' : 'font-uthmani';
   const minLineFont = Math.min(22, arabicFontSize);
@@ -671,37 +651,52 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
           </Tooltip>
 
           {/* Right Floating Page, Juz, Hizb & Sajdah Guidance Toolbar */}
-          <div ref={popoverRef} className="relative pointer-events-auto">
-            {jumpOpen && (
-              <div className="absolute bottom-full right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 mb-2 w-64 rounded-[var(--ds-radius-card)] bg-surface shadow-xl p-3 animate-fade-in">
-                <form onSubmit={handleJumpSubmit} className="space-y-2">
-                  <div className="flex items-center justify-between type-micro">
-                    <span className="font-medium text-ink">Go to Mushaf Page</span>
-                    <span className="tabular-nums">1 – 604</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <NumberInput
-                      surface="canvas"
-                      size="sm"
-                      min={1}
-                      max={604}
-                      value={jumpValue}
-                      onRawChange={setJumpValue}
-                      onValueChange={(next) => setJumpValue(String(next))}
-                      aria-label="Enter Mushaf page number 1 to 604"
-                      className="flex-1 min-w-0"
-                    />
-                    <Button type="submit" variant="primary" size="sm">
-                      Go
-                    </Button>
-                  </div>
-                </form>
-              </div>
-            )}
+          <div className="relative pointer-events-auto">
+            <PopoverSurface
+              open={jumpOpen}
+              onClose={() => setJumpOpen(false)}
+              anchorRef={jumpTriggerRef}
+              title="Go to Mushaf Page"
+              subtitle="Jump directly to any page from 1 to 604"
+              align="end"
+              minWidth={260}
+            >
+              <form onSubmit={handleJumpSubmit} className="p-3 space-y-2">
+                <div className="hidden md:flex items-center justify-between type-micro">
+                  <span className="font-medium text-ink">Go to Mushaf Page</span>
+                  <span className="tabular-nums">1 – 604</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <NumberInput
+                    surface="canvas"
+                    size="sm"
+                    min={1}
+                    max={604}
+                    value={jumpValue}
+                    onRawChange={setJumpValue}
+                    onValueChange={(next) => setJumpValue(String(next))}
+                    aria-label="Enter Mushaf page number 1 to 604"
+                    className="flex-1 min-w-0"
+                  />
+                  <Button type="submit" variant="primary" size="sm">
+                    Go
+                  </Button>
+                </div>
+              </form>
+            </PopoverSurface>
 
-            {sajdahHintOpen && (
-              <div className="absolute bottom-full right-0 mb-2 w-72 sm:w-80 rounded-[var(--ds-radius-card)] bg-surface shadow-xl p-3.5 space-y-2.5 animate-fade-in">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
+            <PopoverSurface
+              open={sajdahHintOpen}
+              onClose={() => setSajdahHintOpen(false)}
+              anchorRef={sajdahTriggerRef}
+              title="Sajdah & Mushaf Guide"
+              subtitle={`${SAJDAH_REGISTRY.length} prostration verses`}
+              align="end"
+              minWidth={288}
+              maxWidthClass="max-w-[340px]"
+            >
+              <div className="p-3.5 space-y-2.5">
+                <div className="hidden md:flex items-center justify-between gap-2 pb-2 border-b border-hairline">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gold/15 text-gold font-serif text-xs font-bold shrink-0">
                       ۩
@@ -751,10 +746,11 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                   </div>
                 </div>
               </div>
-            )}
+            </PopoverSurface>
 
             <div className="min-h-[44px] sm:min-h-[38px] rounded-[var(--ds-radius-control)] bg-surface/95 backdrop-blur-md shadow-lg inline-flex items-center overflow-hidden">
               <button
+                ref={jumpTriggerRef}
                 type="button"
                 onClick={() => {
                   setSajdahHintOpen(false);
@@ -811,6 +807,7 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
                   side="top"
                 >
                   <button
+                    ref={sajdahTriggerRef}
                     type="button"
                     onClick={() => {
                       setJumpOpen(false);

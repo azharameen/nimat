@@ -1,6 +1,6 @@
 import React, { useId, useRef } from 'react';
 import { ArrowSquareOut, type IconWeight } from '@phosphor-icons/react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { SERENE_SPRING } from './motionTokens';
 import { ScrollArea } from './ScrollArea';
 import { Tooltip } from './Tooltip';
@@ -85,7 +85,7 @@ export function SegmentedTabs<T extends string>({
               } ${active ? 'text-accent' : 'text-ink-muted hover:text-ink'}`}
             >
               {active && (
-                <motion.span
+                <m.span
                   layoutId={`seg-active-${layoutGroupId}`}
                   transition={SERENE_SPRING}
                   className="absolute inset-0 rounded-[var(--ds-radius-inset)] bg-surface shadow-xs"

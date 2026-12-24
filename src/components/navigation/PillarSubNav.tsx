@@ -19,6 +19,27 @@ const BACK_BUTTON_CLASS =
 const SUBNAV_BAR_CLASS =
   'mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0';
 
+function handleTabListKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+  const buttons = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'),
+  );
+  if (buttons.length === 0) return;
+  const currentIdx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (currentIdx === -1) return;
+
+  let nextIdx: number | null = null;
+  if (event.key === 'ArrowRight') nextIdx = (currentIdx + 1) % buttons.length;
+  else if (event.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + buttons.length) % buttons.length;
+  else if (event.key === 'Home') nextIdx = 0;
+  else if (event.key === 'End') nextIdx = buttons.length - 1;
+
+  if (nextIdx !== null) {
+    event.preventDefault();
+    buttons[nextIdx].focus();
+    buttons[nextIdx].click();
+  }
+}
+
 export interface HubStudyBarProps {
   active: HubStudyTab;
   onBackToHub: () => void;
@@ -65,6 +86,7 @@ export const HubStudyBar: React.FC<HubStudyBarProps> = ({
   <div
     role="tablist"
     aria-label="Hub Study sections"
+    onKeyDown={handleTabListKeyDown}
     className={SUBNAV_BAR_CLASS}
   >
     <Tooltip content="Back to Hub overview" side="bottom">
@@ -88,8 +110,9 @@ export const HubStudyBar: React.FC<HubStudyBarProps> = ({
             type="button"
             role="tab"
             aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => onSelect(item.id)}
-            className={`w-full min-h-[40px] px-2.5 sm:px-3.5 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] ${
+            className={`w-full min-h-[40px] px-2.5 sm:px-3.5 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
                 ? 'bg-accent text-accent-ink'
                 : 'text-ink-muted hover:bg-subtle hover:text-ink'
@@ -140,6 +163,7 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
   <div
     role="tablist"
     aria-label="Hub Practice sections"
+    onKeyDown={handleTabListKeyDown}
     className={SUBNAV_BAR_CLASS}
   >
     <Tooltip content="Back to Hub overview" side="bottom">
@@ -167,8 +191,9 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
             type="button"
             role="tab"
             aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => onSelect(item.id)}
-            className={`w-full min-h-[40px] px-3 sm:px-4 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] ${
+            className={`w-full min-h-[40px] px-3 sm:px-4 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
                 ? 'bg-accent text-accent-ink'
                 : 'text-ink-muted hover:bg-subtle hover:text-ink'

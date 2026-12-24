@@ -39,6 +39,7 @@ import {
   SectionHeading,
   SegmentedTabs,
   Select,
+  Spinner,
   SurfaceCard,
 } from '../ui';
 
@@ -624,7 +625,11 @@ export const UserGrantsConsole: React.FC = () => {
               ]}
             />
             <Button variant="secondary" size="sm" onClick={() => void loadRecords()} disabled={loading}>
-              <ArrowClockwise className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              {loading ? (
+                <Spinner size="xs" label="Refreshing entitlement records" />
+              ) : (
+                <ArrowClockwise className="w-3.5 h-3.5" />
+              )}
               <span>Refresh</span>
             </Button>
           </div>

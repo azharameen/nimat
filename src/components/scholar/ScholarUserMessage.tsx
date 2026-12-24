@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
-import {
-  BookOpen,
-  Check,
-  Copy,
-  FileText,
-  Image as ImageIcon,
-  User,
-} from '@phosphor-icons/react';
+import { BookOpen, FileText, Image as ImageIcon } from '@phosphor-icons/react';
 import type { ScholarMessage } from '../../types/navigation';
-import { BottomSheet, Tooltip } from '../ui';
-import { MADHHAB_CONFIG, DEPTH_CONFIG } from './types';
+import {
+  BottomSheet,
+  ChatBubble,
+  ChatMessage,
+  CopyButton,
+  MetaLine,
+} from '../ui';
+import { DEPTH_CONFIG, MADHHAB_CONFIG } from './types';
 
 export interface ScholarUserMessageProps {
   message: ScholarMessage;
@@ -22,19 +21,7 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
   onOpenVerse,
   onCopySuccess,
 }) => {
-  const [copied, setCopied] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(message.content);
-      setCopied(true);
-      onCopySuccess?.();
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Ignore
-    }
-  };
 
   const madhhabLabel = message.contextSettings?.madhhab
     ? MADHHAB_CONFIG.find((m) => m.id === message.contextSettings?.madhhab)?.shortLabel
@@ -44,65 +31,29 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
     ? DEPTH_CONFIG.find((d) => d.id === message.contextSettings?.depth)?.shortLabel
     : null;
 
+  const metaItems = [
+    message.contextLabel || null,
+    madhhabLabel && message.contextSettings?.madhhab !== 'balanced' ? madhhabLabel : null,
+    depthLabel && message.contextSettings?.depth === 'deep' ? depthLabel : null,
+  ].filter(Boolean);
+
   return (
-    <div className="flex flex-col items-end space-y-1.5 max-w-[92%] sm:max-w-xl ml-auto">
-      {/* User Message Bubble */}
-      <div className="w-full rounded-[var(--ds-radius-card)] rounded-br-xs border border-accent/30 bg-accent/10 p-3.5 sm:p-4 text-ink shadow-xs">
-        {/* Header: User label & Context tags */}
-        <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-accent/20 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold text-accent truncate">
-            <User className="w-3.5 h-3.5 shrink-0" weight="bold" />
-            <span>You</span>
-            {message.contextLabel && (
-              <>
-                <span className="text-ink-muted">·</span>
-                <span className="text-ink truncate">{message.contextLabel}</span>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {madhhabLabel && (
-              <span className="type-micro font-medium px-1.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-accent/15 text-accent border border-accent/25">
-                {madhhabLabel}
-              </span>
-            )}
-            {depthLabel && (
-              <span className="type-micro font-medium px-1.5 py-0.5 rounded-[var(--ds-radius-inset)] bg-subtle text-ink-muted border border-hairline">
-                {depthLabel}
-              </span>
-            )}
-            <Tooltip content="Copy your question" side="top">
-              <button
-                type="button"
-                onClick={() => void handleCopy()}
-                aria-label="Copy message text"
-                className="w-7 h-7 flex items-center justify-center rounded-[var(--ds-radius-control)] text-ink-muted hover:text-ink hover:bg-accent/20 transition-colors"
-              >
-                {copied ? (
-                  <Check className="w-3.5 h-3.5 text-accent" weight="bold" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </Tooltip>
-          </div>
-        </div>
-
-        {/* Attached Scripture Context Pill */}
+    <ChatMessage role="user" align="end" className="w-full group">
+      <ChatBubble variant="user" className="space-y-2">
+        {/* Attached Scripture References */}
         {message.attachments?.some((a) => a.type === 'scripture') && (
-          <div className="mb-2.5 space-y-1.5">
+          <div className="space-y-1.5">
             {message.attachments
               .filter((a) => a.type === 'scripture')
               .map((att) => (
                 <div
                   key={att.id}
-                  className="rounded-[var(--ds-radius-inset)] bg-surface border border-accent/30 p-2.5 text-xs space-y-1"
+                  className="rounded-[var(--ds-radius-inset)] bg-surface border border-hairline px-2.5 py-2 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2 font-medium text-accent">
-                    <span className="inline-flex items-center gap-1">
-                      <BookOpen className="w-3.5 h-3.5 shrink-0" weight="duotone" />
-                      <span>{att.name}</span>
+                    <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" weight="duotone" aria-hidden="true" />
+                      <span className="truncate">{att.name}</span>
                     </span>
                     {att.scriptureRef && onOpenVerse && (
                       <button
@@ -113,9 +64,9 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
                             att.scriptureRef!.ayahNumber,
                           )
                         }
-                        className="type-micro text-accent underline hover:opacity-85"
+                        className="type-micro text-accent underline hover:opacity-85 shrink-0"
                       >
-                        View in Quran
+                        Open
                       </button>
                     )}
                   </div>
@@ -131,32 +82,36 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
 
         {/* Attached Images */}
         {message.attachments?.some((a) => a.type === 'image') && (
-          <div className="mb-2.5 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {message.attachments
               .filter((a) => a.type === 'image')
-              .map((att) => (
-                <button
-                  key={att.id}
-                  type="button"
-                  onClick={() => setSelectedImage(att.previewUrl || `data:${att.mimeType || 'image/jpeg'};base64,${att.data}`)}
-                  className="group relative rounded-[var(--ds-radius-inset)] overflow-hidden border border-hairline hover:border-accent transition-all"
-                >
-                  <img
-                    src={att.previewUrl || `data:${att.mimeType || 'image/jpeg'};base64,${att.data}`}
-                    alt={att.name}
-                    className="w-20 h-20 sm:w-24 sm:h-24 object-cover"
-                  />
-                  <div className="absolute inset-0 bg-ink/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                    <ImageIcon className="w-5 h-5 text-surface" weight="bold" />
-                  </div>
-                </button>
-              ))}
+              .map((att) => {
+                const src =
+                  att.previewUrl || `data:${att.mimeType || 'image/jpeg'};base64,${att.data}`;
+                return (
+                  <button
+                    key={att.id}
+                    type="button"
+                    onClick={() => setSelectedImage(src)}
+                    className="group/img relative rounded-[var(--ds-radius-inset)] overflow-hidden border border-hairline hover:border-accent transition-colors"
+                  >
+                    <img
+                      src={src}
+                      alt={att.name}
+                      className="w-20 h-20 sm:w-24 sm:h-24 object-cover"
+                    />
+                    <span className="absolute inset-0 bg-ink/25 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity">
+                      <ImageIcon className="w-5 h-5 text-canvas" weight="bold" aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              })}
           </div>
         )}
 
         {/* Attached Text Documents */}
         {message.attachments?.some((a) => a.type === 'document') && (
-          <div className="mb-2.5 space-y-1.5">
+          <div className="space-y-1.5">
             {message.attachments
               .filter((a) => a.type === 'document')
               .map((att) => (
@@ -164,7 +119,7 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
                   key={att.id}
                   className="rounded-[var(--ds-radius-inset)] bg-surface border border-hairline px-2.5 py-1.5 flex items-center gap-2 text-xs text-ink"
                 >
-                  <FileText className="w-4 h-4 text-accent shrink-0" weight="duotone" />
+                  <FileText className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" aria-hidden="true" />
                   <span className="font-medium truncate flex-1">{att.name}</span>
                   {att.sizeBytes && (
                     <span className="type-micro text-ink-muted shrink-0 tabular-nums">
@@ -176,13 +131,22 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
           </div>
         )}
 
-        {/* User Prompt Text */}
         <p className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words">
           {message.content}
         </p>
+      </ChatBubble>
+
+      <div className="mt-1 flex items-center justify-end gap-2 px-1">
+        {metaItems.length > 0 && <MetaLine items={metaItems} size="micro" />}
+        <CopyButton
+          value={message.content}
+          size="xs"
+          tooltip="Copy your question"
+          onCopied={onCopySuccess}
+          className="opacity-70 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+        />
       </div>
 
-      {/* Image Modal Lightbox via shared BottomSheet primitive */}
       <BottomSheet
         open={Boolean(selectedImage)}
         onClose={() => setSelectedImage(null)}
@@ -200,6 +164,6 @@ export const ScholarUserMessage: React.FC<ScholarUserMessageProps> = ({
           )}
         </div>
       </BottomSheet>
-    </div>
+    </ChatMessage>
   );
 };

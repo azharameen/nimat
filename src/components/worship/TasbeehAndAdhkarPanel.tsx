@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowCounterClockwise, Check } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { DAILY_ADHKAR, DHIKR_PRESETS } from '../../data/islamicKnowledge';
 import { triggerNativeHaptic } from '../../services/nativePlatform';
 import type { DailyDhikrStat } from '../../types/app';
@@ -117,7 +117,7 @@ export const TasbeehAndAdhkarPanel: React.FC<TasbeehAndAdhkarPanelProps> = ({
         </p>
         <p className="mt-0.5 text-xs elder-body text-ink-muted max-w-md">{activePreset.meaning}</p>
 
-        <motion.button
+        <m.button
           type="button"
           onClick={handleTapTasbeeh}
           whileTap={{ scale: 0.965 }}
@@ -127,7 +127,7 @@ export const TasbeehAndAdhkarPanel: React.FC<TasbeehAndAdhkarPanelProps> = ({
         >
           <AnimatePresence>
             {ripples.map((id) => (
-              <motion.span
+              <m.span
                 key={id}
                 aria-hidden="true"
                 initial={{ scale: 0.72, opacity: 0.36 }}
@@ -144,7 +144,7 @@ export const TasbeehAndAdhkarPanel: React.FC<TasbeehAndAdhkarPanelProps> = ({
             ))}
           </AnimatePresence>
 
-          <motion.span
+          <m.span
             aria-hidden="true"
             animate={{
               opacity: celebratingMilestone ? 1 : 0,
@@ -185,7 +185,7 @@ export const TasbeehAndAdhkarPanel: React.FC<TasbeehAndAdhkarPanelProps> = ({
             />
           </svg>
           <div className="absolute inset-0 z-[var(--ds-z-sticky)] flex flex-col items-center justify-center">
-            <motion.span
+            <m.span
               key={currentPresetCount}
               initial={{ scale: 0.9, opacity: 0.72 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -193,12 +193,12 @@ export const TasbeehAndAdhkarPanel: React.FC<TasbeehAndAdhkarPanelProps> = ({
               className="font-display text-5xl font-semibold tabular-nums text-ink"
             >
               {currentPresetCount}
-            </motion.span>
+            </m.span>
             <span className="mt-1 type-micro">
               Target {customTarget} · Tap circle
             </span>
           </div>
-        </motion.button>
+        </m.button>
 
         <div className="mt-4 w-full flex items-center justify-between gap-2 pt-2">
           <div className="flex items-center gap-1.5">

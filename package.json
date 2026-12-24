@@ -15,7 +15,9 @@
     "build:native": "tsx scripts/build-native.ts",
     "build:capacitor": "tsx scripts/build-capacitor.ts",
     "build:mobile:debug": "tsx scripts/build-mobile-firebase.ts --mode=debug",
-    "build:mobile:release": "tsx scripts/build-mobile-firebase.ts --mode=release"
+    "build:mobile:release": "tsx scripts/build-mobile-firebase.ts --mode=release",
+    "tokens:generate": "tsx scripts/generate-design-tokens.ts",
+    "tokens:check": "tsx scripts/generate-design-tokens.ts --check"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^9.0.0",

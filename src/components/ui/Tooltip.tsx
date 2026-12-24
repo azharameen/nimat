@@ -184,7 +184,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
                   position: 'fixed',
                   top: coords.top,
                   left: coords.left,
-                  zIndex: 80,
+                  zIndex: 'var(--ds-z-tooltip)',
                   pointerEvents: 'none',
                 }}
               >

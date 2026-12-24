@@ -11,6 +11,7 @@ import { registerAiRecitationRoutes } from './server/routes/aiRecitation.ts';
 import { registerAiScholarRoutes } from './server/routes/aiScholar.ts';
 import { registerHealthAndAdminRoutes } from './server/routes/healthAndAdmin.ts';
 import { registerTvPairingRoutes } from './server/tvPairing.ts';
+import { serverLogger } from './server/logger.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,7 +58,11 @@ async function createServer() {
     }
 
     if (req.path.startsWith('/api/')) {
-      console.error('[API Error Middleware]:', err instanceof Error ? err.message : String(err));
+      serverLogger.error('api_middleware', err instanceof Error ? err.message : String(err), {
+        method: req.method,
+        route: req.path,
+        statusCode: 500,
+      });
       if (!res.headersSent) {
         res.status(500).json({ error: 'An unexpected server error occurred.' });
       }
@@ -127,6 +132,6 @@ async function createServer() {
 }
 
 createServer().catch((err) => {
-  console.error('Failed to start server:', err);
+  serverLogger.error('server_startup', err instanceof Error ? err.message : String(err));
   process.exit(1);
 });

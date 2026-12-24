@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, DownloadSimple, ShareNetwork } from '@phosphor-icons/react';
-import { useApp } from '../context/AppContext';
-import { THEME_MAP } from '../data/themes';
+import { DownloadSimple, ShareNetwork } from '@phosphor-icons/react';
+import { useAppPreferences, useModals, useToasts } from '../context/AppContext';
+import { THEME_MAP, type ThemePaletteSpec } from '../data/themes';
 import { isNativeCapacitor, shareNativeText } from '../services/nativePlatform';
 import type { ShareableScripture, ThemeMode } from '../types/app';
-import { BottomSheet } from './ui/BottomSheet';
-import { BrandMark } from './ui/BrandMark';
-import { AtmosphereThemePicker, Button } from './ui/Primitives';
+import { AtmosphereThemePicker, BottomSheet, BrandMark, Button, CopyButton } from './ui';
 
 function mixHexColors(hexA: string, weightA: number, hexB: string): string {
   const parse = (hex: string): [number, number, number] => {
@@ -40,9 +38,12 @@ function drawBrandMark(
   cx: number,
   cy: number,
   size: number,
-  accentColor: string,
-  goldColor: string,
+  palette: ThemePaletteSpec,
+  isDark: boolean,
 ): void {
+  const accentColor = palette.accent;
+  const goldColor = palette.gold;
+  const lightBase = isDark ? palette.ink : palette.surface;
   const scale = size / 512;
   ctx.save();
   ctx.translate(cx, cy);
@@ -93,29 +94,29 @@ function drawBrandMark(
   ctx.globalAlpha = 1;
 
   // Secondary curved page-rim bevel
-  ctx.fillStyle = mixHexColors(goldColor, 0.62, '#FAF5E8');
+  ctx.fillStyle = mixHexColors(goldColor, 0.62, lightBase);
   ctx.fill(
     new Path2D(
       'M 122 248 C 170 240 216 258 256 300 L 256 310 C 216 270 172 254 126 260 Z',
     ),
   );
-  ctx.fillStyle = mixHexColors(goldColor, 0.48, '#FAF5E8');
+  ctx.fillStyle = mixHexColors(goldColor, 0.48, lightBase);
   ctx.fill(
     new Path2D(
       'M 390 248 C 342 240 296 258 256 300 L 256 310 C 296 270 340 254 386 260 Z',
     ),
   );
 
-  // Left open page — illuminated brighter jade-mint
-  ctx.fillStyle = mixHexColors(accentColor, 0.4, '#CBEBE0');
+  // Left open page — illuminated brighter jade-mint derived from theme tokens
+  ctx.fillStyle = mixHexColors(accentColor, 0.34, lightBase);
   ctx.fill(
     new Path2D(
       'M 256 196 C 232 166 208 156 184 158 C 158 186 138 216 122 248 C 172 238 218 258 256 300 Z',
     ),
   );
 
-  // Right open page — shaded deeper sanctuary jade
-  ctx.fillStyle = mixHexColors(accentColor, 0.68, '#9DD9C4');
+  // Right open page — shaded deeper sanctuary jade derived from theme tokens
+  ctx.fillStyle = mixHexColors(accentColor, 0.62, lightBase);
   ctx.fill(
     new Path2D(
       'M 256 196 C 280 166 304 156 328 158 C 354 186 374 216 390 248 C 340 238 294 258 256 300 Z',
@@ -183,7 +184,9 @@ async function renderShareCardBlob(
 
   const W = 1080;
   const H = 1350;
-  const palette = (THEME_MAP[theme] ?? THEME_MAP.mushaf).palette;
+  const themeDef = THEME_MAP[theme] ?? THEME_MAP.mushaf;
+  const palette = themeDef.palette;
+  const isDark = themeDef.polarity === 'dark';
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -216,7 +219,7 @@ async function renderShareCardBlob(
   // 3. Top Nimat Brand Emblem
   const cx = W / 2;
   const sealY = 166;
-  drawBrandMark(ctx, cx, sealY, 80, palette.accent, palette.gold);
+  drawBrandMark(ctx, cx, sealY, 80, palette, isDark);
 
   // Flanking brass hairlines
   ctx.strokeStyle = palette.border;
@@ -312,8 +315,8 @@ async function renderShareCardBlob(
     footerStartX + footerSealSize / 2,
     H - 110,
     footerSealSize,
-    palette.accent,
-    palette.gold,
+    palette,
+    isDark,
   );
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.muted;
@@ -329,15 +332,16 @@ async function renderShareCardBlob(
 }
 
 export const ShareCardSheet: React.FC = () => {
-  const { activeShare, closeShareCard, effectiveTheme, showToast } = useApp();
+  const { activeShare, setActiveShare } = useModals();
+  const { effectiveTheme } = useAppPreferences();
+  const { showToast } = useToasts();
+  const closeShareCard = () => setActiveShare(null);
   const [cardTheme, setCardTheme] = useState<ThemeMode>(effectiveTheme);
-  const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     if (activeShare) {
       setCardTheme(effectiveTheme);
-      setCopied(false);
     }
   }, [activeShare, effectiveTheme]);
 
@@ -354,18 +358,6 @@ export const ShareCardSheet: React.FC = () => {
       `— ${item.citation}${item.subtitle ? ` (${item.subtitle})` : ''}`,
     ];
     return lines.join('\n');
-  };
-
-  const handleCopyText = async () => {
-    if (!activeShare) return;
-    try {
-      await navigator.clipboard.writeText(formatShareText(activeShare));
-      setCopied(true);
-      showToast('Copied scripture with citation');
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      showToast('Could not access clipboard on this browser.');
-    }
   };
 
   const handleDownloadPng = async () => {
@@ -439,10 +431,17 @@ export const ShareCardSheet: React.FC = () => {
       desktopVariant="dialog"
       footer={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="md" onClick={handleCopyText} className="flex-1 min-w-[120px]">
-            {copied ? <Check className="w-4 h-4 text-accent" /> : <Copy className="w-4 h-4" />}
-            {copied ? 'Copied' : 'Copy Text'}
-          </Button>
+          <CopyButton
+            value={activeShare ? formatShareText(activeShare) : ''}
+            label="Copy Text"
+            copiedLabel="Copied"
+            variant="subtle"
+            size="md"
+            disabled={!activeShare}
+            className="flex-1 min-w-[120px]"
+            onCopied={() => showToast('Copied scripture with citation')}
+            onCopyError={() => showToast('Could not access clipboard on this browser.')}
+          />
           <Button
             variant="primary"
             size="md"

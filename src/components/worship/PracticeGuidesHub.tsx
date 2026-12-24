@@ -20,7 +20,16 @@ import type {
   MadhhabFilter,
 } from '../../types/app';
 import { consumePendingGuideTarget } from '../../utils/islamicContentHelpers';
-import { Button, ScrollArea, SearchBar, SegmentedTabs, SurfaceCard } from '../ui';
+import {
+  Button,
+  ScrollArea,
+  SearchBar,
+  SegmentedTabs,
+  SurfaceCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '../ui';
 
 const CATEGORY_OPTIONS: ReadonlyArray<{ id: 'all' | GuideCategoryId; label: string }> = [
   { id: 'all', label: 'All Guides (9)' },
@@ -172,29 +181,20 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
     <div className="space-y-4">
       {/* Category & Search Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="min-w-0 pb-1">
-          <div className="flex items-center gap-1.5" role="tablist" aria-label="Guide categories">
-            {CATEGORY_OPTIONS.map((opt) => {
-              const active = categoryFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setCategoryFilter(opt.id)}
-                  className={`min-h-[40px] sm:min-h-[38px] px-3.5 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                    active
-                      ? 'bg-accent text-accent-ink border-transparent'
-                      : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </ScrollArea>
+        <Tabs
+          value={categoryFilter}
+          onValueChange={(val) => setCategoryFilter(val as 'all' | GuideCategoryId)}
+          variant="segmented"
+          className="min-w-0"
+        >
+          <TabsList ariaLabel="Guide categories">
+            {CATEGORY_OPTIONS.map((opt) => (
+              <TabsTrigger key={opt.id} value={opt.id}>
+                {opt.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
         <SearchBar
           value={query}

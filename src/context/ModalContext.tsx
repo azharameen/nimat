@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import type { RecitationPracticeTarget, ShareableScripture } from '../types/app';
 
 export interface ModalContextValue {
   membershipModalOpen: boolean;
@@ -11,6 +12,10 @@ export interface ModalContextValue {
   setShortcutsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   locationModalOpen: boolean;
   setLocationModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  activeShare: ShareableScripture | null;
+  setActiveShare: React.Dispatch<React.SetStateAction<ShareableScripture | null>>;
+  activeRecitationTarget: RecitationPracticeTarget | null;
+  setActiveRecitationTarget: React.Dispatch<React.SetStateAction<RecitationPracticeTarget | null>>;
 }
 
 const ModalContext = createContext<ModalContextValue | null>(null);
@@ -23,6 +28,9 @@ export const ModalProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [activeShare, setActiveShare] = useState<ShareableScripture | null>(null);
+  const [activeRecitationTarget, setActiveRecitationTarget] =
+    useState<RecitationPracticeTarget | null>(null);
 
   const value = useMemo<ModalContextValue>(
     () => ({
@@ -36,6 +44,10 @@ export const ModalProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setShortcutsModalOpen,
       locationModalOpen,
       setLocationModalOpen,
+      activeShare,
+      setActiveShare,
+      activeRecitationTarget,
+      setActiveRecitationTarget,
     }),
     [
       membershipModalOpen,
@@ -43,6 +55,8 @@ export const ModalProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       commandPaletteOpen,
       shortcutsModalOpen,
       locationModalOpen,
+      activeShare,
+      activeRecitationTarget,
     ],
   );
 

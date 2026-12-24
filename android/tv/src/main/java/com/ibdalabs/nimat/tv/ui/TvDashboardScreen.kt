@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,13 +44,14 @@ import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val SanctuaryBackground = Color(0xFF0B1210)
-private val SanctuaryCard = Color(0xFF14211C)
-private val SanctuaryEmerald = Color(0xFF1D9A72)
-private val SanctuaryEmeraldDeep = Color(0xFF0F5C45)
-private val ParchmentInk = Color(0xFFF7EFDB)
-private val ParchmentMuted = Color(0xFFB8B2A1)
-private val CardBorderSubtle = Color(0xFF23382F)
+private val TvTheme = NimatDesignTokens.Dark
+private val SanctuaryBackground = TvTheme.canvas
+private val SanctuaryCard = TvTheme.surface
+private val SanctuaryEmerald = TvTheme.accent
+private val SanctuaryEmeraldDeep = TvTheme.subtle
+private val ParchmentInk = TvTheme.ink
+private val ParchmentMuted = TvTheme.muted
+private val CardBorderSubtle = TvTheme.border
 
 @Composable
 fun TvDashboardScreen(
@@ -96,7 +98,7 @@ fun TvDashboardScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(SanctuaryBackground, Color(0xFF0E1814), SanctuaryBackground)
+                    colors = listOf(SanctuaryBackground, SanctuaryCard, SanctuaryBackground)
                 )
             )
             .padding(horizontal = 56.dp, vertical = 30.dp)
@@ -197,15 +199,21 @@ fun TvDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "“Verily, in the remembrance of Allah do hearts find rest.”",
+                    text = "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
                     color = ParchmentInk,
-                    fontSize = 19.sp,
+                    fontSize = 24.sp,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "“Unquestionably, by the remembrance of Allah hearts are assured.”",
+                    color = ParchmentMuted,
+                    fontSize = 18.sp,
                     fontStyle = FontStyle.Italic,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     text = "Surah Ar-Ra'd 13:28",
-                    color = ParchmentMuted,
+                    color = SanctuaryEmerald,
                     fontSize = 13.sp,
                     letterSpacing = 0.6.sp
                 )
@@ -232,7 +240,7 @@ private fun CitySwitcherBar(
                 shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isSelected) SanctuaryEmeraldDeep else SanctuaryCard,
-                    focusedContainerColor = Color(0xFF194B3A),
+                    focusedContainerColor = lerp(SanctuaryEmeraldDeep, SanctuaryEmerald, 0.28f),
                     contentColor = ParchmentInk,
                     focusedContentColor = ParchmentInk
                 ),
@@ -274,7 +282,7 @@ private fun NextSalahHeroCard(
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(20.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = SanctuaryEmeraldDeep,
-            focusedContainerColor = Color(0xFF137054),
+            focusedContainerColor = lerp(SanctuaryEmeraldDeep, SanctuaryEmerald, 0.34f),
             contentColor = ParchmentInk,
             focusedContentColor = ParchmentInk
         ),
@@ -354,8 +362,8 @@ private fun PrayerTimeCard(
     modifier: Modifier = Modifier
 ) {
     val baseColor = when {
-        isNext -> Color(0xFF183028)
-        isSelected -> Color(0xFF192B24)
+        isNext -> lerp(SanctuaryCard, SanctuaryEmerald, 0.14f)
+        isSelected -> SanctuaryEmeraldDeep
         else -> SanctuaryCard
     }
 
@@ -364,7 +372,7 @@ private fun PrayerTimeCard(
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = baseColor,
-            focusedContainerColor = Color(0xFF1C352C),
+            focusedContainerColor = lerp(SanctuaryEmeraldDeep, SanctuaryEmerald, 0.22f),
             contentColor = ParchmentInk,
             focusedContentColor = ParchmentInk
         ),

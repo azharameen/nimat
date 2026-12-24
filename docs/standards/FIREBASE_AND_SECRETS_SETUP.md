@@ -66,9 +66,13 @@ Configure these under **GitHub Repository → Settings → Environments**. Names
 | Type | Exact Name | Where to Find / Generate Value |
 | --- | --- | --- |
 | **Variable** | `ENABLE_ANDROID_APPDIST` | Set to `true` (set `false` anytime to pause `main` debug APK builds). |
+| **Variable** | `VITE_FIREBASE_MEASUREMENT_ID` | Optional GA4 measurement ID (e.g. `G-EP5ZW8QXFR`) to activate JS Analytics on dev Web/Android/Desktop builds. |
+| **Variable** | `VITE_DESKTOP_GOOGLE_CLIENT_ID` | Google Cloud **Desktop App** OAuth Client ID for Tauri system-browser PKCE sign-in. |
+| **Secret** | `ANDROID_DEBUG_KEYSTORE_BASE64` | Base64 of your **persistent local debug keystore** (`~/.android/debug.keystore`) whose SHA-1 is registered under `com.ibdalabs.nimat.debug`. **Required** so CI does not generate a random ephemeral SHA-1 causing `[16] Account reauth failed`. |
 | **Secret** | `GOOGLE_SERVICES_JSON_BASE64` | Base64 of `android/app/google-services.json` (contains both `com.ibdalabs.nimat` and `.debug`). |
 | **Secret** | `FIREBASE_APP_DIST_APP_ID_DEV` | Firebase Console → Project Settings → Your apps → **`com.ibdalabs.nimat.debug`** → **App ID** (`1:678270213339:android:...`). |
 | **Secret** | `FIREBASE_SERVICE_ACCOUNT_DEV` | **Raw JSON** key of dedicated service account **`github-actions-appdist-dev`** (see Section 3C below). |
+| **Secret** *(Desktop — optional)* | `NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET` | Only needed if Google's token endpoint returns `client_secret is missing` for your Desktop App OAuth client. |
 
 ### B. `production` Environment (used by `deploy-prod.yml` & `release-multiplatform.yml` on `release` / `v*`)
 
@@ -76,14 +80,16 @@ Configure these under **GitHub Repository → Settings → Environments**. Names
 | --- | --- | --- |
 | **Variable** | `VITE_API_BASE_URL` | **`https://nimat-678270213339.asia-southeast1.run.app`** *(live production Cloud Run / App Hosting URL)*. Also add this origin to `ALLOWED_ORIGINS` if serving web from a custom domain. |
 | **Variable** | `VITE_FIREBASE_MEASUREMENT_ID` | **`G-EP5ZW8QXFR`** *(from Firebase Console → `nimat-web` → Analytics Measurement ID; use Variables, not Secrets, since it is public)*. |
+| **Variable** | `VITE_DESKTOP_GOOGLE_CLIENT_ID` | Google Cloud **Desktop App** OAuth Client ID for Tauri release builds. |
 | **Secret** | `VITE_FIREBASE_APP_ID` | Firebase Console → Project Settings → Your apps → **`nimat-web`** Web app → **App ID** (`1:678270213339:web:...`). |
 | **Secret** | `FIREBASE_SERVICE_ACCOUNT_PROD` | **Raw JSON** key of dedicated service account **`github-actions-firestore-prod`** (see Section 3C below). |
 | **Secret** | `GOOGLE_SERVICES_JSON_BASE64` | Base64 of `android/app/google-services.json` (same file as dev). |
-| **Secret** | `ANDROID_KEYSTORE_BASE64` | Base64 of your new `com.ibdalabs.nimat` upload keystore (`.jks` / `.keystore`). **Back up offline in a password manager!** |
+| **Secret** | `ANDROID_KEYSTORE_BASE64` | Base64 of your new `com.ibdalabs.nimat` upload keystore (`.jks` / `.keystore`). **Keep strictly in `production` (never copy to `development`) and back up offline in a password manager!** |
 | **Secret** | `ANDROID_KEYSTORE_PASSWORD` | Password chosen when creating the upload keystore. |
 | **Secret** | `ANDROID_KEY_ALIAS` | Alias name chosen when creating the upload keystore (e.g. `nimat-upload`). |
 | **Secret** | `ANDROID_KEY_PASSWORD` | Key password for the alias inside the upload keystore. |
 | **Secret** | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | **Raw JSON** key of dedicated service account **`github-actions-play-release`** invited in Play Console (see Section 3C below). |
+| **Secret** *(Desktop — optional)* | `NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET` | Only needed if Google's token endpoint returns `client_secret is missing` for your Desktop App OAuth client. |
 | **Secret** *(iOS — later)* | `GOOGLE_SERVICE_INFO_PLIST_BASE64` | Base64 of `ios/App/App/GoogleService-Info.plist`. |
 | **Secret** *(iOS — later)* | `APPLE_CERT_P12_BASE64` | Base64 of Apple Distribution `.p12` certificate (Xcode / Apple Developer Portal). |
 | **Secret** *(iOS — later)* | `APPLE_PROVISIONING_PROFILE_BASE64` | Base64 of App Store `.mobileprovision` profile. |
@@ -115,9 +121,13 @@ keytool -genkeypair -v -keystore "$env:USERPROFILE\.android\ibdalabs-nimat-uploa
 
 ### Base64-Encode Any Secret File to Clipboard
 ```powershell
+# google-services.json -> GOOGLE_SERVICES_JSON_BASE64
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("android\app\google-services.json")) | Set-Clipboard
+
+# Local debug keystore -> ANDROID_DEBUG_KEYSTORE_BASE64 (development env ONLY)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")) | Set-Clipboard
 ```
-Paste directly into the matching GitHub Environment Secret field.
+Paste directly into the matching GitHub Environment Secret field. CI (`ci-dev.yml`) automatically verifies the decoded debug keystore's SHA-1 against the `com.ibdalabs.nimat.debug` entries inside `google-services.json` before uploading to Firebase App Distribution.
 
 ### Get SHA-1 & SHA-256 From Your New Upload Keystore
 ```powershell
