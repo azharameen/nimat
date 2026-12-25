@@ -19,6 +19,7 @@ import {
   selectCompanionSuggestion,
 } from '../src/utils/companionSuggestions';
 import { resolveLegacyRoute } from '../src/utils/navigationRoutes';
+import { resolveSettingsSection, SETTINGS_TABS } from '../src/hooks/useSettingsNavigation';
 
 function makePrayerItems(baseMs: number): PrayerScheduleItem[] {
   const hour = 3_600_000;
@@ -487,5 +488,98 @@ test('bundled JSON content under src/data/content is valid and provides complete
     assert.ok(parsed && typeof parsed === 'object');
   }
 });
+
+test('resolveSettingsSection adapter maps query sections and aliases into valid SettingsTab targets', () => {
+  assert.equal(SETTINGS_TABS.length, 3);
+  assert.deepEqual(
+    SETTINGS_TABS.map((t) => t.id),
+    ['profile', 'appearance', 'account'],
+  );
+
+  // Profile and sub-sections
+  assert.equal(resolveSettingsSection(), 'profile');
+  assert.equal(resolveSettingsSection(''), 'profile');
+  assert.equal(resolveSettingsSection('profile'), 'profile');
+  assert.equal(resolveSettingsSection('personalization'), 'profile');
+  assert.equal(resolveSettingsSection('worship'), 'profile');
+  assert.equal(resolveSettingsSection('routine'), 'profile');
+  assert.equal(resolveSettingsSection('goals'), 'profile');
+  assert.equal(resolveSettingsSection('rhythm'), 'profile');
+  assert.equal(resolveSettingsSection('location'), 'profile');
+  assert.equal(resolveSettingsSection('fiqh'), 'profile');
+
+  // Appearance and themes
+  assert.equal(resolveSettingsSection('appearance'), 'appearance');
+  assert.equal(resolveSettingsSection('theme'), 'appearance');
+  assert.equal(resolveSettingsSection('themes'), 'appearance');
+  assert.equal(resolveSettingsSection('comfort'), 'appearance');
+  assert.equal(resolveSettingsSection('display'), 'appearance');
+  assert.equal(resolveSettingsSection('atmosphere'), 'appearance');
+  assert.equal(resolveSettingsSection('night'), 'appearance');
+
+  // Account, system, devices, alerts
+  assert.equal(resolveSettingsSection('account'), 'account');
+  assert.equal(resolveSettingsSection('membership'), 'account');
+  assert.equal(resolveSettingsSection('reminders'), 'account');
+  assert.equal(resolveSettingsSection('alerts'), 'account');
+  assert.equal(resolveSettingsSection('devices'), 'account');
+  assert.equal(resolveSettingsSection('linked-devices'), 'account');
+  assert.equal(resolveSettingsSection('system'), 'account');
+  assert.equal(resolveSettingsSection('privacy'), 'account');
+  assert.equal(resolveSettingsSection('security'), 'account');
+  assert.equal(resolveSettingsSection('diagnostics'), 'account');
+  assert.equal(resolveSettingsSection('admin'), 'account');
+
+  // Unknown fallback
+  assert.equal(resolveSettingsSection('random-non-existent'), 'profile');
+});
+
+test('AccountSettingsPage implements composite design pattern with responsive layout and modular panels', () => {
+  const pageSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/navigation/AccountSettingsPage.tsx'),
+    'utf8',
+  );
+
+  // Verifies composite component architecture
+  assert.ok(pageSource.includes('SettingsSidebar'));
+  assert.ok(pageSource.includes('SettingsAppearancePanel'));
+  assert.ok(pageSource.includes('SettingsAccountPanel'));
+  assert.ok(pageSource.includes('PersonalizationProfileSection'));
+  assert.ok(pageSource.includes('useSettingsNavigation'));
+
+  // Verifies responsive 2-column layout on desktop/tablet (>= 768px / md:) and segmented tab bar on mobile
+  assert.ok(pageSource.includes('md:grid-cols-12'));
+  assert.ok(pageSource.includes('md:col-span-4'));
+  assert.ok(pageSource.includes('md:col-span-8'));
+  assert.ok(pageSource.includes('md:hidden'));
+  assert.ok(pageSource.includes('SegmentedTabs'));
+
+  // Verifies modular panel files exist and export expected components
+  const appearancePanel = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsAppearancePanel.tsx'),
+    'utf8',
+  );
+  assert.ok(appearancePanel.includes('AtmosphereThemePicker'));
+  assert.ok(appearancePanel.includes('Auto-Night at Maghrib'));
+  assert.ok(appearancePanel.includes('Elder Readability Comfort'));
+
+  const accountPanel = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsAccountPanel.tsx'),
+    'utf8',
+  );
+  assert.ok(accountPanel.includes('SignInBenefitsCard'));
+  assert.ok(accountPanel.includes('Reminders &amp; Alerts') || accountPanel.includes('Reminders & Alerts'));
+  assert.ok(accountPanel.includes('Linked Devices &amp; Sync') || accountPanel.includes('Linked Devices & Sync'));
+  assert.ok(accountPanel.includes('App Diagnostics'));
+
+  const sidebar = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsSidebar.tsx'),
+    'utf8',
+  );
+  assert.ok(sidebar.includes('SettingsSidebarProps'));
+  assert.ok(sidebar.includes('PWAInstallButton'));
+  assert.ok(sidebar.includes('activeTab'));
+});
+
 
 

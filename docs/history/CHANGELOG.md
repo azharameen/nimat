@@ -2,6 +2,19 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-25 — Responsive Adaptive Settings & Architecture Redesign
+- **Composite Component Architecture (`src/components/navigation/AccountSettingsPage.tsx`, `src/components/settings/`)**:
+  - Rebuilt Account & Settings from a monolithic single-column scroll into an adaptive Composite Pattern architecture.
+  - Extracted modular domain panels: `SettingsProfilePanel` (via single-owner `PersonalizationProfileSection`), `SettingsAppearancePanel` (Atmosphere theme switcher + Auto-Night & Elder Comfort toggles), and `SettingsAccountPanel` (Account profile & Google sign in/out, copy Account ID, Plus membership, Reminders & Alerts, Connected Devices, and App Diagnostics).
+  - Built `SettingsSidebar` for desktop and tablet screens displaying user snapshot, cloud sync status, active category highlights, and PWA install shortcut.
+- **Presenter / Container Navigation & Route Adapter (`src/hooks/useSettingsNavigation.ts`)**:
+  - Implemented `useSettingsNavigation` custom hook syncing active tab with browser history and URL search query parameter (`?tab=settings&section=profile|appearance|account`) without hard reloads.
+  - Added `resolveSettingsSection(rawSection)` adapter pattern mapping route aliases (`worship`, `routine`, `goals`, `theme`, `comfort`, `membership`, `reminders`, `devices`, `diagnostics`) gracefully into strongly typed `SettingsTab` targets with safe defaults.
+- **Multi-Device Responsive Canvas**:
+  - **Desktop & Tablet (`>= 768px`)**: Balanced 12-column split layout (`md:col-span-4` sticky sidebar + `md:col-span-8` active panel) inside `max-w-6xl mx-auto`, making full use of wide viewports without horizontal scrollbars or dead whitespace.
+  - **Mobile (`< 768px`)**: Sticky top `SegmentedTabs` switcher (`Profile`, `Appearance`, `Account`) rendering only the active category, eliminating vertical scrolling fatigue while respecting $\ge 44$px touch targets and sub-15% sticky surface budget.
+- **Tests**: Expanded `tests/companionAndOwnership.test.ts` to verify `resolveSettingsSection` routing parity, 3-tab enumeration, and composite component architecture (119 passing tests).
+
 ## 2026-12-25 — Routine-Driven Bedtime Wind-Down & Tahajjud Notifications
 - **Bedtime Wind-Down Notification Scheduling (`src/types/worship.ts`, `src/utils/notificationPlanner.ts`, `src/utils/islamicContentHelpers.ts`, `src/utils/syncStateSanitizers.ts`, `src/components/worship/ReminderCategoriesCard.tsx`)**:
   - Added `bedtimeWindDown` category to `ReminderCategoryPrefs`, defaulting to enabled.

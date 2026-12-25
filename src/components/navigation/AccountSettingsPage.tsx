@@ -1,64 +1,40 @@
 import React, { useState } from 'react';
-import {
-  Bell,
-  DeviceMobile,
-  LinkSimple,
-  MoonStars,
-  ShieldCheck,
-  SignIn,
-  SignOut,
-  Sparkle,
-  TextAa,
-} from '@phosphor-icons/react';
+import { ArrowLeft } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
 import { useBackOnEscape } from '../../hooks/useDialogA11y';
-import { useEntitlements } from '../../hooks/useEntitlements';
+import {
+  type SettingsTab,
+  useSettingsNavigation,
+} from '../../hooks/useSettingsNavigation';
 import { APP_VERSION, isDevVersion } from '../../utils/appVersion';
 import { PlatformsDownloadSheet } from '../platforms/PlatformsDownloadSheet';
 import { PWAInstallButton } from '../PWAInstallButton';
-import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import { PersonalizationProfileSection } from '../settings/PersonalizationProfileSection';
-import {
-  AtmosphereThemePicker,
-  Avatar,
-  Button,
-  CopyButton,
-  InteractiveRow,
-  RowList,
-  SectionHeading,
-  SettingToggleRow,
-  SurfaceCard,
-} from '../ui';
+import { SettingsAccountPanel } from '../settings/SettingsAccountPanel';
+import { SettingsAppearancePanel } from '../settings/SettingsAppearancePanel';
+import { SettingsSidebar } from '../settings/SettingsSidebar';
+import { SegmentedTabs } from '../ui';
 
 export interface AccountSettingsPageProps {
   backLabel?: string;
   onBack?: () => void;
+  initialTab?: SettingsTab;
 }
 
 export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
   backLabel = 'Home',
   onBack,
+  initialTab,
 }) => {
   const {
-    state,
     user,
     syncStatus,
-    isSuperAdmin,
-    signIn,
-    signOut,
-    updatePreferences,
-    setTheme,
-    isAutoNightActive,
-    autoNightUntilLabel,
-    showToast,
-    setActiveTab,
-    openHubSection,
-    openMembershipModal,
     commandPaletteOpen,
     shortcutsModalOpen,
   } = useApp();
-  const { catalog, membership, activeAddonIds } = useEntitlements();
+
   const [showPlatformsSheet, setShowPlatformsSheet] = useState(false);
+  const { activeTab, setTab, tabs, segmentedOptions } = useSettingsNavigation(initialTab);
 
   // Allow Esc to return cleanly when no overlay/dialog or input is focused
   useBackOnEscape(
@@ -74,25 +50,25 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
         ? 'Sync paused · Saved on device'
         : 'Cloud Synced';
 
-  const addonLabelMap: Record<string, string> = {
-    voice_coach: 'Voice Coach',
-    deep_scholar: 'Deep Scholar',
-    extra_quota: 'Extra Quota',
-  };
-  const activeAddonText =
-    activeAddonIds.length > 0
-      ? ` + ${activeAddonIds.map((id) => addonLabelMap[id] ?? id).join(', ')}`
-      : '';
-
-  const currentTheme = state.preferences.theme;
   const versionLabel = `v${APP_VERSION}${isDevVersion(APP_VERSION) ? ' · Dev' : ''}`;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      {/* Page Header with Live Sync Metadata */}
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Top Header & Breadcrumb Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline">
-        <div className="min-w-0">
-          <h1 className="font-display type-title font-semibold text-ink truncate text-balance">
+        <div className="min-w-0 space-y-1">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink transition-colors group cursor-pointer"
+              aria-label={`Back to ${backLabel}`}
+            >
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+              <span>Back to {backLabel}</span>
+            </button>
+          )}
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink tracking-tight truncate text-balance">
             Account &amp; Settings
           </h1>
           <p className="type-meta tabular-nums truncate">
@@ -105,238 +81,58 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
         </div>
       </div>
 
-      {/* Single-Column Workspace Layout */}
-      <div className="space-y-5">
-        {/* Account Profile, Sync Status & App Install */}
-        <SurfaceCard tone="custom" padding="md" className="bg-surface border border-hairline space-y-4">
-            {user ? (
-              <div className="flex items-center gap-3.5">
-                <Avatar
-                  src={user.photoURL}
-                  name={user.displayName || 'User'}
-                  size="lg"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-base font-semibold text-ink truncate">
-                    {user.displayName || 'Synced Account'}
-                  </p>
-                  <p className="text-xs text-ink-muted truncate">{user.email}</p>
-                  <p className="mt-1 type-micro text-accent font-medium">
-                    {membership.isAdminPreviewingFree
-                      ? `Testing Free Tier · ${syncLabel}`
-                      : membership.effectiveTier === 'premium'
-                        ? `${catalog.plusPlanTitle}${membership.isTrialActive ? ` (${membership.trialDaysRemaining}d trial)` : ''}${activeAddonText} · ${syncLabel}`
-                        : `${catalog.freePlanTitle}${activeAddonText} · ${syncLabel}`}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div>
-                  <p className="text-base font-semibold text-ink">Guest Mode (Saved on Device)</p>
-                  <p className="mt-1 text-xs text-ink-muted leading-relaxed">
-                    Your bookmarks, reading streaks, Hifz cards, and reflection notes are safely
-                    saved on this device.
-                  </p>
-                </div>
-                <SignInBenefitsCard
-                  catalog={catalog}
-                  isSignedIn={false}
-                  variant="compact"
-                  showDescriptions
-                  className="pt-3 border-t border-hairline"
-                />
-              </div>
-            )}
-
-            {user ? (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--ds-radius-inset)] bg-subtle/50 border border-hairline type-micro">
-                  <span className="truncate">
-                    ID: <span className="font-mono text-ink">{user.uid}</span>
-                  </span>
-                  <CopyButton
-                    value={user.uid}
-                    label="Copy"
-                    copiedLabel="Copied"
-                    size="xs"
-                    onCopied={() => showToast('Account ID copied to clipboard')}
-                    onCopyError={() => showToast('Unable to copy Account ID')}
-                  />
-                </div>
-                <Button variant="secondary" size="md" fullWidth onClick={() => void signOut()}>
-                  <SignOut className="w-4 h-4" />
-                  <span>Sign Out (Keep Device Data)</span>
-                </Button>
-              </div>
-            ) : (
-              <Button variant="primary" size="md" fullWidth onClick={() => void signIn()}>
-                <SignIn className="w-4 h-4" />
-                <span>Sign In with Google to Sync</span>
-              </Button>
-            )}
-          </SurfaceCard>
-
-          <div className="sm:hidden">
-            <PWAInstallButton showFallbackGuide fullWidth />
-          </div>
-
-          {(catalog.premiumMembershipEnabled || isSuperAdmin) && (
-            <div className="space-y-2">
-              <SectionHeading title="Membership & System" />
-              <RowList framed>
-                {catalog.premiumMembershipEnabled && (
-                  <InteractiveRow
-                    variant="flush"
-                    leading={<Sparkle className="w-4 h-4 text-accent" weight="fill" />}
-                    title={`${catalog.freePlanTitle} & ${catalog.plusPlanTitle}`}
-                    trailing={
-                      <span className="type-micro font-semibold text-accent">
-                        {membership.isAdminPreviewingFree
-                          ? 'Testing Free'
-                          : membership.effectiveTier === 'premium'
-                            ? membership.isAuthoritativeGrant
-                              ? 'Plus Active'
-                              : membership.isTrialActive
-                                ? `Trial · ${membership.trialDaysRemaining}d left`
-                                : membership.isPreviewActive
-                                  ? 'Preview Active'
-                                  : 'Plus Active'
-                            : 'Compare Plans'}
-                      </span>
-                    }
-                    showChevron
-                    onClick={() => openMembershipModal()}
-                  />
-                )}
-                {isSuperAdmin && (
-                  <InteractiveRow
-                    variant="flush"
-                    leading={<ShieldCheck className="w-4 h-4 text-accent" weight="fill" />}
-                    title="Super Admin Control Console"
-                    trailing={<span className="type-micro font-semibold text-accent">Admin</span>}
-                    showChevron
-                    className="bg-accent/8"
-                    onClick={() => setActiveTab('admin')}
-                  />
-                )}
-              </RowList>
-            </div>
-          )}
-
-          {/* Unified Personalization & Profile Hub (single owner for all personal setup) */}
-          <PersonalizationProfileSection />
-
-          {/* Themes, Eye-Comfort, Alerts & Devices, Privacy */}
-          <div className="space-y-2">
-            <SectionHeading title="Reading Theme" />
-            <div className="rounded-[var(--ds-radius-control)] border border-hairline bg-surface p-3.5 sm:p-4">
-              <AtmosphereThemePicker
-                value={currentTheme}
-                onChange={setTheme}
-                statusNote={
-                  isAutoNightActive && autoNightUntilLabel
-                    ? `Auto-Night active until Fajr (${autoNightUntilLabel})`
-                    : state.preferences.autoNightMode && autoNightUntilLabel
-                      ? `Daylight theme active until Maghrib (${autoNightUntilLabel})`
-                      : null
-                }
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <SectionHeading title="Eye-Comfort Helpers" />
-            <RowList framed>
-              <SettingToggleRow
-                variant="flush"
-                leading={<MoonStars className="w-4 h-4 text-accent" weight="duotone" />}
-                label="Auto-Night at Maghrib"
-                description="Automatically shift light themes to Night Sanctuary between Maghrib and Fajr."
-                checked={Boolean(state.preferences.autoNightMode)}
-                onToggle={() => {
-                  const next = !state.preferences.autoNightMode;
-                  updatePreferences({ autoNightMode: next });
-                  showToast(next ? 'Auto-Night at Maghrib enabled' : 'Auto-Night paused');
-                }}
-              />
-              <SettingToggleRow
-                variant="flush"
-                leading={<TextAa className="w-4 h-4 text-accent" weight="duotone" />}
-                label="Elder Readability Comfort"
-                description="Raise minimum script & body size, widen diacritic spacing, and sharpen borders."
-                checked={Boolean(state.preferences.elderComfort)}
-                onToggle={() => {
-                  const next = !state.preferences.elderComfort;
-                  updatePreferences({ elderComfort: next });
-                  showToast(
-                    next ? 'Elder Readability Comfort enabled' : 'Standard readability restored',
-                  );
-                }}
-              />
-            </RowList>
-          </div>
-
-          <div className="space-y-2">
-            <SectionHeading title="Alerts & Devices" />
-            <RowList framed>
-              <InteractiveRow
-                variant="flush"
-                leading={<Bell className="w-4 h-4 text-accent" weight="duotone" />}
-                title="Reminders & Alerts"
-                subtitle={
-                  state.preferences.notificationsEnabled
-                    ? 'Active · Manage prayer, Hifz, fasting & event alerts'
-                    : 'Paused · Configure prayer, Hifz, fasting & event alerts'
-                }
-                showChevron
-                onClick={() => {
-                  openHubSection('reminders');
-                }}
-              />
-              <InteractiveRow
-                variant="flush"
-                leading={<LinkSimple className="w-4 h-4 text-accent" weight="duotone" />}
-                title="Linked Devices & Sync"
-                subtitle="Manage cloud devices, Watch bridge & TV pairing"
-                showChevron
-                onClick={() => {
-                  openHubSection('devices');
-                }}
-              />
-              <InteractiveRow
-                variant="flush"
-                leading={<DeviceMobile className="w-4 h-4 text-accent" weight="duotone" />}
-                title="Get Nimat on All Devices"
-                subtitle="Android, iOS, Desktop, Watch & TV"
-                showChevron
-                onClick={() => setShowPlatformsSheet(true)}
-              />
-            </RowList>
-            <p className="px-1 type-micro text-ink-muted leading-relaxed">
-              Optional reminder categories include White Days (13–15), Friday Surah Al-Kahf, Daily Adhkar, and historical Islamic milestones.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <SectionHeading title="Privacy & Diagnostics" />
-            <RowList framed>
-              <SettingToggleRow
-                variant="flush"
-                leading={<ShieldCheck className="w-4 h-4 text-accent" weight="duotone" />}
-                label="App Diagnostics"
-                description="Privacy-first crash & reliability diagnostics. Notes, emails, and AI questions are never collected."
-                checked={!state.preferences.telemetryOptOut}
-                onToggle={() => {
-                  const nextOptOut = !state.preferences.telemetryOptOut;
-                  updatePreferences({ telemetryOptOut: nextOptOut });
-                  showToast(nextOptOut ? 'Diagnostics turned off' : 'Diagnostics enabled');
-                }}
-              />
-            </RowList>
-          </div>
+      {/* Mobile-Only Segmented Tabs Category Switcher */}
+      <div className="md:hidden sticky top-0 z-[var(--ds-z-sticky)] bg-canvas/95 backdrop-blur-sm pt-1 pb-3 -mx-4 px-4 sm:-mx-6 sm:px-6 border-b border-hairline/60">
+        <SegmentedTabs
+          ariaLabel="Settings Category Tabs"
+          options={segmentedOptions}
+          value={activeTab}
+          onChange={setTab}
+          fullWidth
+        />
       </div>
 
+      {/* Mobile Content View (< 768px) */}
+      <main
+        className="md:hidden min-w-0"
+        role="tabpanel"
+        id={`settings-panel-mobile-${activeTab}`}
+        aria-labelledby={`settings-tab-${activeTab}`}
+      >
+        {activeTab === 'profile' && <PersonalizationProfileSection />}
+        {activeTab === 'appearance' && <SettingsAppearancePanel />}
+        {activeTab === 'account' && (
+          <SettingsAccountPanel onOpenPlatforms={() => setShowPlatformsSheet(true)} />
+        )}
+      </main>
+
+      {/* Tablet & Desktop Balanced 2-Column Split Layout (>= 768px) */}
+      <div className="hidden md:grid md:grid-cols-12 md:gap-6 lg:gap-8 items-start">
+        {/* Left Sticky Sidebar (col-span-4) */}
+        <div className="md:col-span-4 lg:col-span-4 sticky top-20">
+          <SettingsSidebar
+            activeTab={activeTab}
+            onSelectTab={setTab}
+            tabs={tabs}
+          />
+        </div>
+
+        {/* Right Active Panel (col-span-8) */}
+        <main
+          className="md:col-span-8 lg:col-span-8 min-w-0"
+          role="tabpanel"
+          id={`settings-panel-desktop-${activeTab}`}
+          aria-labelledby={`settings-tab-${activeTab}`}
+        >
+          {activeTab === 'profile' && <PersonalizationProfileSection />}
+          {activeTab === 'appearance' && <SettingsAppearancePanel />}
+          {activeTab === 'account' && (
+            <SettingsAccountPanel onOpenPlatforms={() => setShowPlatformsSheet(true)} />
+          )}
+        </main>
+      </div>
+
+      {/* Cross-Platform Download Sheet Dialog */}
       <PlatformsDownloadSheet
         open={showPlatformsSheet}
         onClose={() => setShowPlatformsSheet(false)}
