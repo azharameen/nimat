@@ -23,7 +23,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { computeIbadahInsights } from '../services/ibadahInsights';
 import { getPushSupportState } from '../services/messagingService';
-import { computeDailyGoalProgress } from '../services/readingHelpers';
+import { useSanctuaryProgress } from '../hooks/useSanctuaryProgress';
 import type { BookmarkFolder, PushRegistrationState } from '../types/app';
 import {
   consumePendingHubTab,
@@ -43,7 +43,6 @@ import {
   ListContainer,
   ListItem,
   PageHeader,
-  ProgressTrack,
   RowList,
   ScrollArea,
   SectionHeading,
@@ -127,6 +126,7 @@ export const HubView: React.FC<HubViewProps> = ({
 }) => {
   const {
     state,
+    todaySalah,
     user,
     updatePreferences,
     toggleJuzComplete,
@@ -209,18 +209,24 @@ export const HubView: React.FC<HubViewProps> = ({
     };
   }, [section, user?.uid, state.preferences.notificationsEnabled]);
 
-  const completedJuzCount = state.progress.completedJuz.length;
-  const khatamPercent = Math.round((completedJuzCount / 30) * 100);
+  const [now, setNow] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const {
+    dailyGoal,
+    dueHifzCount,
+    completedJuzCount,
+    khatamPercent,
+    savedTotalCount,
+  } = useSanctuaryProgress(state, todaySalah, now);
+
   const remainingJuz = Math.max(0, 30 - completedJuzCount);
   const pagesPerDay =
     remainingJuz === 0
       ? 0
       : Math.max(1, Math.ceil((remainingJuz * 20) / Math.max(1, state.preferences.khatamTargetDays)));
-
-  const dailyGoal = useMemo(
-    () => computeDailyGoalProgress(state.preferences, state.progress),
-    [state.preferences, state.progress],
-  );
 
   const folders = state.preferences.bookmarkFolders ?? [];
   const activeFolder = folders.find((f) => f.id === activeFolderId) ?? null;
@@ -242,11 +248,6 @@ export const HubView: React.FC<HubViewProps> = ({
   );
 
   const mistakeCount = state.progress.recitationMistakeLog?.length ?? 0;
-  const dueHifzCount = useMemo(() => {
-    const now = Date.now();
-    return state.hifzCards.filter((c) => c.nextReviewAt <= now).length;
-  }, [state.hifzCards]);
-  const savedTotalCount = state.bookmarks.length + state.notes.length;
 
   const libraryTabs = useMemo(
     () =>
@@ -269,7 +270,9 @@ export const HubView: React.FC<HubViewProps> = ({
       ? { kicker: 'Study · Practice · Library', title: 'Hub' }
       : section === 'reminders'
         ? { kicker: 'Hub · Alerts', title: 'Reminders & Alerts' }
-        : { kicker: 'Hub · Library', title: 'Library & Progress' };
+        : section === 'devices'
+          ? { kicker: 'Hub · Devices', title: 'Linked Devices & Sync' }
+          : { kicker: 'Hub · Library', title: 'Library & Progress' };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -283,7 +286,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={() => setSection('overview')}
-                className="min-h-[40px] px-3 whitespace-nowrap shrink-0"
+                className="min-h-[44px] sm:min-h-[36px] px-3 whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>Hub</span>
@@ -301,67 +304,9 @@ export const HubView: React.FC<HubViewProps> = ({
         }
       />
 
-      {/* OVERVIEW GRID: 4-GROUP HUB LAUNCHPAD */}
+      {/* OVERVIEW GRID: 3-GROUP HUB LAUNCHPAD */}
       {section === 'overview' && (
         <div className="space-y-4 sm:space-y-5">
-          {/* Calm single-row live summary strip (unboxed metadata, tabular-nums) */}
-          <SurfaceCard padding="md">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              <button
-                type="button"
-                onClick={() => setActiveTab('hifz')}
-                className="text-left min-w-0 hover:opacity-85 transition-opacity"
-              >
-                <p className="text-xs text-ink-muted">Hifz Due</p>
-                <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-accent">
-                  {dueHifzCount}
-                </p>
-                <p className="mt-0.5 type-micro">
-                  {state.hifzCards.length} total · Q + H
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSection('stats')}
-                className="text-left min-w-0 hover:opacity-85 transition-opacity"
-              >
-                <p className="text-xs text-ink-muted">Reading Streak</p>
-                <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
-                  {state.progress.currentStreak}d
-                </p>
-                <p className="mt-0.5 type-micro">
-                  {dailyGoal.current}/{dailyGoal.target} {dailyGoal.unit} today
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSection('goals')}
-                className="text-left min-w-0 hover:opacity-85 transition-opacity"
-              >
-                <p className="text-xs text-ink-muted">Khatam Progress</p>
-                <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
-                  {khatamPercent}%
-                </p>
-                <p className="mt-0.5 type-micro">
-                  {completedJuzCount}/30 Juz complete
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSection('saved')}
-                className="text-left min-w-0 hover:opacity-85 transition-opacity"
-              >
-                <p className="text-xs text-ink-muted">Saved Items</p>
-                <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">
-                  {savedTotalCount}
-                </p>
-                <p className="mt-0.5 type-micro">
-                  {state.bookmarks.length} bookmarks · {state.notes.length} notes
-                </p>
-              </button>
-            </div>
-          </SurfaceCard>
-
           {/* 3-Column Grouped Workspace Grid: Study, Practice, Library */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
             {/* Group 1: Study */}
@@ -887,7 +832,7 @@ export const HubView: React.FC<HubViewProps> = ({
           khatamPercent={khatamPercent}
           remainingJuz={remainingJuz}
           pagesPerDay={pagesPerDay}
-          onUpdatePreferences={updatePreferences}
+          onOpenSettings={() => setActiveTab('settings')}
           onToggleJuzComplete={toggleJuzComplete}
         />
       )}
@@ -919,22 +864,7 @@ export const HubView: React.FC<HubViewProps> = ({
         />
       )}
 
-      {section === 'devices' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setSection('overview')}
-              className="min-h-[44px]"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Hub</span>
-            </Button>
-          </div>
-          <LinkedDevicesPanel />
-        </div>
-      )}
+      {section === 'devices' && <LinkedDevicesPanel />}
 
       <PlatformsDownloadSheet
         open={showPlatformsSheet}

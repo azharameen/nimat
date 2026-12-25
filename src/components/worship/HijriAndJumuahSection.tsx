@@ -5,8 +5,6 @@ import {
   CaretLeft,
   CaretRight,
   Check,
-  Minus,
-  Plus,
   Sparkle,
 } from '@phosphor-icons/react';
 import { JUMUAH_CHECKLIST_ITEMS } from '../../data/islamicKnowledge';
@@ -32,10 +30,10 @@ export const HijriAndJumuahSection: React.FC<{
 }> = ({ now, onLogFastDate, mode = 'both', headerExtra }) => {
   const {
     state,
-    updatePreferences,
     toggleJumuahItem,
     openSurahAtAyah,
     openWorshipSection,
+    setActiveTab,
   } = useApp();
 
   const activeTimeZone = resolveLocationTimeZone(state.preferences.location);
@@ -266,32 +264,16 @@ export const HijriAndJumuahSection: React.FC<{
                 {state.progress.fastingLog?.[activeDay.dateKey] ? 'Fasted ✓' : 'Log Fast'}
               </Button>
             )}
-            <div className="flex items-center gap-1 border border-hairline rounded-[var(--ds-radius-control)] bg-canvas px-1.5 py-0.5">
-              <span className="type-micro px-1">Sighting:</span>
-              <button
-                type="button"
-                aria-label="Decrease Hijri offset"
-                disabled={hijriOffset <= -2}
-                onClick={() =>
-                  updatePreferences({ hijriOffsetDays: clampHijriOffset(hijriOffset - 1) })
-                }
-                className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] inline-flex items-center justify-center text-ink disabled:opacity-35"
-              >
-                <Minus className="w-3 h-3" />
-              </button>
-              <span className="type-micro font-semibold tabular-nums min-w-[24px] text-center text-ink">
-                {hijriOffset >= 0 ? `+${hijriOffset}` : hijriOffset}d
+            <div className="flex items-center gap-2 border border-hairline rounded-[var(--ds-radius-control)] bg-canvas px-2.5 py-1.5">
+              <span className="type-micro text-ink-muted tabular-nums">
+                Sighting: {hijriOffset >= 0 ? `+${hijriOffset}` : hijriOffset}d
               </span>
               <button
                 type="button"
-                aria-label="Increase Hijri offset"
-                disabled={hijriOffset >= 2}
-                onClick={() =>
-                  updatePreferences({ hijriOffsetDays: clampHijriOffset(hijriOffset + 1) })
-                }
-                className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] inline-flex items-center justify-center text-ink disabled:opacity-35"
+                onClick={() => setActiveTab('settings')}
+                className="min-h-[32px] text-xs font-medium text-accent hover:underline"
               >
-                <Plus className="w-3 h-3" />
+                Adjust in Settings
               </button>
             </div>
           </div>

@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_FARD_DUTIES_ALERTS,
   DEFAULT_PER_PRAYER_ALERTS,
+  DEFAULT_PERSONAL_PROFILE,
   DEFAULT_QADA_COUNTS,
   DEFAULT_SYNCED_REMINDER_CATEGORIES,
   sanitizeBillingCycle,
@@ -24,6 +25,7 @@ import {
   sanitizeMembershipStatus,
   sanitizeMembershipTier,
   sanitizePerPrayerAlerts,
+  sanitizePersonalProfile,
   sanitizePinnedVerses,
   sanitizePrayerSoundMode,
   sanitizeQadaCounts,
@@ -161,6 +163,7 @@ export function createDefaultState(): LocalAppState {
     elderComfort: false,
     customIslamicEvents: [],
     disabledEventReminders: [],
+    personalProfile: { ...DEFAULT_PERSONAL_PROFILE },
   };
 
   const defaultProgress: ReadingProgress = {
@@ -375,6 +378,7 @@ export function loadLocalState(): LocalAppState {
         },
         location: safeLocation,
         locationConfirmed: safeLocationConfirmed,
+        personalProfile: sanitizePersonalProfile(parsed.preferences?.personalProfile),
       },
       progress: {
         ...defaults.progress,

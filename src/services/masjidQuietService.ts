@@ -124,12 +124,34 @@ export function loadMasjidVault(): MasjidQuietVault {
   }
 }
 
+const masjidVaultListeners = new Set<() => void>();
+
+export function subscribeMasjidVaultChanges(listener: () => void): () => void {
+  masjidVaultListeners.add(listener);
+  if (typeof window === 'undefined') {
+    return () => {
+      masjidVaultListeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === MASJID_VAULT_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    masjidVaultListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
 export function saveMasjidVault(next: MasjidQuietVault): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(MASJID_VAULT_KEY, JSON.stringify(next));
   } catch {
     // Ignore quota errors
+  }
+  for (const listener of masjidVaultListeners) {
+    listener();
   }
 }
 

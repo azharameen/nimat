@@ -33,4 +33,5 @@
 19. **Cross-User AI Usage Read (Even Super Admin)**: Super Admin attempts `get /users/alice/aiUsage/2026-12-18`. -> **DENY**
 20. **Unbounded Profile Array Bloat**: `alice` attempts `update /users/alice` with `preferences.pinnedVerses` length > 12. -> **DENY**
 21. **Oversized Notification Map Injection**: `alice` attempts `update /users/alice` with `preferences.perPrayerAlerts` having > 5 keys, `fardDutiesAlerts` > 6 keys, or `reminderCategories` > 12 keys. -> **DENY**
+22. **Personal Profile Field Injection / Invalid Routine Time**: `alice` attempts `update /users/alice` with extra keys in `preferences.personalProfile`, `preferredName` > 60 chars, or `wakeTime`/`sleepTime` not matching `^([01][0-9]|2[0-3]):[0-5][0-9]$`. -> **DENY**
 

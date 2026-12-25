@@ -2,6 +2,70 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-25 — Routine-Driven Bedtime Wind-Down & Tahajjud Notifications
+- **Bedtime Wind-Down Notification Scheduling (`src/types/worship.ts`, `src/utils/notificationPlanner.ts`, `src/utils/islamicContentHelpers.ts`, `src/utils/syncStateSanitizers.ts`, `src/components/worship/ReminderCategoriesCard.tsx`)**:
+  - Added `bedtimeWindDown` category to `ReminderCategoryPrefs`, defaulting to enabled.
+  - Wired routine-based bedtime alert in `generateRollingNotificationPlan` calculating 35 minutes before `personalProfile.sleepTime` with prophetic bedtime Sunnah reminders (dim screens, water seated, 3 Quls & Tasbeeh Fatimah 33·33·34).
+  - Enhanced Tahajjud alert body with user's pre-Fajr wake target (`personalProfile.wakeTime`).
+  - Added "Bedtime Wind-Down & Night Sunnah" category toggle inside Reminders & Alerts (`ReminderCategoriesCard`).
+- **Tests**: Expanded `tests/notificationsAndMasjid.test.ts`, `tests/syncStateSanitizers.test.ts`, and `tests/companionAndOwnership.test.ts` (117 passing tests).
+
+## 2026-12-25 — Unified Personalization & Profile Hub (Single Write Owner)
+- **Personal Profile Schema, Merge & Rules (`src/types/navigation.ts`, `src/utils/syncStateSanitizers.ts`, `src/utils/syncMergeHelpers.ts`, `src/services/localStateStorage.ts`, `src/services/syncRepository.ts`, `firestore.rules`, `firebase-blueprint.json`, `security_spec.md`)**:
+  - Added bounded `PersonalProfile` (`preferredName`, `wakeTime`, `sleepTime`, `setupCompletedAt`, `welcomeDismissedAt`, `updatedAt`) under `UserPreferences.personalProfile`, synced offline-first and validated in Firestore rules with exact `hasOnly` key whitelisting, `HH:mm` 24h regex, and `preferredName <= 60`.
+  - Added `mergePersonalProfileWithCloud` (latest `updatedAt` wins for editable fields, non-empty name fallback, `Math.max` for setup/dismiss timestamps).
+- **Unified Profile & Settings Hub (`src/components/settings/PersonalizationProfileSection.tsx`, `src/components/navigation/AccountSettingsPage.tsx`)**:
+  - Consolidated greeting name, wake–sleep routine (`TimePicker`), city/GPS location (`openLocationPicker`), prayer calculation method, Fiqh school (`Majority`/`Hanafi`), Hijri sighting offset (`−2..+2`), and daily/Khatam reading goals into one dedicated hub inside **Account & Settings**.
+- **Personalization Wiring & Zero Scattered Prompts (`HomeDashboard.tsx`, `HomeHeroSection.tsx`, `companionStream.ts`, `WorshipView.tsx`, `HijriAndJumuahSection.tsx`, `HubGoalsSection.tsx`, `HubView.tsx`)**:
+  - Personalized Home greeting (`preferredName` before Google `displayName`) and live companion wake/sleep nudges (`timeHint`/`reasonHint` + subtitle copy).
+  - Replaced scattered GPS/city banners, prayer method/madhhab selectors, Hijri offset steppers, and goal preset chips across Home, Worship, and Hub with clean read-only summaries linking straight to **Account & Settings**, plus a one-time dismissible welcome setup card on Home.
+- **Tests**: Expanded `tests/syncStateSanitizers.test.ts`, `tests/syncMergeHelpers.test.ts`, and `tests/companionAndOwnership.test.ts`.
+
+## 2026-12-25 — Pure 24h Live Companion Flow, Calendar Separation & 4-Column Progress Strip
+- **Pure Real-Time Live Flow Engine (`src/utils/companionStream.ts`)**:
+  - Removed multi-day Hijri calendar dates (`Eid`, `Muharram`, `White Days`, upcoming weekday fasts) from Home's live stream so date-based events live strictly inside **Worship → Calendar** (opened via the header **Calendar** button).
+  - Added `'mubah'` legal classification alongside `fard`, `wajib`, `sunnah_muakkadah`, `nafl`, `mustahabb`, and `caution` to clearly label authentic Sunnah well-being habits (water seated in 3 sips, balanced meals, Qaylulah rest, early sleep for Fajr).
+  - Enriched live Tasbeeh, Surah, Dhikr, charity/Zakat, and Sunnah habit subtitles with exact counts, prophetic benefits, and verified sources (`Sahih al-Bukhari`, `Sahih Muslim`, `Jami' at-Tirmidhi`, `Abi Dawud`, `Al-Hakim`).
+  - Added smooth **next 12–24 hour rollover** so late-night windows (e.g., 10:00 PM) preview tonight's sleep Sunnah, last-third Tahajjud, and **Tomorrow's Fajr**, Morning Adhkar, Hydration/Breakfast, and Ishraq/Duha in the selected city timezone.
+- **Full-Width Responsive 4-Column Progress Strip & Design-System Alignment (`src/components/home/HomeProgressStrip.tsx`, `HomePersonalCompanion.tsx`, `HomeDashboard.tsx`)**:
+  - Restored the single-elevation hairline-divided 4-column card strip (**Reading Streak**, **Khatam Planner**, **Hifz Studio**, **Today's Tasbeeh**) adapting cleanly across mobile (1-col), tablet (2×2), and desktop (4-col).
+  - Aligned all Home companion cards to shared UI primitives (`SurfaceCard`, `CardHeader`, `AlertBanner`, `MetaLine`, `RowList`, `InteractiveRow`, `Collapsible`, `FilterChip`, `ProgressTrack`, `Cluster`, `Button`) with a sticky left column and zero Salah checkboxes on Home.
+- **Single-Owner Disliked Window Notice Deduplication (`HomeDashboard.tsx`, `HomePersonalCompanion.tsx`, `companionStream.ts`)**:
+  - Eliminated triplicated "Post-Asr Window" notices on Home by removing the redundant floating top banner (`aside:nth-of-type(3)`) in Band 2 and the redundant "Caution" action row in the Live Companion `rightNow` stream.
+  - Established the **Current Prayer card** (`AlertBanner tone="warning"` under the elapsed bar) as the clean, single authoritative owner for active prayer restrictions, while keeping `dislikedWindow.active` functional in the stream engine to suppress voluntary Nafl prayers.
+- **Reading Streak Card Decluttering (`HomeProgressStrip.tsx`)**:
+  - Removed the cramped preset goal chips (`2m`, `10m`, `20v`, `Rest Day`) from the Reading Streak card, keeping goal management single-owned inside **Hub → Goals** and restoring visual balance with a clean `ProgressTrack` and 7-day consistency indicators matching `Khatam Planner`.
+- **Tests**: Updated `tests/companionAndOwnership.test.ts` to enforce zero calendar events in `comingUp`, late-night tomorrow-morning rollover, verified Tasbeeh counts/sources, `Mubah` well-being labels, design-system primitive reuse, zero duplicate disliked window banners in Band 2 or `rightNow`, and zero FilterChips inside the progress strip.
+
+## 2026-12-25 — Home Personal Companion Stream & Single-Column Settings
+- **Pure Personal Companion Stream Engine (`src/utils/companionStream.ts`)**:
+  - Replaced Home's duplicate 6-row prayer check-in list with `buildCurrentNextPrayerSummary()` (active window progress + next prayer countdown) and `buildCompanionStream()` producing three ordered bands: `earlierMissed` (up to 9 recent items, zero guilt, excluding the active prayer), `rightNow` (school-aware `Fard`, `Wajib`, `Sunnah Mu'akkadah`, permissible `Nafl` with disliked-window suppression, Surah & Dhikr), and `comingUp` (next 5–10 items).
+- **Home Personal Companion UI (`src/components/home/HomePersonalCompanion.tsx`, `HomeDashboard.tsx`)**:
+  - Removed all Salah `Mark`/`Done` toggle buttons from Home (strictly owned by **Worship → Prayer**) and deleted obsolete `HomeCompanionTimeline.tsx`.
+  - Built a serene 2-column layout: **Current & Next Prayer** card + Reading Goal on the left, and one continuous scrollable **Your Live Companion** stream on the right with animated `Collapsible` disclosures for **Earlier** and **Coming Up Next**, unboxed legal labels, and direct links to each owning screen.
+- **Account & Settings Layout (`src/components/navigation/AccountSettingsPage.tsx`)**:
+  - Switched Account & Settings to a centered single-column layout (`max-w-3xl mx-auto`) and moved **Membership & System** directly below the user profile card.
+- **Tests**: Expanded `tests/companionAndOwnership.test.ts` to cover Hanafi vs. Majority Witr labeling, disliked-window Nafl suppression, `earlierMissed`/`comingUp` capping, and zero Home Salah checkboxes.
+
+## 2026-12-25 — Feature Ownership Consolidation & Live Companion Home Redesign
+- **Single Live Prayer & Progress Layer (`useLivePrayerContext.ts`, `useSanctuaryProgress.ts`, `masjidQuietService.ts`, `companionSuggestions.ts`)**:
+  - Added `subscribeMasjidVaultChanges` pub/sub (in-tab listeners + cross-tab `storage` events) inside `masjidQuietService.ts`.
+  - Centralized live clock ticks, prayer schedule, Hijri date, Ramadan/disliked windows, and Masjid Quiet evaluation inside `useLivePrayerContext`.
+  - Centralized daily goal, streak, 7-day activity, Hifz due, Khatam percentage, saved count, and Salah completion inside `useSanctuaryProgress`.
+  - Added pure helpers `getHeroAtmosphere`, `buildDailyTimelineSlots`, and `selectCompanionSuggestion` in `src/utils/companionSuggestions.ts`.
+- **Calm Live Daily Companion Home (`HomeDashboard.tsx`, `HomeCompanionTimeline.tsx`)**:
+  - Rebuilt Home into 4 purposeful bands: time-aware Hero, conditional active notices, 2-column Live Companion Timeline (chronological prayer rhythm with inline 1-tap `Mark`/`Done` check-in on started Fard prayers + Masjid Quiet footer alongside time-aware suggestion, reading goal + `2m/10m/20v` + `Rest Day` + 7-day bar, and direct owner shortcuts), and Daily Reflection.
+  - Deleted obsolete `HomeStudyTrioSection.tsx`.
+- **Single-Owner Deduplication Across Pillars (`WorshipView.tsx`, `MasjidQuietQuickButton.tsx`, `HubView.tsx`, `HubRemindersSection.tsx`, `AccountSettingsPage.tsx`, `DailyLearningView.tsx`)**:
+  - Extracted domain-pure `MasjidQuietQuickButton` under `src/components/worship/` (preserving `src/components/ui/` purity) and reused it across Home, Worship, and Reminders & Alerts.
+  - Replaced duplicate Prayer Audio & Masjid Quiet controls in `WorshipView` with a compact live status row linking to **Reminders & Alerts** (`?tab=hub&section=reminders`).
+  - Removed the redundant 4-card overview KPI strip in `HubView`, stale cross-pillar bounce redirects in `DailyLearningView`, and duplicate stats strip in `AccountSettingsPage`.
+  - Added `tests/companionAndOwnership.test.ts` covering suggestion priority, timeline status/toggles, hero atmosphere tokens, legacy route preservation, and `DailyLearningView` redirect hygiene.
+- **Full Audit Bug Fixes, Accessibility & UI Polish (`HubRemindersSection.tsx`, `HubView.tsx`, `HomeDashboard.tsx`, `HomeCompanionTimeline.tsx`, `HomeHeroSection.tsx`, `MasjidQuietQuickButton.tsx`, `WorshipView.tsx`)**:
+  - Persisted cleared `ringerSnapshot` via `saveMasjidVault(v)` and cleared any active manual quiet timer when disabling Smart Masjid Auto-Silent.
+  - Added a cleaned-up 60s refresh clock for `dueHifzCount` in `HubView`, fixed the `Linked Devices & Sync` header metadata, removed the duplicate `← Hub` button on the `devices` sub-view, and raised mobile button targets to `44px` across Hub, Worship Calendar, and Home.
+  - Bucketed `HomeDashboard` `timelineSlots` by minute, derived `daySeed` from `live.dayKey`, memoized `HomeCompanionTimeline`, switched `Next` status label contrast to `text-accent`, removed hero muted-text opacity thinning, and added `aria-pressed` to `MasjidQuietQuickButton`.
+
 ## 2026-12-24 — Single-Source-of-Truth Cross-Platform Design Tokens & Web Context Cleanup
 - **Cross-Platform Design Token Generator (`scripts/generate-design-tokens.ts`, `package.json`, `tests/designTokensParity.test.ts`)**:
   - Generated `NimatDesignTokens.kt` (Android TV & Wear OS) and `NimatDesignTokens.swift` (Apple TV & Apple Watch) directly from `src/data/themes.ts` covering all 8 Nimat themes (`mushaf` default through `oled`).

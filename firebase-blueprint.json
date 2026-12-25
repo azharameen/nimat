@@ -25,7 +25,7 @@
         },
         "preferences": {
           "type": "object",
-          "description": "Reader, theme, reciter, prayer method, and location settings."
+          "description": "Reader, theme, reciter, prayer method, location, worship goals, and nested personalProfile (preferredName <= 60, wakeTime/sleepTime HH:mm, setupCompletedAt, welcomeDismissedAt, updatedAt)."
         },
         "progress": {
           "type": "object",

@@ -1,12 +1,6 @@
 import React from 'react';
-import {
-  DAILY_GOAL_UNIT_OPTIONS,
-  getDailyGoalPresets,
-  getDefaultDailyGoalTarget,
-  type DailyGoalSummary,
-} from '../../services/readingHelpers';
-import type { UserPreferences } from '../../types/app';
-import { FilterChip, ProgressTrack, SegmentedTabs, SurfaceCard } from '../ui';
+import type { DailyGoalSummary } from '../../services/readingHelpers';
+import { Button, ProgressTrack, SurfaceCard } from '../ui';
 
 export interface HubGoalsSectionProps {
   dailyGoal: DailyGoalSummary;
@@ -15,7 +9,7 @@ export interface HubGoalsSectionProps {
   khatamPercent: number;
   remainingJuz: number;
   pagesPerDay: number;
-  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  onOpenSettings: () => void;
   onToggleJuzComplete: (juz: number) => void;
 }
 
@@ -26,54 +20,35 @@ export const HubGoalsSection: React.FC<HubGoalsSectionProps> = ({
   khatamPercent,
   remainingJuz,
   pagesPerDay,
-  onUpdatePreferences,
+  onOpenSettings,
   onToggleJuzComplete,
 }) => (
   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
     <SurfaceCard padding="md" className="lg:col-span-5 space-y-3.5 min-w-0">
-      <div className="space-y-2.5">
-        <div>
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0">
           <p className="type-micro">Daily Reading Goal</p>
           <h2 className="mt-0.5 type-heading font-semibold text-ink tabular-nums">
             {dailyGoal.current} / {dailyGoal.target} {dailyGoal.unit} today ({dailyGoal.percent}%)
           </h2>
           <p className="mt-0.5 text-xs text-ink-muted">
-            Track daily verses read, Madani Mushaf pages, or quiet reading minutes.
+            Goal unit &amp; target are set inside Account &amp; Settings.
           </p>
         </div>
-        <SegmentedTabs
-          ariaLabel="Daily reading goal unit"
-          options={DAILY_GOAL_UNIT_OPTIONS}
-          value={dailyGoal.unit}
-          onChange={(unit) => {
-            onUpdatePreferences({
-              dailyGoalUnit: unit,
-              dailyGoalTarget: getDefaultDailyGoalTarget(unit),
-            });
-          }}
-        />
+        <Button variant="secondary" size="sm" className="shrink-0" onClick={onOpenSettings}>
+          Edit
+        </Button>
       </div>
 
       <ProgressTrack value={dailyGoal.percent} className="h-2" />
 
-      <div className="flex items-center flex-wrap gap-1.5">
-        <span className="text-xs text-ink-muted mr-1">Daily Target:</span>
-        {getDailyGoalPresets(dailyGoal.unit).map((val) => (
-          <FilterChip
-            key={val}
-            size="sm"
-            active={dailyGoal.target === val}
-            onClick={() => onUpdatePreferences({ dailyGoalTarget: val })}
-            className="tabular-nums"
-          >
-            {val} {dailyGoal.unit}
-          </FilterChip>
-        ))}
-      </div>
+      <p className="type-micro text-ink-muted tabular-nums">
+        Target: <span className="text-ink font-medium">{dailyGoal.target} {dailyGoal.unit}/day</span>
+      </p>
     </SurfaceCard>
 
     <SurfaceCard padding="md" className="lg:col-span-7 space-y-3.5 min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
           <p className="type-micro">
             Quran Completion Goal (30 Juz · 604 Pages)
@@ -92,26 +67,15 @@ export const HubGoalsSection: React.FC<HubGoalsSectionProps> = ({
                 <strong className="text-accent">
                   {pagesPerDay} {pagesPerDay === 1 ? 'page' : 'pages'}/day
                 </strong>{' '}
-                (≈ {Math.ceil(pagesPerDay / 5)} after each Salah)
+                (≈ {Math.ceil(pagesPerDay / 5)} after each Salah · {khatamTargetDays}-day cycle)
               </>
             )}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-          <span className="text-xs text-ink-muted mr-0.5">Target:</span>
-          {[30, 60, 90, 180].map((d) => (
-            <FilterChip
-              key={d}
-              size="sm"
-              active={khatamTargetDays === d}
-              onClick={() => onUpdatePreferences({ khatamTargetDays: d })}
-              className="tabular-nums"
-            >
-              {d}d
-            </FilterChip>
-          ))}
-        </div>
+        <Button variant="secondary" size="sm" className="shrink-0" onClick={onOpenSettings}>
+          Adjust Cycle
+        </Button>
       </div>
 
       <ProgressTrack value={khatamPercent} className="h-2" />
@@ -145,3 +109,4 @@ export const HubGoalsSection: React.FC<HubGoalsSectionProps> = ({
     </SurfaceCard>
   </div>
 );
+

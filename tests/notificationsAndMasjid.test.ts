@@ -49,6 +49,7 @@ function makePrefs(overrides: Partial<UserPreferences> = {}): UserPreferences {
       jumuahKahfAndHour: true,
       dailyAdhkar: true,
       tahajjud: true,
+      bedtimeWindDown: true,
       allCalendarEvents: true,
       quranDailyGoal: true,
       historicalMilestones: false,
@@ -207,6 +208,53 @@ test('generateRollingNotificationPlan suppresses White Day / Sunnah fast reminde
   });
   assert.equal(plan.some((i) => i.dedupeKey.startsWith('white_day_')), false);
   assert.equal(plan.some((i) => i.dedupeKey.startsWith('suhoor_')), false);
+});
+
+test('generateRollingNotificationPlan schedules routine-driven bedtime wind-down and personalized Tahajjud alerts', () => {
+  const friday = new Date(2026, 11, 25, 0, 5, 0, 0);
+  const prefs = makePrefs({
+    personalProfile: {
+      preferredName: 'Amina',
+      wakeTime: '04:45',
+      sleepTime: '22:15',
+      setupCompletedAt: 100,
+      welcomeDismissedAt: 0,
+      updatedAt: 100,
+    },
+    reminderCategories: {
+      sunnahFasts: false,
+      suhoorIftarVoluntary: false,
+      jumuah: false,
+      jumuahKahfAndHour: false,
+      dailyAdhkar: false,
+      tahajjud: true,
+      bedtimeWindDown: true,
+      allCalendarEvents: false,
+      quranDailyGoal: false,
+      historicalMilestones: false,
+    },
+  });
+
+  const plan = generateRollingNotificationPlan({
+    preferences: prefs,
+    dueHifzCount: 0,
+    now: friday,
+    daysAhead: 1,
+  });
+
+  const bedtimeAlert = plan.find((i) => i.category === 'bedtime_winddown');
+  assert.ok(bedtimeAlert);
+  assert.equal(bedtimeAlert.urgency, 'sunnah');
+  assert.ok(bedtimeAlert.title.includes('Bedtime Wind-Down'));
+  assert.ok(bedtimeAlert.body.includes('Tasbeeh Fatimah'));
+  // 22:15 - 35m = 21:40
+  const triggerDate = new Date(bedtimeAlert.triggerAtMs);
+  assert.equal(triggerDate.getHours(), 21);
+  assert.equal(triggerDate.getMinutes(), 40);
+
+  const tahajjudAlert = plan.find((i) => i.category === 'tahajjud');
+  assert.ok(tahajjudAlert);
+  assert.ok(tahajjudAlert.body.includes('04:45'));
 });
 
 test('buildIcsCalendarExport produces RFC 5545 CRLF VCALENDAR with escaped summaries and VALARM', () => {

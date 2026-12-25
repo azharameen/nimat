@@ -41,6 +41,7 @@ import {
   sanitizeMembershipStatus,
   sanitizeMembershipTier,
   sanitizePerPrayerAlerts,
+  sanitizePersonalProfile,
   sanitizePinnedVerses,
   sanitizePrayerSoundMode,
   sanitizeQadaCounts,
@@ -300,6 +301,7 @@ function buildCleanProfileData(
     disabledEventReminders: sanitizeDisabledEventReminders(preferences.disabledEventReminders),
     location: sanitizeLocation(preferences.location, GLOBAL_CITIES[0]),
     locationConfirmed: Boolean(preferences.locationConfirmed),
+    personalProfile: sanitizePersonalProfile(preferences.personalProfile),
   };
 
   const cleanJumuah = sanitizeJumuahCheck(progress.jumuahCheck);

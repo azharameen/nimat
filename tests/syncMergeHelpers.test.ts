@@ -5,6 +5,7 @@ import {
   mergeBookmarksMap,
   mergeDhikrByDateWithCloud,
   mergeHifzCardsMap,
+  mergePersonalProfileWithCloud,
   mergePreferencesWithCloud,
   mergeProgressWithCloud,
   mergeReflectionNotesMap,
@@ -292,3 +293,56 @@ test('mergeBookmarksMap, mergeHifzCardsMap, mergeReflectionNotesMap, and mergeDh
   assert.ok(mergedDhikr['2026-12-22'].completedAdhkarIds.includes('a1'));
   assert.ok(mergedDhikr['2026-12-22'].completedAdhkarIds.includes('a2'));
 });
+
+test('mergePersonalProfileWithCloud respects latest updatedAt, keeps non-empty name fallback, and takes max milestone timestamps', () => {
+  const localNewer = mergePersonalProfileWithCloud(
+    {
+      preferredName: 'Amina',
+      wakeTime: '05:00',
+      sleepTime: '22:00',
+      setupCompletedAt: 100,
+      welcomeDismissedAt: 0,
+      updatedAt: 500,
+    },
+    {
+      preferredName: 'Old Name',
+      wakeTime: '06:00',
+      sleepTime: '23:30',
+      setupCompletedAt: 50,
+      welcomeDismissedAt: 250,
+      updatedAt: 200,
+    },
+  );
+  assert.equal(localNewer.preferredName, 'Amina');
+  assert.equal(localNewer.wakeTime, '05:00');
+  assert.equal(localNewer.sleepTime, '22:00');
+  assert.equal(localNewer.setupCompletedAt, 100);
+  assert.equal(localNewer.welcomeDismissedAt, 250);
+  assert.equal(localNewer.updatedAt, 500);
+
+  const cloudNewerFallbackName = mergePersonalProfileWithCloud(
+    {
+      preferredName: 'Yusuf',
+      wakeTime: '05:15',
+      sleepTime: '22:15',
+      setupCompletedAt: 0,
+      welcomeDismissedAt: 300,
+      updatedAt: 100,
+    },
+    {
+      preferredName: '   ',
+      wakeTime: '04:45',
+      sleepTime: '21:45',
+      setupCompletedAt: 900,
+      welcomeDismissedAt: 0,
+      updatedAt: 800,
+    },
+  );
+  assert.equal(cloudNewerFallbackName.preferredName, 'Yusuf');
+  assert.equal(cloudNewerFallbackName.wakeTime, '04:45');
+  assert.equal(cloudNewerFallbackName.sleepTime, '21:45');
+  assert.equal(cloudNewerFallbackName.setupCompletedAt, 900);
+  assert.equal(cloudNewerFallbackName.welcomeDismissedAt, 300);
+  assert.equal(cloudNewerFallbackName.updatedAt, 800);
+});
+

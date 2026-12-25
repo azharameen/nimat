@@ -4,6 +4,7 @@ import type {
   DailySalahRecord,
   HifzCard,
   JumuahChecklistState,
+  PersonalProfile,
   QadaCounts,
   ReadingProgress,
   RecitationMistakeEntry,
@@ -32,6 +33,7 @@ import {
   sanitizeMembershipStatus,
   sanitizeMembershipTier,
   sanitizePerPrayerAlerts,
+  sanitizePersonalProfile,
   sanitizePinnedVerses,
   sanitizePrayerSoundMode,
   sanitizeQadaCounts,
@@ -46,6 +48,27 @@ import {
   sanitizeTranslationIds,
   toSafeFirestoreId,
 } from './syncStateSanitizers';
+
+export function mergePersonalProfileWithCloud(
+  localProfile: PersonalProfile | undefined,
+  cloudProfile: Partial<PersonalProfile> | null | undefined,
+): PersonalProfile {
+  const local = sanitizePersonalProfile(localProfile);
+  const cloud = sanitizePersonalProfile(cloudProfile);
+  const localUpdated = local.updatedAt ?? 0;
+  const cloudUpdated = cloud.updatedAt ?? 0;
+  const preferCloud = cloudUpdated > localUpdated;
+  const primary = preferCloud ? cloud : local;
+  const secondary = preferCloud ? local : cloud;
+  return {
+    preferredName: primary.preferredName || secondary.preferredName,
+    wakeTime: preferCloud ? cloud.wakeTime : local.wakeTime,
+    sleepTime: preferCloud ? cloud.sleepTime : local.sleepTime,
+    setupCompletedAt: Math.max(local.setupCompletedAt, cloud.setupCompletedAt),
+    welcomeDismissedAt: Math.max(local.welcomeDismissedAt, cloud.welcomeDismissedAt),
+    updatedAt: Math.max(localUpdated, cloudUpdated),
+  };
+}
 
 export function mergePreferencesWithCloud(
   localPreferences: UserPreferences,
@@ -200,6 +223,10 @@ export function mergePreferencesWithCloud(
             localPreferences.locationConfirmed ||
               (cloudPreferences?.location?.name && cloudPreferences.location.name !== 'Makkah'),
           ),
+    personalProfile: mergePersonalProfileWithCloud(
+      localPreferences.personalProfile,
+      cloudPreferences?.personalProfile,
+    ),
   };
 }
 

@@ -42,6 +42,11 @@ const REMINDER_ITEMS: ReadonlyArray<{
     description: 'Opt-in quiet alert when the blessed final third of the night begins.',
   },
   {
+    key: 'bedtimeWindDown',
+    title: 'Bedtime Wind-Down & Night Sunnah',
+    description: '35m before your routine sleep time: dim screens, water seated, 3 Quls & Tasbeeh Fatimah.',
+  },
+  {
     key: 'quranDailyGoal',
     title: 'Daily Quran Goal Protection',
     description: 'Evening check-in to keep your daily Quran reading target steady.',

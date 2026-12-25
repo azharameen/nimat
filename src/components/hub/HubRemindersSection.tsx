@@ -22,7 +22,9 @@ import {
   refreshBrowserPositionQuietly,
   refreshNearbyMasajidCache,
   removeSavedMasjidPin,
+  saveMasjidVault,
   setManualMasjidQuietTimer,
+  subscribeMasjidVaultChanges,
   type MasjidQuietVault,
 } from '../../services/masjidQuietService';
 import {
@@ -83,6 +85,7 @@ import {
   SurfaceCard,
   Switch,
 } from '../ui';
+import { MasjidQuietQuickButton } from '../worship/MasjidQuietQuickButton';
 import { ReminderCategoriesCard } from '../worship/ReminderCategoriesCard';
 
 export interface HubRemindersSectionProps {
@@ -167,7 +170,8 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
 
   useEffect(() => {
     void isVocalAdhanCached().then(setAdhanCached);
-    const unsub = subscribePrayerAudioPlayback(setAudioPlaying);
+    const unsubAudio = subscribePrayerAudioPlayback(setAudioPlaying);
+    const unsubVault = subscribeMasjidVaultChanges(() => setMasjidVault(loadMasjidVault()));
     if (runtimePlatform === 'android') {
       void getExtendedNotificationCapabilities().then((caps) => {
         if (caps?.wifiSsid) {
@@ -176,7 +180,10 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
         }
       });
     }
-    return unsub;
+    return () => {
+      unsubAudio();
+      unsubVault();
+    };
   }, [runtimePlatform]);
 
   const soundMode = sanitizePrayerSoundMode(
@@ -804,6 +811,7 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
               const nextEnabled = !preferences.masjidQuietEnabled;
               onUpdatePreferences({ masjidQuietEnabled: nextEnabled });
               if (!nextEnabled) {
+                setManualMasjidQuietTimer(null);
                 void restoreDeviceSoundAfterMasjid();
               }
             }}
@@ -821,28 +829,10 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant={manualQuietRemainingMin > 0 ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={() => {
-              const next = setManualMasjidQuietTimer(manualQuietRemainingMin > 0 ? null : 45);
-              setMasjidVault(next);
-              if (next.manualQuietUntilMs > Date.now()) {
-                onUpdatePreferences({ masjidQuietEnabled: true });
-                onShowToast('Masjid Quiet active for 45 minutes');
-              } else {
-                void restoreDeviceSoundAfterMasjid();
-                onShowToast('Masjid Quiet timer cleared');
-              }
-            }}
-          >
-            <BellSlash className="w-4 h-4" />
-            <span>
-              {manualQuietRemainingMin > 0
-                ? `Quiet Active (${manualQuietRemainingMin}m) · Tap to End`
-                : 'Masjid Quiet (45m)'}
-            </span>
-          </Button>
+          <MasjidQuietQuickButton
+            isManualTimerActive={masjidEval.reason === 'manual_timer'}
+            remainingMinutes={manualQuietRemainingMin}
+          />
 
           <Button
             variant="secondary"
@@ -890,6 +880,7 @@ export const HubRemindersSection: React.FC<HubRemindersSectionProps> = ({
                   await restoreDeviceSoundAfterMasjid();
                   const v = loadMasjidVault();
                   v.ringerSnapshot = null;
+                  saveMasjidVault(v);
                   setMasjidVault(v);
                   onShowToast('Restored device sound');
                 }}

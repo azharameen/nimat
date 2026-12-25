@@ -55,6 +55,15 @@ export type ThemeMode =
   | 'dark'
   | 'oled';
 
+export interface PersonalProfile {
+  preferredName: string; // max 60 chars, '' falls back to account name or neutral greeting
+  wakeTime: string; // 24h HH:mm local time
+  sleepTime: string; // 24h HH:mm local time
+  setupCompletedAt: number; // epoch ms (0 = not completed yet)
+  welcomeDismissedAt: number; // epoch ms (0 = not dismissed)
+  updatedAt?: number; // epoch ms for deterministic multi-device merge
+}
+
 export interface UserPreferences {
   theme: ThemeMode;
   script: ReadingScript;
@@ -116,6 +125,7 @@ export interface UserPreferences {
   elderComfort?: boolean;
   customIslamicEvents?: IslamicEventItem[];
   disabledEventReminders?: string[];
+  personalProfile?: PersonalProfile;
 }
 
 export interface BannerPayload {

@@ -13,6 +13,7 @@ import type {
   MembershipStatus,
   MembershipTier,
   PerPrayerAlerts,
+  PersonalProfile,
   PinnedVerse,
   PrayerMethodKey,
   PrayerSoundMode,
@@ -124,6 +125,7 @@ export const DEFAULT_SYNCED_REMINDER_CATEGORIES: Required<ReminderCategoryPrefs>
   jumuahKahfAndHour: true,
   dailyAdhkar: false,
   tahajjud: false,
+  bedtimeWindDown: true,
   allCalendarEvents: true,
   quranDailyGoal: false,
   historicalMilestones: false,
@@ -479,3 +481,48 @@ export function sanitizeLocation(rawLoc: unknown, fallback: CityLocation): CityL
     ...(resolvedTz ? { timeZone: resolvedTz } : {}),
   };
 }
+
+export const PERSONAL_PROFILE_NAME_MAX_LEN = 60;
+export const TIME_OF_DAY_HHMM_REGEX = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+export const DEFAULT_PERSONAL_PROFILE: PersonalProfile = {
+  preferredName: '',
+  wakeTime: '05:30',
+  sleepTime: '22:30',
+  setupCompletedAt: 0,
+  welcomeDismissedAt: 0,
+  updatedAt: 0,
+};
+
+export function sanitizePreferredName(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, PERSONAL_PROFILE_NAME_MAX_LEN);
+}
+
+export function sanitizeTimeOfDayHHMM(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return TIME_OF_DAY_HHMM_REGEX.test(trimmed) ? trimmed : fallback;
+}
+
+export function parseTimeOfDayMinutes(value: string | undefined, fallbackMinutes: number): number {
+  if (!value || !TIME_OF_DAY_HHMM_REGEX.test(value.trim())) return fallbackMinutes;
+  const [h, m] = value.trim().split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function sanitizePersonalProfile(value: unknown): PersonalProfile {
+  if (!value || typeof value !== 'object') {
+    return { ...DEFAULT_PERSONAL_PROFILE };
+  }
+  const raw = value as Partial<Record<keyof PersonalProfile, unknown>>;
+  return {
+    preferredName: sanitizePreferredName(raw.preferredName),
+    wakeTime: sanitizeTimeOfDayHHMM(raw.wakeTime, DEFAULT_PERSONAL_PROFILE.wakeTime),
+    sleepTime: sanitizeTimeOfDayHHMM(raw.sleepTime, DEFAULT_PERSONAL_PROFILE.sleepTime),
+    setupCompletedAt: sanitizeTimestampMs(raw.setupCompletedAt, 0),
+    welcomeDismissedAt: sanitizeTimestampMs(raw.welcomeDismissedAt, 0),
+    updatedAt: sanitizeTimestampMs(raw.updatedAt, 0),
+  };
+}
+

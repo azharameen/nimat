@@ -7,8 +7,8 @@ import {
 } from '../data/islamicKnowledge';
 import { type LearnSubTab, useApp } from '../context/AppContext';
 import { useFilteredList } from '../hooks/useReusableLogic';
-import { setPendingHubTab, setPendingWorshipTarget } from '../utils/navigationRoutes';
 import { PracticeGuidesHub } from './worship/PracticeGuidesHub';
+import { setPendingWorshipTarget } from '../utils/navigationRoutes';
 import { PageHeader, ScrollArea, SearchBar, SurfaceCard } from './ui';
 
 type LearnStudyTab = 'guides' | 'lessons' | 'topics';
@@ -41,7 +41,6 @@ export const DailyLearningView: React.FC<{
     openHadithBook,
     askScholarWithContext,
     setActiveTab,
-    openHubSection,
     targetLearnSection,
   } = useApp();
 
@@ -67,29 +66,8 @@ export const DailyLearningView: React.FC<{
 
   useEffect(() => {
     if (!targetLearnSection) return;
-    if (targetLearnSection.section === 'names') {
-      setPendingWorshipTarget({
-        tab: 'dhikr',
-        dhikrMode: 'names',
-        query: targetLearnSection.nameQuery ?? '',
-      });
-      setActiveTab('worship');
-      return;
-    }
-    if (targetLearnSection.section === 'khatam') {
-      openHubSection('goals');
-      return;
-    }
-    if (targetLearnSection.section === 'insights') {
-      openHubSection('stats');
-      return;
-    }
-    if (targetLearnSection.section === 'bookmarks') {
-      openHubSection('saved');
-      return;
-    }
     setSection(toStudyTab(targetLearnSection.section));
-  }, [targetLearnSection, setActiveTab]);
+  }, [targetLearnSection]);
 
   const filteredLessons = useMemo(() => {
     if (lessonFilter === 'All') return DAILY_LEARNING_LESSONS;

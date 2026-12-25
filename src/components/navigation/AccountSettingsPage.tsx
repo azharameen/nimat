@@ -17,6 +17,7 @@ import { APP_VERSION, isDevVersion } from '../../utils/appVersion';
 import { PlatformsDownloadSheet } from '../platforms/PlatformsDownloadSheet';
 import { PWAInstallButton } from '../PWAInstallButton';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
+import { PersonalizationProfileSection } from '../settings/PersonalizationProfileSection';
 import {
   AtmosphereThemePicker,
   Avatar,
@@ -26,8 +27,6 @@ import {
   RowList,
   SectionHeading,
   SettingToggleRow,
-  SplitStatStrip,
-  Stack,
   SurfaceCard,
 } from '../ui';
 
@@ -89,7 +88,7 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
   const versionLabel = `v${APP_VERSION}${isDevVersion(APP_VERSION) ? ' · Dev' : ''}`;
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-3xl mx-auto space-y-5">
       {/* Page Header with Live Sync Metadata */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline">
         <div className="min-w-0">
@@ -106,11 +105,10 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
         </div>
       </div>
 
-      {/* Responsive Two-Column Workspace Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Account Profile, Sync Status, Progress Strip & App Install */}
-        <div className="lg:col-span-5 space-y-4">
-          <SurfaceCard tone="custom" padding="md" className="bg-surface border border-hairline space-y-4">
+      {/* Single-Column Workspace Layout */}
+      <div className="space-y-5">
+        {/* Account Profile, Sync Status & App Install */}
+        <SurfaceCard tone="custom" padding="md" className="bg-surface border border-hairline space-y-4">
             {user ? (
               <div className="flex items-center gap-3.5">
                 <Avatar
@@ -179,21 +177,57 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
             )}
           </SurfaceCard>
 
-          <SplitStatStrip
-            items={[
-              { label: 'Bookmarks', value: state.bookmarks.length },
-              { label: 'Hifz Cards', value: state.hifzCards.length },
-              { label: 'Streak', value: `${state.progress.currentStreak}d`, accent: true },
-            ]}
-          />
-
           <div className="sm:hidden">
             <PWAInstallButton showFallbackGuide fullWidth />
           </div>
-        </div>
 
-        {/* Right Column: Themes, Eye-Comfort, Alerts & Devices, Privacy, Membership & Admin */}
-        <div className="lg:col-span-7 space-y-5">
+          {(catalog.premiumMembershipEnabled || isSuperAdmin) && (
+            <div className="space-y-2">
+              <SectionHeading title="Membership & System" />
+              <RowList framed>
+                {catalog.premiumMembershipEnabled && (
+                  <InteractiveRow
+                    variant="flush"
+                    leading={<Sparkle className="w-4 h-4 text-accent" weight="fill" />}
+                    title={`${catalog.freePlanTitle} & ${catalog.plusPlanTitle}`}
+                    trailing={
+                      <span className="type-micro font-semibold text-accent">
+                        {membership.isAdminPreviewingFree
+                          ? 'Testing Free'
+                          : membership.effectiveTier === 'premium'
+                            ? membership.isAuthoritativeGrant
+                              ? 'Plus Active'
+                              : membership.isTrialActive
+                                ? `Trial · ${membership.trialDaysRemaining}d left`
+                                : membership.isPreviewActive
+                                  ? 'Preview Active'
+                                  : 'Plus Active'
+                            : 'Compare Plans'}
+                      </span>
+                    }
+                    showChevron
+                    onClick={() => openMembershipModal()}
+                  />
+                )}
+                {isSuperAdmin && (
+                  <InteractiveRow
+                    variant="flush"
+                    leading={<ShieldCheck className="w-4 h-4 text-accent" weight="fill" />}
+                    title="Super Admin Control Console"
+                    trailing={<span className="type-micro font-semibold text-accent">Admin</span>}
+                    showChevron
+                    className="bg-accent/8"
+                    onClick={() => setActiveTab('admin')}
+                  />
+                )}
+              </RowList>
+            </div>
+          )}
+
+          {/* Unified Personalization & Profile Hub (single owner for all personal setup) */}
+          <PersonalizationProfileSection />
+
+          {/* Themes, Eye-Comfort, Alerts & Devices, Privacy */}
           <div className="space-y-2">
             <SectionHeading title="Reading Theme" />
             <div className="rounded-[var(--ds-radius-control)] border border-hairline bg-surface p-3.5 sm:p-4">
@@ -301,50 +335,6 @@ export const AccountSettingsPage: React.FC<AccountSettingsPageProps> = ({
               />
             </RowList>
           </div>
-
-          {(catalog.premiumMembershipEnabled || isSuperAdmin) && (
-            <div className="space-y-2">
-              <SectionHeading title="Membership & System" />
-              <RowList framed>
-                {catalog.premiumMembershipEnabled && (
-                  <InteractiveRow
-                    variant="flush"
-                    leading={<Sparkle className="w-4 h-4 text-accent" weight="fill" />}
-                    title={`${catalog.freePlanTitle} & ${catalog.plusPlanTitle}`}
-                    trailing={
-                      <span className="type-micro font-semibold text-accent">
-                        {membership.isAdminPreviewingFree
-                          ? 'Testing Free'
-                          : membership.effectiveTier === 'premium'
-                            ? membership.isAuthoritativeGrant
-                              ? 'Plus Active'
-                              : membership.isTrialActive
-                                ? `Trial · ${membership.trialDaysRemaining}d left`
-                                : membership.isPreviewActive
-                                  ? 'Preview Active'
-                                  : 'Plus Active'
-                            : 'Compare Plans'}
-                      </span>
-                    }
-                    showChevron
-                    onClick={() => openMembershipModal()}
-                  />
-                )}
-                {isSuperAdmin && (
-                  <InteractiveRow
-                    variant="flush"
-                    leading={<ShieldCheck className="w-4 h-4 text-accent" weight="fill" />}
-                    title="Super Admin Control Console"
-                    trailing={<span className="type-micro font-semibold text-accent">Admin</span>}
-                    showChevron
-                    className="bg-accent/8"
-                    onClick={() => setActiveTab('admin')}
-                  />
-                )}
-              </RowList>
-            </div>
-          )}
-        </div>
       </div>
 
       <PlatformsDownloadSheet

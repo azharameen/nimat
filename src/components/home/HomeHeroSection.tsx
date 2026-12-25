@@ -11,6 +11,7 @@ export interface HomeHeroSectionProps {
   specialEvent?: string;
   locationName: string;
   timeZoneLabel: string;
+  greetingName?: string | null;
   displayName?: string | null;
   nextPrayerLabel: string;
   nextPrayerTime: string;
@@ -31,6 +32,7 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({
   specialEvent,
   locationName,
   timeZoneLabel,
+  greetingName,
   displayName,
   nextPrayerLabel,
   nextPrayerTime,
@@ -62,14 +64,19 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({
 
     <div className="relative z-[var(--ds-z-sticky)] p-[var(--ds-card-pad-lg)] flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-5">
       <div className="max-w-2xl min-w-0">
-        <p className="type-micro sm:text-xs text-hero-ink-muted/85">
+        <p className="type-micro sm:text-xs text-hero-ink-muted">
           {periodName} · {hijriFormatted}
           {specialEvent ? ` (${specialEvent})` : ''} · {locationName} · {timeZoneLabel}
         </p>
         <h1 className="mt-1 type-display font-semibold text-hero-ink">
-          As-salamu alaykum{displayName ? `, ${displayName.split(' ')[0]}` : ''}
+          As-salamu alaykum
+          {greetingName?.trim()
+            ? `, ${greetingName.trim()}`
+            : displayName
+              ? `, ${displayName.split(' ')[0]}`
+              : ''}
         </h1>
-        <p className="mt-1.5 text-sm text-hero-ink-muted/90 leading-relaxed max-w-xl">
+        <p className="mt-1.5 text-sm text-hero-ink-muted leading-relaxed max-w-xl">
           Next prayer is <strong className="text-hero-gold">{nextPrayerLabel}</strong> at{' '}
           <span className="tabular-nums font-medium">{nextPrayerTime}</span> — in{' '}
           <span className="tabular-nums font-semibold">{nextPrayerCountdown}</span>.
@@ -91,7 +98,7 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({
 
       <div className="flex items-center justify-between lg:block lg:text-right pt-3 border-t border-hero-ink/15 lg:border-0 lg:pt-0 shrink-0">
         <div>
-          <p className="type-micro text-hero-ink-muted/75">Qibla Bearing</p>
+          <p className="type-micro text-hero-ink-muted">Qibla Bearing</p>
           <p className="mt-0.5 font-display text-xl sm:text-2xl font-semibold tabular-nums text-hero-gold">
             {qiblaDegrees.toFixed(1)}° {getCardinalDirection(qiblaDegrees)}
           </p>

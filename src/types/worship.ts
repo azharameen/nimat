@@ -212,6 +212,7 @@ export interface ReminderCategoryPrefs {
   jumuahKahfAndHour?: boolean;
   dailyAdhkar: boolean;
   tahajjud?: boolean;
+  bedtimeWindDown?: boolean;
   allCalendarEvents?: boolean;
   quranDailyGoal?: boolean;
   historicalMilestones: boolean;

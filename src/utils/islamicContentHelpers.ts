@@ -10,6 +10,7 @@ export const DEFAULT_REMINDER_CATEGORY_PREFS: Required<ReminderCategoryPrefs> = 
   jumuahKahfAndHour: true,
   dailyAdhkar: false,
   tahajjud: false,
+  bedtimeWindDown: true,
   allCalendarEvents: true,
   quranDailyGoal: false,
   historicalMilestones: false,
@@ -92,6 +93,10 @@ export function loadReminderCategoryPrefs(): Required<ReminderCategoryPrefs> {
         typeof parsed.tahajjud === 'boolean'
           ? parsed.tahajjud
           : DEFAULT_REMINDER_CATEGORY_PREFS.tahajjud,
+      bedtimeWindDown:
+        typeof parsed.bedtimeWindDown === 'boolean'
+          ? parsed.bedtimeWindDown
+          : DEFAULT_REMINDER_CATEGORY_PREFS.bedtimeWindDown,
       allCalendarEvents:
         typeof parsed.allCalendarEvents === 'boolean'
           ? parsed.allCalendarEvents

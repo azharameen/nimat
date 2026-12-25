@@ -10,17 +10,13 @@ import { Button, COMPASS_SPRING, SERENE_SPRING, Slider, SurfaceCard } from '../u
 export interface QiblaCompassPanelProps {
   location: CityLocation;
   qiblaDegrees: number;
-  locationLocating: boolean;
-  onUseGps: () => void;
-  onChooseCity: () => void;
+  onOpenSettings: () => void;
 }
 
 export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
   location,
   qiblaDegrees,
-  locationLocating,
-  onUseGps,
-  onChooseCity,
+  onOpenSettings,
 }) => {
   const [deviceHeading, setDeviceHeading] = useState<number>(0);
   const [smoothHeading, setSmoothHeading] = useState<number>(0);
@@ -291,11 +287,8 @@ export const QiblaCompassPanel: React.FC<QiblaCompassPanelProps> = ({
               <Compass className="w-4 h-4" weight="duotone" />
               <span>{sensorActive ? 'Sensor Active' : 'Enable Live Sensor'}</span>
             </Button>
-            <Button variant="secondary" onClick={onUseGps} disabled={locationLocating}>
-              {locationLocating ? 'Locating…' : 'Use GPS'}
-            </Button>
-            <Button variant="secondary" onClick={onChooseCity}>
-              Choose City
+            <Button variant="secondary" onClick={onOpenSettings}>
+              Change City in Settings
             </Button>
           </div>
 

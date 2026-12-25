@@ -4,45 +4,25 @@ import {
   BellSlash,
   CalendarPlus,
   Check,
-  Crosshair,
   Minus,
   Plus,
   SlidersHorizontal,
-  SpeakerHigh,
 } from '@phosphor-icons/react';
-import { GLOBAL_CITIES } from '../data/islamicKnowledge';
 import { useApp, type WorshipSubTab } from '../context/AppContext';
-import { useFilteredList } from '../hooks/useReusableLogic';
-import { clampHijriOffset, getHijriDate } from '../services/hijriCalendar';
+import { useLivePrayerContext } from '../hooks/useLivePrayerContext';
 import {
-  evaluateDeviceMasjidQuiet,
-  setManualMasjidQuietTimer,
-} from '../services/masjidQuietService';
-import { playPrayerAlertSound } from '../services/prayerAudioEngine';
-import {
-  computeDailyPrayerSchedule,
-  formatTimeZoneShort,
   getCardinalDirection,
-  getCityDateKey,
-  getSuggestedCitiesForBrowserTimeZone,
-  matchesCitySearchQuery,
   PRAYER_METHODS,
-  resolveLocationTimeZone,
-  resolvePrayerSnapshot,
 } from '../services/prayerService';
 import { getTodayDateKey } from '../services/syncRepository';
-import type { AsrMadhab, PrayerMethodKey, PrayerSoundMode, SalahPrayerKey } from '../types/app';
+import type { SalahPrayerKey } from '../types/app';
 import { sanitizePrayerSoundMode } from '../utils/syncStateSanitizers';
 import {
-  AlertBanner,
   Button,
   FilterChip,
   FormField,
   PageHeader,
-  ScrollArea,
-  SearchBar,
   SegmentedTabs,
-  Select,
   Slider,
   SurfaceCard,
 } from './ui';
@@ -50,6 +30,7 @@ import { AsmaUlHusnaPanel } from './worship/AsmaUlHusnaPanel';
 import { FastingAndQadaPanel } from './worship/FastingAndQadaPanel';
 import { HijriAndJumuahSection } from './worship/HijriAndJumuahSection';
 import { MasnoonDuaLibrary } from './worship/MasnoonDuaLibrary';
+import { MasjidQuietQuickButton } from './worship/MasjidQuietQuickButton';
 import { QiblaCompassPanel } from './worship/QiblaCompassPanel';
 import { TasbeehAndAdhkarPanel } from './worship/TasbeehAndAdhkarPanel';
 import { ZakatCalculatorPanel } from './worship/ZakatCalculatorPanel';
@@ -134,12 +115,6 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
     adjustSunnahCount,
     toggleFastingDay,
     showToast,
-    openLocationPicker,
-    locationLocating,
-    locationPermissionState,
-    locationStatusNote,
-    detectGpsLocation,
-    selectCityLocation,
     openLearnSection,
     openHubSection,
     setActiveTab,
@@ -159,12 +134,8 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
   );
   const [duaInitialQuery, setDuaInitialQuery] = useState<string>('');
   const [nameInitialQuery, setNameInitialQuery] = useState<string>('');
-  const [now, setNow] = useState<Date>(() => new Date());
-  const [cityQuery, setCityQuery] = useState('');
   const [showPrayerSettings, setShowPrayerSettings] = useState(false);
   const [addEventModalOpen, setAddEventModalOpen] = useState(false);
-  const [masjidRevision, setMasjidRevision] = useState(0);
-  const citySearchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const pending = consumePendingWorshipTarget();
@@ -197,40 +168,30 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [section]);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const activeTimeZone = resolveLocationTimeZone(state.preferences.location);
-  const dayKey = getCityDateKey(now, activeTimeZone);
-  const dailySchedule = useMemo(
-    () => computeDailyPrayerSchedule(state.preferences, now),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.preferences, dayKey],
-  );
-
-  const prayerData = useMemo(
-    () => resolvePrayerSnapshot(dailySchedule, now),
-    [dailySchedule, now],
-  );
+  const {
+    now,
+    hijriToday,
+    prayerData,
+    masjidQuietEval,
+    manualQuietRemainingMin,
+  } = useLivePrayerContext({
+    preferences: state.preferences,
+    tickMs: 1000,
+  });
 
   const activeSoundMode = sanitizePrayerSoundMode(
     state.preferences.prayerSoundMode,
     state.preferences.prayerChimeEnabled,
     'chime',
   );
-  const masjidQuietEval = useMemo(
-    () =>
-      evaluateDeviceMasjidQuiet(
-        Boolean(state.preferences.masjidQuietEnabled),
-        dailySchedule,
-        undefined,
-        now.getTime(),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.preferences.masjidQuietEnabled, dailySchedule, masjidRevision, Math.floor(now.getTime() / 15_000)],
-  );
+  const activeSoundLabel =
+    activeSoundMode === 'adhan'
+      ? 'Vocal Adhan'
+      : activeSoundMode === 'chime'
+        ? 'Soft Chime'
+        : activeSoundMode === 'silent'
+          ? 'Silent'
+          : 'System';
 
   const completedSalahCount = useMemo(
     () => SALAH_PRAYER_LABELS.filter((p) => todaySalah.prayers[p.key]).length,
@@ -259,50 +220,9 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
     return items;
   }, [now, state.progress.dailySalahLogs]);
 
-  const { filtered: matchedCities, hasQuery: hasCityQuery } = useFilteredList(
-    GLOBAL_CITIES,
-    cityQuery,
-    (c, q) => matchesCitySearchQuery(c, q, now),
-  );
-
-  const suggestedForTz = useMemo(
-    () => getSuggestedCitiesForBrowserTimeZone(GLOBAL_CITIES, now),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dayKey],
-  );
-
-  const orderedCities = useMemo(() => {
-    if (hasCityQuery || suggestedForTz.cities.length === 0) return matchedCities;
-    const suggestedKeys = new Set(suggestedForTz.cities.map((c) => `${c.name}_${c.country}`));
-    return [
-      ...suggestedForTz.cities,
-      ...matchedCities.filter((c) => !suggestedKeys.has(`${c.name}_${c.country}`)),
-    ];
-  }, [hasCityQuery, matchedCities, suggestedForTz.cities]);
-
-  const filteredCities = orderedCities;
-
-  const handleUseGpsFromPrayer = () => {
-    detectGpsLocation({ openPickerOnFallback: false });
-  };
-
-  useEffect(() => {
-    if (
-      section === 'prayer' &&
-      prayerMode === 'times' &&
-      (locationStatusNote || locationPermissionState === 'denied')
-    ) {
-      const timer = window.setTimeout(() => {
-        citySearchInputRef.current?.focus();
-      }, 150);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [locationPermissionState, locationStatusNote, prayerMode, section]);
-
-  const hijriToday = useMemo(
-    () => getHijriDate(now, activeTimeZone, clampHijriOffset(state.preferences.hijriOffsetDays)),
-    [activeTimeZone, now, state.preferences.hijriOffsetDays],
+  const activeMethodMeta = useMemo(
+    () => PRAYER_METHODS.find((m) => m.key === state.preferences.prayerMethod),
+    [state.preferences.prayerMethod],
   );
 
   return (
@@ -488,182 +408,101 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
             </SurfaceCard>
           </div>
 
-          {/* Right Column: Location & Calculation Authority */}
-          <SurfaceCard padding="md" className="lg:col-span-5 space-y-3.5">
-            <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-2.5">
-              <div>
+          {/* Right Column: Read-Only Profile Summary & Masjid Quiet */}
+          <SurfaceCard padding="md" className="lg:col-span-5 space-y-4">
+            <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-start justify-between gap-3">
+              <div className="min-w-0">
                 <h3 className="type-heading font-semibold text-ink">
-                  Location &amp; Calculation Method
+                  Prayer Calculation &amp; Location
                 </h3>
-                <p className="type-micro">
-                  Calculated locally for any city or GPS coordinates.
+                <p className="mt-0.5 type-micro text-ink-muted">
+                  Managed in one place inside Account &amp; Settings.
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setActiveTab('settings')}
+              >
+                Edit in Settings
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-3 border-t border-hairline text-xs">
+              <div className="min-w-0">
+                <p className="type-micro text-ink-muted">City &amp; Time Zone</p>
+                <p className="mt-0.5 font-medium text-ink truncate">
+                  {state.preferences.location.name}, {state.preferences.location.country} ·{' '}
+                  {prayerData.timeZoneLabel}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="type-micro text-ink-muted">Calculation Method</p>
+                <p className="mt-0.5 font-medium text-ink truncate">
+                  {activeMethodMeta?.label ?? state.preferences.prayerMethod}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="type-micro text-ink-muted">School / Asr Timing</p>
+                <p className="mt-0.5 font-medium text-ink">
+                  {state.preferences.asrMadhab === 'hanafi'
+                    ? 'Hanafi (Later Asr)'
+                    : "Majority (Shafi'i · Maliki · Hanbali)"}
+                </p>
+              </div>
+            </div>
+
+            {/* Compact summary link — full audio & auto-silent controls live in Reminders & Alerts */}
+            <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-ink flex items-center gap-1.5">
+                  {masjidQuietEval.quietActive ? (
+                    <BellSlash className="w-3.5 h-3.5 text-accent shrink-0" weight="duotone" />
+                  ) : (
+                    <Bell className="w-3.5 h-3.5 text-accent shrink-0" />
+                  )}
+                  <span>
+                    Audio: {activeSoundLabel}
+                    {masjidQuietEval.quietActive
+                      ? ` · Quiet On (${masjidQuietEval.matchedName ?? 'Muted'})`
+                      : ''}
+                  </span>
+                </p>
+                <p className="type-micro">
+                  Manage sound preview, offline Adhan cache &amp; Masjid pins in Reminders &amp; Alerts.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <MasjidQuietQuickButton
+                  isManualTimerActive={masjidQuietEval.reason === 'manual_timer'}
+                  remainingMinutes={manualQuietRemainingMin}
+                />
                 <Button
-                  variant="primary"
+                  variant="ghost"
                   size="sm"
-                  onClick={handleUseGpsFromPrayer}
-                  disabled={locationLocating}
+                  className="text-accent hover:text-accent hover:underline"
+                  onClick={() => openHubSection('reminders')}
                 >
-                  <Crosshair className="w-4 h-4" />
-                  <span>{locationLocating ? 'Locating…' : 'Use GPS'}</span>
+                  Configure Alerts
                 </Button>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-hairline space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-ink">Local Masjid Clock Offsets</p>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
                   onClick={() => setShowPrayerSettings((v) => !v)}
                 >
                   <SlidersHorizontal className="w-4 h-4" />
-                  <span>{showPrayerSettings ? 'Hide Adjustments' : 'Adjust Times'}</span>
+                  <span>{showPrayerSettings ? 'Hide Offsets' : 'Adjust Minutes'}</span>
                 </Button>
               </div>
-            </div>
 
-            {(locationStatusNote ||
-              locationPermissionState === 'denied' ||
-              !state.preferences.locationConfirmed) && (
-              <AlertBanner tone="warning" className="type-micro text-warning">
-                {locationStatusNote ||
-                  (locationPermissionState === 'denied'
-                    ? 'Location access is blocked in your browser. Please select one of the cities below for accurate prayer times.'
-                    : 'Allow GPS above or select your city below to lock in your local prayer times and Qibla.')}
-              </AlertBanner>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3">
-              <FormField label="Calculation Method">
-                <Select
-                  surface="canvas"
-                  value={state.preferences.prayerMethod}
-                  onChange={(e) =>
-                    updatePreferences({ prayerMethod: e.target.value as PrayerMethodKey })
-                  }
-                >
-                  {PRAYER_METHODS.map((m) => (
-                    <option key={m.key} value={m.key}>
-                      {m.label} ({m.region})
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-
-              <FormField label="Asr Juristic Method">
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      { id: 'shafi', label: 'Shafi / Maliki' },
-                      { id: 'hanafi', label: 'Hanafi (Later)' },
-                    ] as Array<{ id: AsrMadhab; label: string }>
-                  ).map((m) => (
-                    <FilterChip
-                      key={m.id}
-                      active={state.preferences.asrMadhab === m.id}
-                      onClick={() => updatePreferences({ asrMadhab: m.id })}
-                    >
-                      {m.label}
-                    </FilterChip>
-                  ))}
-                </div>
-              </FormField>
-            </div>
-
-            {/* Unified Prayer Audio Mode & Masjid Quiet Quick Controls */}
-            <div className="pt-3 border-t border-hairline space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-ink flex items-center gap-1.5">
-                    <Bell className="w-3.5 h-3.5 text-accent" />
-                    <span>Prayer Audio &amp; Masjid Quiet</span>
-                  </p>
-                  <p className="type-micro">
-                    {masjidQuietEval.quietActive
-                      ? `Masjid Quiet active (${masjidQuietEval.matchedName ?? 'Muted'})`
-                      : 'Global across Mobile, Desktop, and Web/PWA'}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      void playPrayerAlertSound(activeSoundMode, {
-                        isMasjidQuiet: masjidQuietEval.quietActive,
-                        isPreview: true,
-                      });
-                      showToast(
-                        masjidQuietEval.quietActive
-                          ? 'Masjid Quiet is active — audio muted respectfully'
-                          : `Previewed ${activeSoundMode} prayer sound`,
-                      );
-                    }}
-                  >
-                    <SpeakerHigh className="w-3.5 h-3.5 text-accent" />
-                    <span>Test</span>
-                  </Button>
-                  <Button
-                    variant={masjidQuietEval.reason === 'manual_timer' ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={() => {
-                      const next = setManualMasjidQuietTimer(
-                        masjidQuietEval.reason === 'manual_timer' ? null : 45,
-                      );
-                      setMasjidRevision((n) => n + 1);
-                      if (next.manualQuietUntilMs > Date.now()) {
-                        updatePreferences({ masjidQuietEnabled: true });
-                        showToast('Masjid Quiet active for 45m');
-                      } else {
-                        showToast('Masjid Quiet cleared');
-                      }
-                    }}
-                  >
-                    <BellSlash className="w-3.5 h-3.5" />
-                    <span>{masjidQuietEval.reason === 'manual_timer' ? 'Quiet On' : '45m Quiet'}</span>
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'system', label: 'System' },
-                      { id: 'chime', label: 'Soft Chime' },
-                      { id: 'adhan', label: 'Vocal Adhan' },
-                      { id: 'silent', label: 'Silent' },
-                    ] as Array<{ id: PrayerSoundMode; label: string }>
-                  ).map((modeOpt) => (
-                    <FilterChip
-                      key={modeOpt.id}
-                      size="sm"
-                      active={activeSoundMode === modeOpt.id}
-                      onClick={() =>
-                        updatePreferences({
-                          prayerSoundMode: modeOpt.id,
-                          prayerChimeEnabled: modeOpt.id === 'chime' || modeOpt.id === 'adhan',
-                        })
-                      }
-                    >
-                      {modeOpt.label}
-                    </FilterChip>
-                  ))}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-accent"
-                  onClick={() => openHubSection('reminders')}
-                >
-                  All Alert Settings
-                </Button>
-              </div>
-            </div>
-
-            {showPrayerSettings && (
-              <div className="pt-3 border-t border-hairline">
-                <p className="text-xs font-medium text-ink mb-2.5">
-                  Manual Minute Adjustments (match local masjid)
-                </p>
+              {showPrayerSettings && (
                 <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-3 gap-2.5">
                   {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => (
                     <FormField
@@ -696,78 +535,6 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
                     </FormField>
                   ))}
                 </div>
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-hairline space-y-2.5">
-              <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-stretch xl:items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-medium text-ink">Global city directory</span>
-                  {!hasCityQuery && suggestedForTz.cities.length > 0 && (
-                    <p className="type-micro text-accent">
-                      Suggested for {suggestedForTz.browserTzLabel} shown first
-                    </p>
-                  )}
-                </div>
-                <SearchBar
-                  inputRef={citySearchInputRef}
-                  value={cityQuery}
-                  onChange={setCityQuery}
-                  placeholder="City or timezone…"
-                  primaryShortcutTarget
-                  shortcutHint="/"
-                  resultCount={hasCityQuery ? filteredCities.length : undefined}
-                  totalCount={GLOBAL_CITIES.length}
-                  size="sm"
-                  className="sm:w-56 lg:w-full xl:w-52"
-                />
-              </div>
-              {filteredCities.length === 0 ? (
-                <div className="rounded-[var(--ds-radius-control)] border border-hairline bg-canvas px-3 py-5 text-center space-y-2">
-                  <p className="text-xs text-ink-muted">
-                    No matching city found. Try another nearby city, country, or timezone.
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCityQuery('')}
-                    className="text-accent hover:underline"
-                  >
-                    Reset search
-                  </Button>
-                </div>
-              ) : (
-                <ScrollArea className="max-h-[212px]" fadeSize={16}>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-1.5 py-0.5">
-                    {filteredCities.map((city) => {
-                      const selected =
-                        Boolean(state.preferences.locationConfirmed) &&
-                        city.name === state.preferences.location.name &&
-                        city.country === state.preferences.location.country;
-                      return (
-                        <button
-                          key={`${city.name}_${city.country}`}
-                          type="button"
-                          onClick={() => selectCityLocation(city)}
-                          className={`min-h-[var(--ds-control-h)] px-2.5 py-1.5 rounded-[var(--ds-radius-control)] text-left text-xs border transition-colors active:scale-[0.98] ${
-                            selected
-                              ? 'bg-accent text-accent-ink border-transparent'
-                              : 'bg-canvas border-hairline hover:border-accent/40'
-                          }`}
-                        >
-                          <p className="font-medium truncate">{city.name}</p>
-                          <p
-                            className={`type-micro truncate ${
-                              selected ? 'text-accent-ink/80' : ''
-                            }`}
-                          >
-                            {city.country} · {formatTimeZoneShort(city.timeZone, now)}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
               )}
             </div>
           </SurfaceCard>
@@ -783,9 +550,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
             <QiblaCompassPanel
               location={state.preferences.location}
               qiblaDegrees={prayerData.qiblaDegrees}
-              locationLocating={locationLocating}
-              onUseGps={() => detectGpsLocation({ openPickerOnFallback: true })}
-              onChooseCity={() => openLocationPicker()}
+              onOpenSettings={() => setActiveTab('settings')}
             />
           )}
         </div>
@@ -852,7 +617,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
               <Button
                 variant="primary"
                 size="sm"
-                className="min-h-[40px]"
+                className="min-h-[44px] sm:min-h-[36px]"
                 onClick={() => setAddEventModalOpen(true)}
               >
                 <CalendarPlus className="w-4 h-4" />
@@ -869,7 +634,7 @@ export const WorshipView: React.FC<{ initialSection?: WorshipSubTab }> = ({
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-ink">Unified Reminders &amp; Event Alerts</h3>
               <p className="text-xs text-ink-muted mt-0.5">
-                Configure prayer, Hifz, fasting, Jumu&apos;ah, and special event alerts inside Hub → Alerts.
+                Configure prayer, Hifz, fasting, Jumu&apos;ah, and special event alerts inside Reminders &amp; Alerts.
               </p>
             </div>
             <Button

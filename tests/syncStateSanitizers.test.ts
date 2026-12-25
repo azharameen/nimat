@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DEFAULT_PERSONAL_PROFILE,
   DEFAULT_QADA_COUNTS,
+  PERSONAL_PROFILE_NAME_MAX_LEN,
+  parseTimeOfDayMinutes,
   sanitizeBillingCycle,
   sanitizeBookmarkFolders,
   sanitizeDailySalahLogs,
@@ -16,8 +19,10 @@ import {
   sanitizeMembershipStatus,
   sanitizeMembershipTier,
   sanitizePerPrayerAlerts,
+  sanitizePersonalProfile,
   sanitizePinnedVerses,
   sanitizePrayerSoundMode,
+  sanitizePreferredName,
   sanitizeQadaCounts,
   sanitizeRecitationLanguage,
   sanitizeRecitationMistakeLog,
@@ -26,6 +31,7 @@ import {
   sanitizeReminderCategories,
   sanitizeScript,
   sanitizeTheme,
+  sanitizeTimeOfDayHHMM,
   sanitizeTimestampMs,
   sanitizeTranslationIds,
   toSafeFirestoreId,
@@ -181,5 +187,41 @@ test('syncStateSanitizers: alert sound mode, per-prayer, fard duties, and remind
   assert.equal(cats.dailyAdhkar, true);
   assert.equal(cats.tahajjud, false);
   assert.equal(cats.sunnahFasts, true);
+  assert.equal(cats.bedtimeWindDown, true);
+});
+
+test('syncStateSanitizers: personalProfile sanitizes name, 24h HH:mm times, and timestamps safely', () => {
+  assert.equal(sanitizePreferredName('  <Amina>   Khan  '), 'Amina Khan');
+  assert.equal(sanitizePreferredName('a'.repeat(120)).length, PERSONAL_PROFILE_NAME_MAX_LEN);
+  assert.equal(sanitizePreferredName(42), '');
+
+  assert.equal(sanitizeTimeOfDayHHMM('05:15', '05:30'), '05:15');
+  assert.equal(sanitizeTimeOfDayHHMM('23:59', '22:30'), '23:59');
+  assert.equal(sanitizeTimeOfDayHHMM('24:00', '22:30'), '22:30');
+  assert.equal(sanitizeTimeOfDayHHMM('5:15', '05:30'), '05:30');
+  assert.equal(sanitizeTimeOfDayHHMM(null, '05:30'), '05:30');
+
+  assert.equal(parseTimeOfDayMinutes('06:30', 300), 390);
+  assert.equal(parseTimeOfDayMinutes('bad', 300), 300);
+
+  assert.deepEqual(sanitizePersonalProfile(null), DEFAULT_PERSONAL_PROFILE);
+  assert.deepEqual(
+    sanitizePersonalProfile({
+      preferredName: '  Bilal  ',
+      wakeTime: '04:45',
+      sleepTime: '99:99',
+      setupCompletedAt: 1000.4,
+      welcomeDismissedAt: -20,
+      updatedAt: 2000,
+    }),
+    {
+      preferredName: 'Bilal',
+      wakeTime: '04:45',
+      sleepTime: DEFAULT_PERSONAL_PROFILE.sleepTime,
+      setupCompletedAt: 1000,
+      welcomeDismissedAt: 0,
+      updatedAt: 2000,
+    },
+  );
 });
 

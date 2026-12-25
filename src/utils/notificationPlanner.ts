@@ -19,8 +19,10 @@ import {
   isWhiteDay,
 } from './islamicContentHelpers';
 import {
+  parseTimeOfDayMinutes,
   sanitizeFardDutiesAlerts,
   sanitizePerPrayerAlerts,
+  sanitizePersonalProfile,
   sanitizePrayerSoundMode,
   sanitizeReminderCategories,
 } from './syncStateSanitizers';
@@ -36,6 +38,7 @@ export type NotificationCategory =
   | 'jumuah'
   | 'fasting'
   | 'tahajjud'
+  | 'bedtime_winddown'
   | 'calendar_event'
   | 'quran_goal';
 
@@ -196,6 +199,7 @@ export function generateRollingNotificationPlan(options: {
   const categoryPrefs = sanitizeReminderCategories(
     options.reminderCategories ?? preferences.reminderCategories,
   );
+  const personalProfile = sanitizePersonalProfile(preferences.personalProfile);
   const perPrayer = sanitizePerPrayerAlerts(preferences.perPrayerAlerts);
   const fardDuties = sanitizeFardDutiesAlerts(preferences.fardDutiesAlerts);
   const soundMode = sanitizePrayerSoundMode(
@@ -331,23 +335,44 @@ export function generateRollingNotificationPlan(options: {
       }
     }
 
-    // 3. Last Third of Night / Tahajjud Opt-In
+    // 3. Last Third of Night / Tahajjud Opt-In (Personalized with wake time)
     if (categoryPrefs.tahajjud && ishaItem) {
       const nightSpanMs = schedule.tomorrowFajr.getTime() - ishaItem.time.getTime();
       if (nightSpanMs > 60 * 60_000) {
         const lastThirdStartMs = schedule.tomorrowFajr.getTime() - Math.round(nightSpanMs / 3);
+        const wakeMinutes = parseTimeOfDayMinutes(personalProfile.wakeTime, 5 * 60 + 30);
+        const wakeHoursFormatted = `${String(Math.floor(wakeMinutes / 60)).padStart(2, '0')}:${String(wakeMinutes % 60).padStart(2, '0')}`;
         pushItem({
           dedupeKey: `tahajjud_${dateKey}`,
           dateKey,
           triggerAtMs: lastThirdStartMs,
           title: 'Last Third of Night — Tahajjud',
-          body: 'A blessed quiet hour for Qiyam al-Layl, Istighfar, and sincere Dua before Fajr.',
+          body: `Blessed quiet hour for Qiyam al-Layl, Istighfar & sincere Dua before your ${wakeHoursFormatted} Fajr routine (Bukhari 1145).`,
           urgency: 'sunnah',
           category: 'tahajjud',
           tabTarget: 'worship',
           worshipSection: 'prayer',
         });
       }
+    }
+
+    // 3b. Bedtime Sunnah & Wind-Down Reminder (35m before sleepTime)
+    if (categoryPrefs.bedtimeWindDown) {
+      const sleepMinutes = parseTimeOfDayMinutes(personalProfile.sleepTime, 22 * 60 + 30);
+      const windDownMinutes = (sleepMinutes - 35 + 1440) % 1440;
+      const windDownHours = Math.floor(windDownMinutes / 60);
+      const windDownMins = windDownMinutes % 60;
+      pushItem({
+        dedupeKey: `bedtime_winddown_${dateKey}`,
+        dateKey,
+        triggerAtMs: buildLocalTimeOnDay(dayDate, windDownHours, windDownMins).getTime(),
+        title: 'Bedtime Wind-Down & Night Sunnah',
+        body: 'Dim screens, sip water seated, and recite 3 Quls & Tasbeeh Fatimah (33·33·34) before sleep (Bukhari 568 & 3113).',
+        urgency: 'sunnah',
+        category: 'bedtime_winddown',
+        tabTarget: 'worship',
+        worshipSection: 'tasbeeh',
+      });
     }
 
     // 4. Morning & Evening Adhkar
