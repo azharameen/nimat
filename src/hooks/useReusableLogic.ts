@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canDeviceSupportKeyboardShortcuts } from '../utils/keyboardShortcuts';
 
 /**
  * Type-safe persisted state backed by localStorage.
@@ -152,6 +153,7 @@ export function useHotkeys(
   }, [bindings]);
 
   const onKeyDown = useCallback((event: KeyboardEvent) => {
+    if (!canDeviceSupportKeyboardShortcuts()) return;
     const editable = isEditableElement(event.target);
 
     for (const binding of bindingsRef.current) {

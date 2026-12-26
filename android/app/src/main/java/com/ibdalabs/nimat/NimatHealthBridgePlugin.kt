@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.HeartRateRecord
@@ -214,7 +215,7 @@ class NimatHealthBridgePlugin : Plugin() {
     }
 
     @PluginMethod
-    fun requestPermissions(call: PluginCall) {
+    override fun requestPermissions(call: PluginCall) {
         val status = getSdkStatusSafe()
         if (status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
             openPlayStoreForHealthConnect()
@@ -288,10 +289,10 @@ class NimatHealthBridgePlugin : Plugin() {
                 val todayFilter = TimeRangeFilter.between(startOfDay, windowEnd)
 
                 // 1. Steps & Active Calories via Health Connect aggregate
-                val aggregateMetrics = buildSet {
+                val aggregateMetrics = buildSet<AggregateMetric<*>> {
                     if (granted.contains(PERM_READ_STEPS)) add(StepsRecord.COUNT_TOTAL)
                     if (granted.contains(PERM_READ_ACTIVE_CALORIES)) {
-                        add(ActiveCaloriesBurnedRecord.ENERGY_TOTAL)
+                        add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
                     }
                 }
                 if (aggregateMetrics.isNotEmpty()) {
@@ -305,7 +306,7 @@ class NimatHealthBridgePlugin : Plugin() {
                             }
                         }
                         if (granted.contains(PERM_READ_ACTIVE_CALORIES)) {
-                            agg[ActiveCaloriesBurnedRecord.ENERGY_TOTAL]?.let { energy ->
+                            agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { energy ->
                                 snapshot.put("activeCaloriesKcal", energy.inKilocalories.roundToInt())
                             }
                         }

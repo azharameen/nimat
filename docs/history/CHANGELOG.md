@@ -2,6 +2,36 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-26 — Android Health Connect Kotlin Build Fix (`NimatHealthBridgePlugin.kt`)
+- **Android Native Health Plugin (`android/app/src/main/java/com/ibdalabs/nimat/NimatHealthBridgePlugin.kt`)**:
+  - Added the required Kotlin `override` modifier to `@PluginMethod override fun requestPermissions(call: PluginCall)` overriding Capacitor's `Plugin.requestPermissions`.
+  - Replaced `ActiveCaloriesBurnedRecord.ENERGY_TOTAL` with `ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL` and explicitly typed `buildSet<AggregateMetric<*>>` for `androidx.health.connect:connect-client:1.1.0`.
+- **Tests & Docs (`tests/healthWellness.test.ts`, `docs/history/BUGS_AND_LESSONS_LEARNED.md`)**: Added regression assertions for both Kotlin fixes and documented root cause and prevention rules.
+
+## 2026-12-26 — User Biometrics Profile & Web/PWA Health Companion Mode Clarification
+- **User Biometrics & Physical Profile (`src/types/navigation.ts`, `src/utils/syncStateSanitizers.ts`, `src/components/settings/SettingsHealthPanel.tsx`, `src/utils/syncMergeHelpers.ts`)**:
+  - Added height (`heightCm`), weight (`weightKg`), age, gender, and activity level (`activityLevel`) to `PersonalProfile` with robust sanitization, multi-device cloud merging, and zero data leakage.
+  - Added a dedicated **User Biometrics & Physical Profile** section in the Health & Wellness hub (`SettingsHealthPanel.tsx`) with form inputs for height, weight, age, gender, and activity level.
+- **Web & PWA Health Companion Mode (`src/components/settings/SettingsHealthPanel.tsx`)**:
+  - Clarified that web browsers cannot passively track background step sensors or sitting duration without native mobile hardware (Android Health Connect or iOS HealthKit).
+  - Explicitly documented Web & PWA Companion Mode: step and activity records are logged manually or via companion sync, and stand breaks reset via the Stand Break button rather than making unverified claims on web.
+- **Tests**: Updated sanitizers and merge helpers tests (all 130 tests passing).
+
+## 2026-12-26 — Standardized Reusable Tactile Keyboard Shortcuts & Device-Adaptive Display
+- **Standardized Keyboard Shortcut Component & Design Tokens (`src/components/ui/KeyboardShortcut.tsx`, `DisplayPrimitives.tsx`, `StandardExtras.tsx`, `src/index.css`)**:
+  - Created `<KeyboardShortcut />` as the canonical reusable tactile keycap primitive supporting single string shortcuts (e.g., `"⌘K"`, `"Ctrl+K"`) or key arrays, semantic sizing (`xs`, `sm`, `md`), and tones (`surface`, `subtle`, `sidebar`, `accent`, `inverse`, `plain`).
+  - Integrated with design system tokens (`bg-surface`, `border-hairline-strong`, `shadow-2xs`, `type-micro`) with tactile bottom key bevel, zero forbidden sub-12px literals or raw Tailwind palette leaks, and full 8-theme WCAG AA compliance.
+  - Upgraded `<Kbd>` and `<KbdGroup>` to delegate to the standardized geometry (`h-[18px] min-w-[18px]` for `xs`, `h-[22px] min-w-[22px]` for `sm`, `h-[26px] min-w-[26px]` for `md`).
+- **Cross-Platform & Device Adaptation (`src/utils/keyboardShortcuts.ts`, `src/hooks/useReusableLogic.ts`, `src/index.css`)**:
+  - Implemented zero-dependency pure utilities for Apple (`⌘`, `⌥`, `⇧`) vs. Windows/Linux (`Ctrl`, `Alt`, `Shift`) keycap formatting and string parsing.
+  - Implemented `canDeviceSupportKeyboardShortcuts()` and reactive `useSupportsKeyboardShortcuts()` hook detecting pointer/hover capabilities and hardware keyboard interaction.
+  - Added `.shortcut-device-adaptive` CSS class and media query `@media (pointer: coarse) and (hover: none) and (max-width: 767px)` to cleanly hide shortcut hints on pure touch mobile devices where physical keys do not exist.
+  - Guarded hotkey listener in `useReusableLogic.ts` to prevent synthetic touch events from firing desktop shortcuts.
+- **Application-Wide Adoption (`src/components/navigation/AppTopBar.tsx`, `DesktopSidebar.tsx`, `Tooltip.tsx`, `SearchBar.tsx`, `Command.tsx`, `DropdownMenu.tsx`, `ThemePickerPopover.tsx`, `HifzRecallRatingBar.tsx`, `ShortcutsModal.tsx`)**:
+  - Updated header quick-search badge (`AppTopBar.tsx` Focus Selector 1) and desktop sidebar nav items (`DesktopSidebar.tsx` Focus Selector 2) to use `<KeyboardShortcut />`.
+  - Replaced ad-hoc `<kbd>` tags across Tooltip, SearchBar, Command items, DropdownMenu, ThemePicker, and Hifz recall buttons with the standard component.
+- **Tests**: Added `tests/keyboardShortcuts.test.ts` covering Apple vs Windows normalization, string parsing, and component rendering (all 130 tests passing).
+
 ## 2026-12-25 — Complete Native Health Connect (Android) & Xcode HealthKit (iOS) Wiring
 - **Android Health Connect Full SDK (`android/app/build.gradle`, `NimatHealthBridgePlugin.kt`, `PermissionsRationaleActivity.java`, `AndroidManifest.xml`)**:
   - Added `androidx.health.connect:connect-client:1.1.0` and replaced the Java settings stub with a full Kotlin `NimatHealthBridgePlugin.kt` using `HealthConnectClient`, in-app `PermissionController.createRequestPermissionResultContract()`, exact per-metric grant reporting, `aggregate()` (steps, active calories), `readRecords()` (hydration, latest heart rate, sleep session excluding awake stages), and `insertRecords()` (`HydrationRecord` with `Metadata.manualEntry()`).

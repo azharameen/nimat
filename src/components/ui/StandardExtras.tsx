@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { ArrowClockwise, CaretRight, Check, CircleNotch, Copy, WarningCircle } from '@phosphor-icons/react';
 import { useClipboard } from '../../hooks/useReusableLogic';
 import { Kbd, type KbdProps } from './DisplayPrimitives';
+import { KeyboardShortcut } from './KeyboardShortcut';
 import { Tooltip } from './Tooltip';
 
 /* ============================================================================
@@ -12,30 +13,26 @@ export interface KbdGroupProps {
   separator?: string;
   size?: KbdProps['size'];
   tone?: KbdProps['tone'];
+  deviceOnly?: boolean;
   className?: string;
 }
 
 export const KbdGroup: React.FC<KbdGroupProps> = ({
   keys,
-  separator = '+',
+  separator = '',
   size = 'xs',
   tone = 'subtle',
+  deviceOnly = false,
   className = '',
 }) => (
-  <span className={`inline-flex items-center gap-1 shrink-0 ${className}`}>
-    {keys.map((key, idx) => (
-      <React.Fragment key={`${key}-${idx}`}>
-        {idx > 0 && separator && (
-          <span aria-hidden="true" className="type-micro text-ink-muted/70 select-none">
-            {separator}
-          </span>
-        )}
-        <Kbd size={size} tone={tone}>
-          {key}
-        </Kbd>
-      </React.Fragment>
-    ))}
-  </span>
+  <KeyboardShortcut
+    keys={keys}
+    separator={separator}
+    size={size}
+    tone={tone}
+    deviceOnly={deviceOnly}
+    className={className}
+  />
 );
 
 /* ============================================================================

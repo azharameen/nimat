@@ -1,7 +1,6 @@
 import React from 'react';
 import { MagnifyingGlass } from '@phosphor-icons/react';
-import { Kbd } from './DisplayPrimitives';
-import { KbdGroup } from './StandardExtras';
+import { KeyboardShortcut } from './KeyboardShortcut';
 
 /* ============================================================================
    Command Kit — Domain-Pure Searchable Command List Primitives
@@ -129,7 +128,7 @@ export const CommandItem: React.FC<CommandItemProps> = ({
       )}
     </span>
     {trailing}
-    {shortcut && <Kbd size="xs">{shortcut}</Kbd>}
+    {shortcut && <KeyboardShortcut shortcut={shortcut} size="xs" tone="subtle" />}
   </button>
 );
 
@@ -149,4 +148,4 @@ export const CommandSeparator: React.FC<{ className?: string }> = ({ className =
 export const CommandShortcut: React.FC<{ keys: ReadonlyArray<string>; className?: string }> = ({
   keys,
   className = '',
-}) => <KbdGroup keys={keys} separator="" size="xs" className={className} />;
+}) => <KeyboardShortcut keys={keys} separator="" size="xs" tone="subtle" className={className} />;

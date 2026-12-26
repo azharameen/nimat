@@ -271,6 +271,9 @@ test('native Android Health Connect SDK, rationale activity, and iOS Xcode plugi
   );
   assert.ok(ktPlugin.includes('HealthConnectClient'));
   assert.ok(ktPlugin.includes('createRequestPermissionResultContract'));
+  assert.ok(ktPlugin.includes('override fun requestPermissions(call: PluginCall)'));
+  assert.ok(ktPlugin.includes('ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL'));
+  assert.equal(ktPlugin.includes('ActiveCaloriesBurnedRecord.ENERGY_TOTAL'), false);
   assert.ok(ktPlugin.includes('client.aggregate'));
   assert.ok(ktPlugin.includes('client.readRecords'));
   assert.ok(ktPlugin.includes('client.insertRecords'));

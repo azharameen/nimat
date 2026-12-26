@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Keyboard, MoonStars, Sun } from '@phosphor-icons/react';
 import type { AppTab, ThemeMode } from '../../types/app';
 import { PWAInstallButton } from '../PWAInstallButton';
-import { BrandMark, Kbd, ScrollArea, Tooltip } from '../ui';
+import { BrandMark, KeyboardShortcut, ScrollArea, Tooltip } from '../ui';
 import {
   getPillarForAppTab,
   pillarToDefaultAppTab,
@@ -162,17 +162,12 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                             </span>
                           </Tooltip>
                         )}
-                        <Kbd
+                        <KeyboardShortcut
+                          shortcut={item.shortcut}
                           size="xs"
-                          tone="plain"
-                          className={`rounded-[var(--ds-radius-inset)] transition-opacity ${
-                            active
-                              ? 'bg-accent-ink/15 text-accent-ink/85 opacity-100'
-                              : 'bg-subtle text-ink-muted opacity-0 group-hover:opacity-100'
-                          }`}
-                        >
-                          {item.shortcut}
-                        </Kbd>
+                          tone={active ? 'accent' : 'sidebar'}
+                          active={active}
+                        />
                       </span>
                     )}
                   </button>

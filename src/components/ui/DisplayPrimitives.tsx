@@ -7,40 +7,54 @@ import { User as UserIcon } from '@phosphor-icons/react';
 
 export interface KbdProps extends React.HTMLAttributes<HTMLElement> {
   size?: 'xs' | 'sm' | 'md';
-  tone?: 'surface' | 'subtle' | 'inverse' | 'plain';
+  tone?: 'surface' | 'subtle' | 'sidebar' | 'accent' | 'inverse' | 'plain';
+  active?: boolean;
 }
 
 const KBD_SIZE: Record<NonNullable<KbdProps['size']>, string> = {
-  xs: 'px-1 py-0.5 type-micro leading-none',
-  sm: 'px-1.5 py-0.5 type-micro leading-none',
-  md: 'min-w-[26px] h-[26px] px-1.5 type-micro leading-none',
+  xs: 'h-[18px] min-w-[18px] px-1 type-micro leading-none rounded-[5px]',
+  sm: 'h-[22px] min-w-[22px] px-1.5 type-micro leading-none rounded-[6px]',
+  md: 'h-[26px] min-w-[26px] px-2 text-xs leading-none rounded-[7px]',
 };
 
 const KBD_TONE: Record<NonNullable<KbdProps['tone']>, string> = {
   surface:
-    'rounded-[var(--ds-radius-inset)] border border-hairline-strong bg-canvas text-ink font-semibold shadow-2xs',
+    'border border-hairline-strong bg-surface text-ink font-semibold shadow-2xs',
   subtle:
-    'rounded-[var(--ds-radius-inset)] border border-hairline bg-subtle text-ink-muted',
+    'border border-hairline bg-subtle/80 text-ink-muted font-medium shadow-2xs',
+  sidebar:
+    'border border-hairline bg-subtle/70 text-ink-muted font-medium',
+  accent:
+    'border border-accent-ink/25 bg-accent-ink/20 text-accent-ink font-semibold shadow-2xs',
   inverse:
-    'rounded bg-canvas/15 text-canvas/90',
+    'border border-canvas/25 bg-canvas/20 text-canvas font-medium shadow-2xs',
   plain:
-    'opacity-70',
+    'text-ink-muted font-medium opacity-80 border-0 bg-transparent',
 };
 
 export const Kbd: React.FC<KbdProps> = ({
   size = 'sm',
   tone = 'subtle',
+  active = false,
   className = '',
   children,
   ...rest
-}) => (
-  <kbd
-    className={`inline-flex items-center justify-center font-mono shrink-0 ${KBD_SIZE[size]} ${KBD_TONE[tone]} ${className}`}
-    {...rest}
-  >
-    {children}
-  </kbd>
-);
+}) => {
+  const resolvedTone = active ? 'accent' : tone;
+  return (
+    <kbd
+      className={`inline-flex items-center justify-center font-sans tracking-tight shrink-0 select-none ${KBD_SIZE[size]} ${KBD_TONE[resolvedTone]} ${className}`}
+      {...rest}
+    >
+      {children}
+    </kbd>
+  );
+};
+
+export {
+  KeyboardShortcut,
+  type KeyboardShortcutProps,
+} from './KeyboardShortcut';
 
 export interface AvatarProps {
   src?: string | null;

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Check } from '@phosphor-icons/react';
-import { Kbd } from './DisplayPrimitives';
+import { KeyboardShortcut } from './KeyboardShortcut';
 import { PopoverSurface } from './forms/PopoverSurface';
 
 /* ============================================================================
@@ -200,7 +200,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
           </span>
         )}
       </span>
-      {shortcut && <Kbd size="xs">{shortcut}</Kbd>}
+      {shortcut && <KeyboardShortcut shortcut={shortcut} size="xs" tone="subtle" />}
       {isRadio && (
         <span className="shrink-0 w-4 h-4 mt-0.5 flex items-center justify-center" aria-hidden="true">
           {selected && <Check className="w-3.5 h-3.5 text-accent" weight="bold" />}

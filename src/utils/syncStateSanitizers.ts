@@ -489,6 +489,11 @@ export const DEFAULT_PERSONAL_PROFILE: PersonalProfile = {
   preferredName: '',
   wakeTime: '05:30',
   sleepTime: '22:30',
+  heightCm: 170,
+  weightKg: 70,
+  age: 30,
+  gender: 'unspecified',
+  activityLevel: 'moderate',
   setupCompletedAt: 0,
   welcomeDismissedAt: 0,
   updatedAt: 0,
@@ -511,15 +516,38 @@ export function parseTimeOfDayMinutes(value: string | undefined, fallbackMinutes
   return h * 60 + m;
 }
 
+function clampInt(raw: unknown, fallback: number, min: number, max: number): number {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
 export function sanitizePersonalProfile(value: unknown): PersonalProfile {
   if (!value || typeof value !== 'object') {
     return { ...DEFAULT_PERSONAL_PROFILE };
   }
   const raw = value as Partial<Record<keyof PersonalProfile, unknown>>;
+  const gender =
+    raw.gender === 'male' || raw.gender === 'female' || raw.gender === 'unspecified'
+      ? raw.gender
+      : DEFAULT_PERSONAL_PROFILE.gender;
+  const activityLevel =
+    raw.activityLevel === 'sedentary' ||
+    raw.activityLevel === 'light' ||
+    raw.activityLevel === 'moderate' ||
+    raw.activityLevel === 'active'
+      ? raw.activityLevel
+      : DEFAULT_PERSONAL_PROFILE.activityLevel;
+
   return {
     preferredName: sanitizePreferredName(raw.preferredName),
     wakeTime: sanitizeTimeOfDayHHMM(raw.wakeTime, DEFAULT_PERSONAL_PROFILE.wakeTime),
     sleepTime: sanitizeTimeOfDayHHMM(raw.sleepTime, DEFAULT_PERSONAL_PROFILE.sleepTime),
+    heightCm: clampInt(raw.heightCm, DEFAULT_PERSONAL_PROFILE.heightCm, 50, 250),
+    weightKg: clampInt(raw.weightKg, DEFAULT_PERSONAL_PROFILE.weightKg, 20, 300),
+    age: clampInt(raw.age, DEFAULT_PERSONAL_PROFILE.age, 5, 120),
+    gender,
+    activityLevel,
     setupCompletedAt: sanitizeTimestampMs(raw.setupCompletedAt, 0),
     welcomeDismissedAt: sanitizeTimestampMs(raw.welcomeDismissedAt, 0),
     updatedAt: sanitizeTimestampMs(raw.updatedAt, 0),

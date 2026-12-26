@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
-import { Kbd } from './DisplayPrimitives';
+import { KeyboardShortcut } from './KeyboardShortcut';
 import { GENTLE_EASE } from './motionTokens';
 
 export interface TooltipProps {
@@ -199,9 +199,12 @@ export const Tooltip: React.FC<TooltipProps> = ({
                 >
                   <span className="break-words">{content}</span>
                   {shortcut && (
-                    <Kbd size="sm" tone="inverse">
-                      {shortcut}
-                    </Kbd>
+                    <KeyboardShortcut
+                      shortcut={shortcut}
+                      size="xs"
+                      tone="inverse"
+                      deviceOnly
+                    />
                   )}
                 </m.div>
               </div>

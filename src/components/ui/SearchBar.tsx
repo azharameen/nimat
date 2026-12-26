@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
-import { Kbd } from './DisplayPrimitives';
+import { KeyboardShortcut } from './KeyboardShortcut';
 
 export interface SearchBarProps {
   value: string;
@@ -93,9 +93,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             <X className="w-3.5 h-3.5" />
           </button>
         ) : shortcutHint ? (
-          <Kbd aria-hidden="true" size="sm" tone="subtle" className="hidden sm:inline-flex border-0">
-            {shortcutHint}
-          </Kbd>
+          <KeyboardShortcut
+            shortcut={shortcutHint}
+            size="xs"
+            tone="subtle"
+            deviceOnly
+            aria-hidden="true"
+          />
         ) : null}
       </div>
     </div>

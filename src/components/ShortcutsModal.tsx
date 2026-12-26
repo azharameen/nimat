@@ -32,7 +32,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Quick Actions & Layout',
     items: [
-      { keys: ['⌘', 'K'], label: 'Quick Jump Search', note: 'Ctrl + K on Windows' },
+      { keys: ['⌘', 'K'], label: 'Quick Jump Search', note: 'Global quick jump (Ctrl + K on Windows/Linux)' },
       { keys: ['/'], label: 'Focus active search bar' },
       { keys: ['['], label: 'Collapse or expand desktop sidebar' },
       { keys: ['t'], label: 'Cycle reading theme', note: 'Mushaf · Parchment · Sepia · Sage · Elder · Kids · Night · OLED' },

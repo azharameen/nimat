@@ -59,6 +59,11 @@ export interface PersonalProfile {
   preferredName: string; // max 60 chars, '' falls back to account name or neutral greeting
   wakeTime: string; // 24h HH:mm local time
   sleepTime: string; // 24h HH:mm local time
+  heightCm: number; // e.g. 170 cm
+  weightKg: number; // e.g. 70 kg
+  age: number; // e.g. 30
+  gender: 'male' | 'female' | 'unspecified';
+  activityLevel: 'sedentary' | 'light' | 'moderate' | 'active';
   setupCompletedAt: number; // epoch ms (0 = not completed yet)
   welcomeDismissedAt: number; // epoch ms (0 = not dismissed)
   updatedAt?: number; // epoch ms for deterministic multi-device merge

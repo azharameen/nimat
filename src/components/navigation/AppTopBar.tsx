@@ -2,7 +2,7 @@ import React from 'react';
 import { MagnifyingGlass, SidebarSimple, Sparkle } from '@phosphor-icons/react';
 import type { User } from 'firebase/auth';
 import type { AppTab } from '../../types/app';
-import { Avatar, BrandMark, Kbd, Tooltip } from '../ui';
+import { Avatar, BrandMark, KeyboardShortcut, Tooltip } from '../ui';
 import { TAB_TITLES } from './navConfig';
 
 export interface AppTopBarProps {
@@ -97,9 +97,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
                   Search Quran, Hadith…
                 </span>
               </span>
-              <Kbd size="sm" tone="subtle">
-                ⌘K
-              </Kbd>
+              <KeyboardShortcut shortcut="⌘K" size="sm" tone="subtle" />
             </button>
           </Tooltip>
 

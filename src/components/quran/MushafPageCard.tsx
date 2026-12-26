@@ -80,9 +80,8 @@ export const SingleMushafPageCard: React.FC<SingleMushafPageCardProps> = React.m
         aria-label={`Madani Mushaf Page ${pageNumber}`}
         className="scroll-mt-[calc(var(--app-header-h)+16px)]"
       >
-        <SurfaceCard
-          padding="none"
-          className="relative overflow-hidden border-hairline-strong"
+        <div
+          className="relative overflow-hidden rounded-[var(--ds-radius-card)] bg-surface border border-hairline-strong shadow-xs"
         >
           {/* Subtle inner brass manuscript framing */}
           <div
@@ -377,7 +376,7 @@ export const SingleMushafPageCard: React.FC<SingleMushafPageCardProps> = React.m
               </div>
             )}
           </div>
-        </SurfaceCard>
+        </div>
       </section>
     );
   },

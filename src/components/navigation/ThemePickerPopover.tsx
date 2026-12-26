@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { CaretRight, MoonStars, Palette, X } from '@phosphor-icons/react';
 import { getNextTheme } from '../../data/themes';
 import type { ThemeMode } from '../../types/app';
-import { AtmosphereThemePicker, Button, IconButton, Kbd, PopoverSurface, Switch } from '../ui';
+import { AtmosphereThemePicker, Button, IconButton, KeyboardShortcut, PopoverSurface, Switch } from '../ui';
 import { THEME_SHORT_LABEL } from './navConfig';
 
 export interface ThemePickerPopoverProps {
@@ -107,8 +107,9 @@ export const ThemePickerPopover: React.FC<ThemePickerPopoverProps> = ({
       {/* Quick Cycle Button with Shortcut Hint */}
       {onToggleTheme && (
         <div className="pt-2 border-t border-hairline flex items-center justify-between type-micro">
-          <span>
-            Cycle: <Kbd size="sm" tone="subtle" className="text-ink font-semibold">t</Kbd>
+          <span className="flex items-center gap-1.5">
+            <span>Cycle:</span>
+            <KeyboardShortcut shortcut="t" size="xs" tone="subtle" />
           </span>
           <Button
             variant="ghost"

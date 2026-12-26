@@ -518,6 +518,17 @@
     color: var(--ds-ink-muted);
     font-variant-numeric: tabular-nums;
   }
+
+  .shortcut-device-adaptive {
+    display: inline-flex;
+  }
+}
+
+/* Automatically hide keyboard shortcut cues on pure touch-only mobile devices (< 768px with coarse pointer) */
+@media (pointer: coarse) and (hover: none) and (max-width: 767px) {
+  .shortcut-device-adaptive {
+    display: none !important;
+  }
 }
 
 .font-uthmani {

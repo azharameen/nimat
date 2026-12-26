@@ -87,7 +87,7 @@ export interface SettingsHealthPanelProps {
 export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   onOverlayOpenChange,
 }) => {
-  const { state, showToast, openWorshipSection } = useApp();
+  const { state, showToast, openWorshipSection, updatePreferences } = useApp();
   const livePrayer = useLivePrayerContext({ preferences: state.preferences, tickMs: 60_000 });
   const prefs = state.preferences;
   const profile = sanitizePersonalProfile(prefs.personalProfile);
@@ -107,6 +107,34 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   const [sleepHoursDraft, setSleepHoursDraft] = useState('0');
   const [heartRateDraft, setHeartRateDraft] = useState('');
   const [caloriesDraft, setCaloriesDraft] = useState('0');
+
+  // Biometrics drafts
+  const [heightDraft, setHeightDraft] = useState(String(profile.heightCm));
+  const [weightDraft, setWeightDraft] = useState(String(profile.weightKg));
+  const [ageDraft, setAgeDraft] = useState(String(profile.age));
+  const [genderDraft, setGenderDraft] = useState<'male' | 'female' | 'unspecified'>(profile.gender);
+  const [activityDraft, setActivityDraft] = useState<'sedentary' | 'light' | 'moderate' | 'active'>(
+    profile.activityLevel,
+  );
+
+  const handleSaveBiometrics = () => {
+    const heightCm = Math.max(50, Math.min(250, Number(heightDraft) || profile.heightCm));
+    const weightKg = Math.max(20, Math.min(300, Number(weightDraft) || profile.weightKg));
+    const age = Math.max(5, Math.min(120, Number(ageDraft) || profile.age));
+    updatePreferences({
+      personalProfile: {
+        ...profile,
+        heightCm,
+        weightKg,
+        age,
+        gender: genderDraft,
+        activityLevel: activityDraft,
+        updatedAt: Date.now(),
+      },
+    });
+    void triggerNativeHaptic('success');
+    showToast('Physical profile & biometrics saved successfully');
+  };
 
   useEffect(() => {
     onOverlayOpenChange?.(showLogSheet || showClearConfirm);
@@ -560,6 +588,99 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
               })}
             </div>
           )}
+        </SurfaceCard>
+
+        {capabilities?.platform === 'web' && (
+          <AlertBanner tone="info" className="mt-2.5 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" weight="duotone" />
+            <span>
+              <strong>Web &amp; PWA Companion Mode:</strong> Web browsers cannot passively track background step sensors or sitting duration without native mobile hardware (Android Health Connect or iOS HealthKit). On web, step and activity records are logged manually, and the sitting timer resets via the Stand Break button.
+            </span>
+          </AlertBanner>
+        )}
+      </div>
+
+      {/* 1.5 User Biometrics & Physical Profile */}
+      <div className="space-y-2">
+        <SectionHeading
+          title="User Biometrics &amp; Physical Profile"
+          subtitle="Height, weight, age, gender, and activity level used for personal health calculations."
+        />
+        <SurfaceCard padding="md" className="space-y-4">
+          <FormGrid columns={2}>
+            <FormField label="Height (cm)" htmlFor="nimat-bio-height">
+              <Input
+                id="nimat-bio-height"
+                surface="canvas"
+                type="number"
+                min={50}
+                max={250}
+                value={heightDraft}
+                onChange={(e) => setHeightDraft(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Weight (kg)" htmlFor="nimat-bio-weight">
+              <Input
+                id="nimat-bio-weight"
+                surface="canvas"
+                type="number"
+                min={20}
+                max={300}
+                value={weightDraft}
+                onChange={(e) => setWeightDraft(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Age" htmlFor="nimat-bio-age">
+              <Input
+                id="nimat-bio-age"
+                surface="canvas"
+                type="number"
+                min={5}
+                max={120}
+                value={ageDraft}
+                onChange={(e) => setAgeDraft(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Gender" htmlFor="nimat-bio-gender">
+              <select
+                id="nimat-bio-gender"
+                value={genderDraft}
+                onChange={(e) => setGenderDraft(e.target.value as 'male' | 'female' | 'unspecified')}
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 rounded-[var(--ds-radius-control)] bg-canvas border border-hairline text-ink text-xs font-medium"
+              >
+                <option value="unspecified">Prefer not to say</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </FormField>
+          </FormGrid>
+
+          <div className="space-y-2">
+            <p className="type-micro text-ink-muted">Activity Level</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'sedentary', label: 'Sedentary (Little/no exercise)' },
+                { id: 'light', label: 'Light (1–3 days/week)' },
+                { id: 'moderate', label: 'Moderate (3–5 days/week)' },
+                { id: 'active', label: 'Active (6–7 days/week)' },
+              ].map((lvl) => (
+                <FilterChip
+                  key={lvl.id}
+                  size="sm"
+                  active={activityDraft === lvl.id}
+                  onClick={() => setActivityDraft(lvl.id as 'sedentary' | 'light' | 'moderate' | 'active')}
+                >
+                  {lvl.label}
+                </FilterChip>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <Button variant="primary" size="sm" onClick={handleSaveBiometrics}>
+              Save Physical Profile
+            </Button>
+          </div>
         </SurfaceCard>
       </div>
 

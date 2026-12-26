@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { HifzCard, ReadingProgress, ReflectionNote, UserPreferences } from '../src/types/app';
+import type { PersonalProfile } from '../src/types/navigation';
 import {
   mergeBookmarksMap,
   mergeDhikrByDateWithCloud,
@@ -303,7 +304,7 @@ test('mergePersonalProfileWithCloud respects latest updatedAt, keeps non-empty n
       setupCompletedAt: 100,
       welcomeDismissedAt: 0,
       updatedAt: 500,
-    },
+    } as PersonalProfile,
     {
       preferredName: 'Old Name',
       wakeTime: '06:00',
@@ -311,7 +312,7 @@ test('mergePersonalProfileWithCloud respects latest updatedAt, keeps non-empty n
       setupCompletedAt: 50,
       welcomeDismissedAt: 250,
       updatedAt: 200,
-    },
+    } as Partial<PersonalProfile>,
   );
   assert.equal(localNewer.preferredName, 'Amina');
   assert.equal(localNewer.wakeTime, '05:00');
@@ -328,7 +329,7 @@ test('mergePersonalProfileWithCloud respects latest updatedAt, keeps non-empty n
       setupCompletedAt: 0,
       welcomeDismissedAt: 300,
       updatedAt: 100,
-    },
+    } as PersonalProfile,
     {
       preferredName: '   ',
       wakeTime: '04:45',
@@ -336,7 +337,7 @@ test('mergePersonalProfileWithCloud respects latest updatedAt, keeps non-empty n
       setupCompletedAt: 900,
       welcomeDismissedAt: 0,
       updatedAt: 800,
-    },
+    } as Partial<PersonalProfile>,
   );
   assert.equal(cloudNewerFallbackName.preferredName, 'Yusuf');
   assert.equal(cloudNewerFallbackName.wakeTime, '04:45');

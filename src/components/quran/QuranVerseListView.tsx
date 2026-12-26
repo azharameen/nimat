@@ -293,12 +293,12 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                 as="article"
                 tone={isPlayingThis ? 'custom' : 'default'}
                 padding="md"
-                className={`transition-colors ${
+                className={`transition-colors min-w-0 overflow-hidden ${
                   isPlayingThis ? 'bg-surface border border-accent ring-1 ring-accent/25' : ''
                 }`}
               >
-                <div data-verse-key={ayah.verseKey} className="scroll-mt-24">
-                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-hairline relative">
+                <div data-verse-key={ayah.verseKey} className="scroll-mt-24 min-w-0">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-hairline relative min-w-0">
                         <button
                           type="button"
                           onClick={() => onStudyAyah(ayah, 'tafsir')}
@@ -346,7 +346,7 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                       </div>
 
                   {layout === 'wordByWord' && ayah.words && ayah.words.length > 0 ? (
-                    <div dir="rtl" className="mt-5 flex flex-wrap gap-2.5 justify-start">
+                    <div dir="rtl" className="mt-5 flex flex-wrap gap-2.5 justify-start min-w-0 max-w-full">
                       {ayah.words.map((word) => {
                         const speaking = Boolean(
                           word.audioUrl && activeWordAudioUrl === word.audioUrl,
@@ -360,23 +360,23 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                               word.audioUrl &&
                               audioController.playWordAudio(word.audioUrl)
                             }
-                            className={`px-3 py-2.5 rounded-[var(--ds-radius-control)] border text-center min-w-[78px] transition-colors ${
+                            className={`px-3 py-2.5 rounded-[var(--ds-radius-control)] border text-center min-w-[78px] max-w-full transition-colors ${
                               speaking
                                 ? 'bg-accent/12 border-accent'
                                 : 'bg-canvas border-hairline hover:border-accent/40'
                             }`}
                           >
-                            <p className={`${arabicFontClass} elder-arabic text-2xl leading-[1.85] text-ink`}>
+                            <p className={`${arabicFontClass} elder-arabic text-2xl leading-[1.85] text-ink truncate`}>
                               {script === 'indopak'
                                 ? word.arabicIndopak || word.arabicUthmani
                                 : word.arabicUthmani}
                             </p>
                             {word.transliteration && (
-                              <p dir="ltr" className="mt-1 type-micro font-medium text-accent">
+                              <p dir="ltr" className="mt-1 type-micro font-medium text-accent truncate">
                                 {word.transliteration}
                               </p>
                             )}
-                            <p dir="ltr" className="mt-0.5 type-micro">
+                            <p dir="ltr" className="mt-0.5 type-micro truncate">
                               {word.translation}
                             </p>
                             {wordAudioEnabled && word.audioUrl && (
@@ -397,7 +397,7 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                   ) : (
                     <div
                       dir="rtl"
-                      className={`mt-5 text-right ${arabicFontClass} text-ink`}
+                      className={`mt-5 text-right ${arabicFontClass} text-ink min-w-0 overflow-x-auto`}
                       style={{ fontSize: `${arabicFontSize}px` }}
                     >
                       <InteractiveArabicText

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ReviewQuality } from '../../services/sm2';
-import { Button, Kbd } from '../ui';
+import { Button, KeyboardShortcut } from '../ui';
 
 export interface HifzRecallRatingBarProps {
   onRate: (quality: ReviewQuality) => void;
@@ -73,9 +73,12 @@ export const HifzRecallRatingBar: React.FC<HifzRecallRatingBarProps> = ({ onRate
         >
           <span className="text-xs font-semibold inline-flex items-center gap-1.5">
             <span>{opt.label}</span>
-            <Kbd size="xs" tone="plain" className="hidden sm:inline-flex p-0">
-              {opt.shortcut}
-            </Kbd>
+            <KeyboardShortcut
+              shortcut={opt.shortcut}
+              size="xs"
+              tone="inverse"
+              deviceOnly
+            />
           </span>
           <span className="type-micro text-inherit opacity-85 tabular-nums">{opt.sublabel}</span>
         </Button>
