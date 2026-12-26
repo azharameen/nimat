@@ -203,8 +203,13 @@ const SanctuaryRouter: React.FC = () => {
     }
 
     if ((resolved || markPrayer || pairCode) && window.history?.replaceState) {
+      const rawSection = params.get('section');
       const activeSection =
-        resolved?.hubTab && resolved.hubTab !== 'overview' ? resolved.hubTab : undefined;
+        resolved?.hubTab && resolved.hubTab !== 'overview'
+          ? resolved.hubTab
+          : resolved?.tab === 'settings' && rawSection && rawSection !== 'overview'
+            ? rawSection
+            : undefined;
       const cleanUrl = buildUrlForAppTab(
         window.location.pathname,
         window.location.search,
@@ -240,8 +245,14 @@ const SanctuaryRouter: React.FC = () => {
       Boolean(window.history?.pushState);
 
     if (!isPopstateNavRef.current && canSyncBrowserUrl) {
+      const currentSettingsSection =
+        activeTab === 'settings'
+          ? new URLSearchParams(window.location.search).get('section') || undefined
+          : undefined;
       const activeSection =
-        activeTab === 'hub' && hubSubSection !== 'overview' ? hubSubSection : undefined;
+        activeTab === 'hub' && hubSubSection !== 'overview'
+          ? hubSubSection
+          : currentSettingsSection;
       const nextUrl = buildUrlForAppTab(
         window.location.pathname,
         window.location.search,

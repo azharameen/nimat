@@ -269,7 +269,7 @@ export const HubView: React.FC<HubViewProps> = ({
     section === 'overview'
       ? { kicker: 'Study · Practice · Library', title: 'Hub' }
       : section === 'reminders'
-        ? { kicker: 'Hub · Alerts', title: 'Reminders & Alerts' }
+        ? { kicker: 'Account · Alerts', title: 'Reminders & Alerts' }
         : section === 'devices'
           ? { kicker: 'Hub · Devices', title: 'Linked Devices & Sync' }
           : { kicker: 'Hub · Library', title: 'Library & Progress' };
@@ -285,11 +285,17 @@ export const HubView: React.FC<HubViewProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setSection('overview')}
+                onClick={() => {
+                  if (section === 'reminders') {
+                    setActiveTab('settings');
+                  } else {
+                    setSection('overview');
+                  }
+                }}
                 className="min-h-[44px] sm:min-h-[36px] px-3 whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                <span>Hub</span>
+                <span>{section === 'reminders' ? 'Account' : 'Hub'}</span>
               </Button>
               {isLibraryView && (
                 <SegmentedTabs

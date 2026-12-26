@@ -2,6 +2,53 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-25 — Complete Native Health Connect (Android) & Xcode HealthKit (iOS) Wiring
+- **Android Health Connect Full SDK (`android/app/build.gradle`, `NimatHealthBridgePlugin.kt`, `PermissionsRationaleActivity.java`, `AndroidManifest.xml`)**:
+  - Added `androidx.health.connect:connect-client:1.1.0` and replaced the Java settings stub with a full Kotlin `NimatHealthBridgePlugin.kt` using `HealthConnectClient`, in-app `PermissionController.createRequestPermissionResultContract()`, exact per-metric grant reporting, `aggregate()` (steps, active calories), `readRecords()` (hydration, latest heart rate, sleep session excluding awake stages), and `insertRecords()` (`HydrationRecord` with `Metadata.manualEntry()`).
+  - Added `PermissionsRationaleActivity.java` and manifest entries for Android 13 (`androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`) and Android 14+ (`VIEW_PERMISSION_USAGE` + `HEALTH_PERMISSIONS`).
+- **iOS Xcode Registration (`ios/App/App.xcodeproj/project.pbxproj`)**:
+  - Registered `NimatHealthBridgePlugin.swift` in the `App` target's build files, file references, group, and Sources build phase so Xcode compiles and loads Apple HealthKit properly.
+- **Tests**: Extended `tests/healthWellness.test.ts` to assert Android Health Connect SDK/plugin/manifest wiring and iOS Xcode source registration.
+
+## 2026-12-25 — Private Local-Only Health & Wellness Hub (Cross-Platform Bridges + Fasting-Aware Alerts)
+- **Local-Only Health Vault & Pure Helpers (`src/types/health.ts`, `src/services/localHealthVault.ts`, `src/utils/healthHelpers.ts`)**:
+  - Added strict local-device health storage (`nimat_local_health_vault_v1`) with bounded sanitizers, 30-day rolling retention, JSON export, and full wipe (zero Firebase/Firestore writes or cloud uploads).
+  - Implemented `evaluateFastingHydrationWindow` to automatically pause water nudges between Fajr and Maghrib during Ramadan or any logged fast today, plus sleep-window quieting respecting `wakeTime` / `sleepTime`.
+  - Implemented `computeSittingStreakMinutes` and `selectHealthDuaSuggestions` matching verified bundled Duas (`masnoonDuas.json`) and Tasbeeh targets with authentic citations and gradings to the user's wellness state.
+- **Cross-Platform Native Health Bridge (`src/services/healthBridge.ts`, Android `NimatHealthBridgePlugin.java`, iOS `NimatHealthBridgePlugin.swift`)**:
+  - Added Capacitor `NimatHealthBridge` interface supporting Android Health Connect permissions/manifest & settings intent, Apple HealthKit read/write permissions & queries (`Info.plist`, `App.entitlements`), and honest Web/PWA local manual mode (zero fabricated readings).
+- **Account & Settings Health Sub-Page (`src/components/settings/SettingsHealthPanel.tsx`, `SettingsAccountPanel.tsx`, `AccountSettingsPage.tsx`, `useSettingsNavigation.ts`)**:
+  - Added **Health & Wellness** row below **Reminders & Alerts** inside **Personalization & Appearance** routing to `?tab=settings&section=health` with `← Account` Back navigation, device connection card, 5 metric cards (Steps, Hydration, Sleep, Sitting Timer, Heart Rate & Active Calories), RTL Arabic Dua & Tasbeeh cards, fasting-aware alert controls, and non-medical disclaimer.
+- **Tests**: Added `tests/healthWellness.test.ts` and updated `tests/companionAndOwnership.test.ts` to cover 4 settings nav items, health aliases, ordering, and local-only/disclaimer guards.
+
+## 2026-12-25 — Combined Membership, System & Privacy Group & Bottom Sign Out Confirmation
+- **Combined Account Group (`src/components/settings/SettingsAccountPanel.tsx`)**:
+  - Merged **Membership** (`Free & Plus Plans`), **Super Admin Control Console** (verified admins), and **App Diagnostics** into one **Membership, System & Privacy** framed list below **Connected Devices**.
+- **Bottom Sign Out with Confirmation (`src/components/navigation/AccountSettingsPage.tsx`)**:
+  - Moved **Sign Out (Keep Device Data)** to the very bottom of the Account & Settings page (below the mobile install button as well).
+  - Added an accessible `BottomSheet` confirmation dialog (`Cancel` / `Sign Out`) explaining that local data stays saved on the device, with `Esc` guarding.
+- **Tests**: Updated `tests/companionAndOwnership.test.ts` to assert the combined **Membership, System & Privacy** group and bottom Sign Out confirmation sheet.
+
+## 2026-12-25 — Reminders & Alerts Moved Under Account & Settings; Connected Devices Section
+- **Account & Settings Ordering (`src/components/settings/SettingsAccountPanel.tsx`)**:
+  - Moved **Reminders & Alerts** directly below **Appearance & Comfort** inside **Personalization & Appearance** (along with the optional reminder categories note).
+  - Renamed **Alerts & Connected Devices** to **Connected Devices**, keeping **Linked Devices & Sync** and **Get Nimat on All Devices**.
+- **Account-Owned Reminders Sub-Page & Back Navigation (`src/components/settings/SettingsRemindersPanel.tsx`, `src/components/navigation/AccountSettingsPage.tsx`, `src/hooks/useSettingsNavigation.ts`, `src/context/AppContext.tsx`, `src/components/HubView.tsx`)**:
+  - Added `SettingsRemindersPanel` reusing `HubRemindersSection` inside `AccountSettingsPage` (`?tab=settings&section=reminders`) with a `← Account` Back button and `Esc` stepping back to the Account overview.
+  - Updated `openHubSection('reminders')` to navigate directly to Account & Settings (`?tab=settings&section=reminders`) so Worship, Home, and Command Palette shortcuts open Alerts under Account.
+  - Updated the legacy `HubView` `reminders` route header/back button to display `← Account` and return to Account & Settings.
+- **Tests**: Updated `tests/companionAndOwnership.test.ts` for the `reminders` section route, nav row ordering, `Connected Devices` heading, and `← Account` back button.
+
+## 2026-12-25 — Single-Column Account & Settings Hub with Profile & Appearance Sub-Pages
+- **Simplified Account Overview (`src/components/navigation/AccountSettingsPage.tsx`, `src/components/settings/SettingsAccountPanel.tsx`)**:
+  - Restored the calm single-column centered Account & Settings layout (`max-w-3xl mx-auto`) using `PageHeader`, matching `HubView` and removing the nested `SettingsSidebar` (deleted) and mobile `SegmentedTabs`.
+  - Added **Profile & Worship** and **Appearance & Comfort** as framed navigation rows under **Personalization & Appearance** with live summaries (personalization count / location / Fiqh school, and active theme / Auto-Night / Elder Comfort).
+  - Kept **Membership & System**, **Reminders & Alerts**, **Linked Devices & Sync**, **Get Nimat on All Devices**, and **Privacy & Diagnostics** directly on the main Account page.
+- **Drill-Down Navigation & Deep-Link Preservation (`src/hooks/useSettingsNavigation.ts`, `src/App.tsx`)**:
+  - Defaulted `resolveSettingsSection` to `'overview'`, mapping `profile`/`worship`/`goals`/`routine`/`location`/`fiqh` to `'profile'` and `appearance`/`theme`/`comfort`/`display`/`night` to `'appearance'`.
+  - Tapping either row opens a dedicated sub-page with a `← Account` Back button and `Esc` / browser-back support returning cleanly to the Account overview; preserved `?tab=settings&section=...` on initial mount and sync in `App.tsx`.
+- **Tests**: Updated `tests/companionAndOwnership.test.ts` to verify `'overview'` default, drill-down rows, Back navigation, and removal of `SettingsSidebar`.
+
 ## 2026-12-25 — Responsive Adaptive Settings & Architecture Redesign
 - **Composite Component Architecture (`src/components/navigation/AccountSettingsPage.tsx`, `src/components/settings/`)**:
   - Rebuilt Account & Settings from a monolithic single-column scroll into an adaptive Composite Pattern architecture.

@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NimatWearBridgePlugin.class);
         registerPlugin(NimatAlertBridgePlugin.class);
+        registerPlugin(NimatHealthBridgePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

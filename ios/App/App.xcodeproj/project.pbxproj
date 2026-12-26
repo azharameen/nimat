@@ -19,6 +19,7 @@
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		A1B2C3D40001000100000001 /* NimatAlertBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100000002 /* NimatAlertBridgePlugin.swift */; };
 		A1B2C3D40001000100000003 /* NimatWatchBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100000004 /* NimatWatchBridgePlugin.swift */; };
+		A1B2C3D40001000100000008 /* NimatHealthBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100000009 /* NimatHealthBridgePlugin.swift */; };
 		A1B2C3D40001000100000005 /* nimat_chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40001000100000006 /* nimat_chime.wav */; };
 /* End PBXBuildFile section */
 
@@ -36,6 +37,7 @@
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A1B2C3D40001000100000002 /* NimatAlertBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NimatAlertBridgePlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D40001000100000004 /* NimatWatchBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NimatWatchBridgePlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D40001000100000009 /* NimatHealthBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NimatHealthBridgePlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D40001000100000006 /* nimat_chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = nimat_chime.wav; sourceTree = "<group>"; };
 		A1B2C3D40001000100000007 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,6 +80,7 @@
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				A1B2C3D40001000100000002 /* NimatAlertBridgePlugin.swift */,
 				A1B2C3D40001000100000004 /* NimatWatchBridgePlugin.swift */,
+				A1B2C3D40001000100000009 /* NimatHealthBridgePlugin.swift */,
 				A1B2C3D40001000100000007 /* App.entitlements */,
 				A1B2C3D40001000100000006 /* nimat_chime.wav */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -176,6 +179,7 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				A1B2C3D40001000100000001 /* NimatAlertBridgePlugin.swift in Sources */,
 				A1B2C3D40001000100000003 /* NimatWatchBridgePlugin.swift in Sources */,
+				A1B2C3D40001000100000008 /* NimatHealthBridgePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

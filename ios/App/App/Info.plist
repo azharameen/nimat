@@ -54,6 +54,10 @@
 	<string>Nimat uses the microphone only when you record Quran or Hadith recitation for Tajweed feedback.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Nimat uses motion and compass sensors to calibrate the Qibla direction dial.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Nimat reads steps, water intake, sleep, heart rate, and active calories strictly on your device to help maintain wellness and suggest authentic Duas.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Nimat optionally saves water intake logs you add inside Health &amp; Wellness to Apple Health on your device.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -19,7 +19,7 @@ import {
   selectCompanionSuggestion,
 } from '../src/utils/companionSuggestions';
 import { resolveLegacyRoute } from '../src/utils/navigationRoutes';
-import { resolveSettingsSection, SETTINGS_TABS } from '../src/hooks/useSettingsNavigation';
+import { resolveSettingsSection, SETTINGS_NAV_ITEMS } from '../src/hooks/useSettingsNavigation';
 
 function makePrayerItems(baseMs: number): PrayerScheduleItem[] {
   const hour = 3_600_000;
@@ -489,16 +489,29 @@ test('bundled JSON content under src/data/content is valid and provides complete
   }
 });
 
-test('resolveSettingsSection adapter maps query sections and aliases into valid SettingsTab targets', () => {
-  assert.equal(SETTINGS_TABS.length, 3);
+test('resolveSettingsSection adapter maps query sections and aliases into valid SettingsSection targets', () => {
+  assert.equal(SETTINGS_NAV_ITEMS.length, 4);
   assert.deepEqual(
-    SETTINGS_TABS.map((t) => t.id),
-    ['profile', 'appearance', 'account'],
+    SETTINGS_NAV_ITEMS.map((item) => item.id),
+    ['profile', 'appearance', 'reminders', 'health'],
   );
 
-  // Profile and sub-sections
-  assert.equal(resolveSettingsSection(), 'profile');
-  assert.equal(resolveSettingsSection(''), 'profile');
+  // Default / Account overview aliases
+  assert.equal(resolveSettingsSection(), 'overview');
+  assert.equal(resolveSettingsSection(''), 'overview');
+  assert.equal(resolveSettingsSection('overview'), 'overview');
+  assert.equal(resolveSettingsSection('account'), 'overview');
+  assert.equal(resolveSettingsSection('membership'), 'overview');
+  assert.equal(resolveSettingsSection('devices'), 'overview');
+  assert.equal(resolveSettingsSection('linked-devices'), 'overview');
+  assert.equal(resolveSettingsSection('system'), 'overview');
+  assert.equal(resolveSettingsSection('privacy'), 'overview');
+  assert.equal(resolveSettingsSection('security'), 'overview');
+  assert.equal(resolveSettingsSection('diagnostics'), 'overview');
+  assert.equal(resolveSettingsSection('admin'), 'overview');
+  assert.equal(resolveSettingsSection('random-non-existent'), 'overview');
+
+  // Profile sub-page aliases
   assert.equal(resolveSettingsSection('profile'), 'profile');
   assert.equal(resolveSettingsSection('personalization'), 'profile');
   assert.equal(resolveSettingsSection('worship'), 'profile');
@@ -508,7 +521,7 @@ test('resolveSettingsSection adapter maps query sections and aliases into valid 
   assert.equal(resolveSettingsSection('location'), 'profile');
   assert.equal(resolveSettingsSection('fiqh'), 'profile');
 
-  // Appearance and themes
+  // Appearance sub-page aliases
   assert.equal(resolveSettingsSection('appearance'), 'appearance');
   assert.equal(resolveSettingsSection('theme'), 'appearance');
   assert.equal(resolveSettingsSection('themes'), 'appearance');
@@ -517,44 +530,98 @@ test('resolveSettingsSection adapter maps query sections and aliases into valid 
   assert.equal(resolveSettingsSection('atmosphere'), 'appearance');
   assert.equal(resolveSettingsSection('night'), 'appearance');
 
-  // Account, system, devices, alerts
-  assert.equal(resolveSettingsSection('account'), 'account');
-  assert.equal(resolveSettingsSection('membership'), 'account');
-  assert.equal(resolveSettingsSection('reminders'), 'account');
-  assert.equal(resolveSettingsSection('alerts'), 'account');
-  assert.equal(resolveSettingsSection('devices'), 'account');
-  assert.equal(resolveSettingsSection('linked-devices'), 'account');
-  assert.equal(resolveSettingsSection('system'), 'account');
-  assert.equal(resolveSettingsSection('privacy'), 'account');
-  assert.equal(resolveSettingsSection('security'), 'account');
-  assert.equal(resolveSettingsSection('diagnostics'), 'account');
-  assert.equal(resolveSettingsSection('admin'), 'account');
+  // Reminders & Alerts sub-page aliases
+  assert.equal(resolveSettingsSection('reminders'), 'reminders');
+  assert.equal(resolveSettingsSection('alerts'), 'reminders');
+  assert.equal(resolveSettingsSection('notification'), 'reminders');
+  assert.equal(resolveSettingsSection('notifications'), 'reminders');
+  assert.equal(resolveSettingsSection('adhan'), 'reminders');
 
-  // Unknown fallback
-  assert.equal(resolveSettingsSection('random-non-existent'), 'profile');
+  // Health & Wellness sub-page aliases
+  assert.equal(resolveSettingsSection('health'), 'health');
+  assert.equal(resolveSettingsSection('wellness'), 'health');
+  assert.equal(resolveSettingsSection('hydration'), 'health');
+  assert.equal(resolveSettingsSection('steps'), 'health');
+  assert.equal(resolveSettingsSection('sleep'), 'health');
 });
 
-test('AccountSettingsPage implements composite design pattern with responsive layout and modular panels', () => {
+test('AccountSettingsPage uses single-column overview hub with Profile, Appearance, Reminders, and Health sub-pages', () => {
   const pageSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/navigation/AccountSettingsPage.tsx'),
     'utf8',
   );
 
-  // Verifies composite component architecture
-  assert.ok(pageSource.includes('SettingsSidebar'));
-  assert.ok(pageSource.includes('SettingsAppearancePanel'));
+  // Single-column HubView-style overview with back navigation and modular sub-pages
+  assert.ok(pageSource.includes('max-w-3xl'));
+  assert.ok(pageSource.includes('<PageHeader'));
   assert.ok(pageSource.includes('SettingsAccountPanel'));
-  assert.ok(pageSource.includes('PersonalizationProfileSection'));
+  assert.ok(pageSource.includes('SettingsAppearancePanel'));
+  assert.ok(pageSource.includes('SettingsRemindersPanel'));
+  assert.ok(pageSource.includes('SettingsHealthPanel'));
+  assert.ok(pageSource.includes('<PersonalizationProfileSection />'));
   assert.ok(pageSource.includes('useSettingsNavigation'));
+  assert.ok(pageSource.includes("setSection('overview')"));
+  assert.ok(pageSource.includes('Sign Out (Keep Device Data)'));
+  assert.ok(pageSource.includes('<BottomSheet'));
+  assert.ok(pageSource.includes('showSignOutConfirm'));
+  assert.equal(pageSource.includes('SettingsSidebar'), false);
+  assert.equal(pageSource.includes('SegmentedTabs'), false);
 
-  // Verifies responsive 2-column layout on desktop/tablet (>= 768px / md:) and segmented tab bar on mobile
-  assert.ok(pageSource.includes('md:grid-cols-12'));
-  assert.ok(pageSource.includes('md:col-span-4'));
-  assert.ok(pageSource.includes('md:col-span-8'));
-  assert.ok(pageSource.includes('md:hidden'));
-  assert.ok(pageSource.includes('SegmentedTabs'));
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), 'src/components/settings/SettingsSidebar.tsx')),
+    false,
+  );
 
-  // Verifies modular panel files exist and export expected components
+  const accountPanel = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsAccountPanel.tsx'),
+    'utf8',
+  );
+  const profileIdx = accountPanel.indexOf('Profile &amp; Worship');
+  const appearanceIdx = accountPanel.indexOf('Appearance &amp; Comfort');
+  const remindersIdx = accountPanel.indexOf('Reminders &amp; Alerts');
+  const healthIdx = accountPanel.indexOf('Health &amp; Wellness');
+  const connectedDevicesIdx = accountPanel.indexOf('title="Connected Devices"');
+  const combinedGroupIdx = accountPanel.indexOf('title="Membership, System &amp; Privacy"');
+  assert.ok(
+    profileIdx !== -1 &&
+      appearanceIdx !== -1 &&
+      remindersIdx !== -1 &&
+      healthIdx !== -1 &&
+      connectedDevicesIdx !== -1 &&
+      combinedGroupIdx !== -1,
+  );
+  assert.ok(profileIdx < appearanceIdx);
+  assert.ok(appearanceIdx < remindersIdx);
+  assert.ok(remindersIdx < healthIdx);
+  assert.ok(healthIdx < connectedDevicesIdx);
+  assert.ok(connectedDevicesIdx < combinedGroupIdx);
+  assert.ok(accountPanel.includes('onOpenProfile'));
+  assert.ok(accountPanel.includes('onOpenAppearance'));
+  assert.ok(accountPanel.includes('onOpenReminders'));
+  assert.ok(accountPanel.includes('onOpenHealth'));
+  assert.ok(accountPanel.includes('Linked Devices &amp; Sync'));
+  assert.ok(accountPanel.includes('Get Nimat on All Devices'));
+  assert.ok(accountPanel.includes('App Diagnostics'));
+  assert.equal(accountPanel.includes('Sign Out'), false);
+  assert.equal(accountPanel.includes('Alerts &amp; Connected Devices'), false);
+  assert.equal(accountPanel.includes('title="Membership &amp; System"'), false);
+  assert.equal(accountPanel.includes('title="Privacy &amp; Diagnostics"'), false);
+
+  const healthPanel = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/settings/SettingsHealthPanel.tsx'),
+    'utf8',
+  );
+  assert.ok(healthPanel.toLowerCase().includes('local'));
+  assert.ok(healthPanel.toLowerCase().includes('does not provide medical diagnoses'));
+  assert.equal(healthPanel.includes('firebase/firestore'), false);
+  assert.equal(healthPanel.includes('syncRepository'), false);
+
+  const hubView = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HubView.tsx'),
+    'utf8',
+  );
+  assert.ok(hubView.includes("section === 'reminders' ? 'Account' : 'Hub'"));
+
   const appearancePanel = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/settings/SettingsAppearancePanel.tsx'),
     'utf8',
@@ -562,23 +629,6 @@ test('AccountSettingsPage implements composite design pattern with responsive la
   assert.ok(appearancePanel.includes('AtmosphereThemePicker'));
   assert.ok(appearancePanel.includes('Auto-Night at Maghrib'));
   assert.ok(appearancePanel.includes('Elder Readability Comfort'));
-
-  const accountPanel = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/settings/SettingsAccountPanel.tsx'),
-    'utf8',
-  );
-  assert.ok(accountPanel.includes('SignInBenefitsCard'));
-  assert.ok(accountPanel.includes('Reminders &amp; Alerts') || accountPanel.includes('Reminders & Alerts'));
-  assert.ok(accountPanel.includes('Linked Devices &amp; Sync') || accountPanel.includes('Linked Devices & Sync'));
-  assert.ok(accountPanel.includes('App Diagnostics'));
-
-  const sidebar = fs.readFileSync(
-    path.resolve(process.cwd(), 'src/components/settings/SettingsSidebar.tsx'),
-    'utf8',
-  );
-  assert.ok(sidebar.includes('SettingsSidebarProps'));
-  assert.ok(sidebar.includes('PWAInstallButton'));
-  assert.ok(sidebar.includes('activeTab'));
 });
 
 

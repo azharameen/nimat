@@ -857,6 +857,25 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const openHubSection = useCallback(
     (section: HubSubTab) => {
+      if (section === 'reminders') {
+        if (typeof window !== 'undefined') {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', 'settings');
+            url.searchParams.set('section', 'reminders');
+            window.history?.pushState(
+              { ...window.history.state, tab: 'settings', section: 'reminders' },
+              document.title,
+              url.toString(),
+            );
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          } catch {
+            // Fall through safely in constrained environments
+          }
+        }
+        setActiveTab('settings');
+        return;
+      }
       setPendingHubTab(section);
       setTargetHubSection({ section, nonce: Date.now() });
       setActiveTab('hub');

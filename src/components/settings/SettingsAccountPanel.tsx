@@ -2,14 +2,19 @@ import React from 'react';
 import {
   Bell,
   DeviceMobile,
+  Heartbeat,
   LinkSimple,
+  PaintBrush,
   ShieldCheck,
   SignIn,
-  SignOut,
   Sparkle,
+  UserCircle,
 } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
+import { getThemeDefinition } from '../../data/themes';
 import { useEntitlements } from '../../hooks/useEntitlements';
+import { loadLocalHealthVault } from '../../services/localHealthVault';
+import { sanitizePersonalProfile } from '../../utils/syncStateSanitizers';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import {
   Avatar,
@@ -23,10 +28,18 @@ import {
 } from '../ui';
 
 export interface SettingsAccountPanelProps {
+  onOpenProfile: () => void;
+  onOpenAppearance: () => void;
+  onOpenReminders: () => void;
+  onOpenHealth: () => void;
   onOpenPlatforms: () => void;
 }
 
 export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
+  onOpenProfile,
+  onOpenAppearance,
+  onOpenReminders,
+  onOpenHealth,
   onOpenPlatforms,
 }) => {
   const {
@@ -35,7 +48,6 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
     syncStatus,
     isSuperAdmin,
     signIn,
-    signOut,
     updatePreferences,
     showToast,
     setActiveTab,
@@ -43,6 +55,33 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
     openMembershipModal,
   } = useApp();
   const { catalog, membership, activeAddonIds } = useEntitlements();
+
+  const prefs = state.preferences;
+  const profile = sanitizePersonalProfile(prefs.personalProfile);
+  const readyCount =
+    (profile.preferredName ? 1 : 0) +
+    (profile.wakeTime && profile.sleepTime ? 1 : 0) +
+    (prefs.locationConfirmed ? 1 : 0) +
+    (prefs.dailyGoalTarget > 0 ? 1 : 0);
+
+  const madhhabLabel = prefs.asrMadhab === 'hanafi' ? 'Hanafi' : 'Majority';
+  const profileSubtitle = `${readyCount} of 4 personalized · ${prefs.location.name} · ${madhhabLabel}`;
+
+  const themeDef = getThemeDefinition(prefs.theme);
+  const appearanceExtras = [
+    prefs.autoNightMode ? 'Auto-Night on' : null,
+    prefs.elderComfort ? 'Elder comfort' : null,
+  ].filter(Boolean);
+  const appearanceSubtitle = [themeDef.label, ...appearanceExtras].join(' · ');
+
+  const healthVault = loadLocalHealthVault();
+  const healthProviderLabel =
+    healthVault.connectedProvider === 'health_connect'
+      ? 'Health Connect'
+      : healthVault.connectedProvider === 'healthkit'
+        ? 'Apple Health'
+        : 'Local only';
+  const healthSubtitle = `${healthProviderLabel} · Steps, water, sleep, sitting & Duas`;
 
   const syncLabel = !user
     ? 'Saved on Device'
@@ -63,149 +102,121 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
       : '';
 
   return (
-    <div className="space-y-6">
-      {/* 1. Account Identity & Cloud Sync */}
-      <div className="space-y-2.5">
-        <SectionHeading
-          title="Account &amp; Cloud Sync"
-          subtitle={
-            user
-              ? 'Your sacred records, streaks, and bookmarks stay private and encrypted.'
-              : 'Sign in to automatically sync your bookmarks, streaks, and Hifz across devices.'
-          }
-        />
-        <SurfaceCard tone="custom" padding="md" className="bg-surface border border-hairline space-y-4">
-          {user ? (
-            <div className="flex items-center gap-3.5">
-              <Avatar
-                src={user.photoURL}
-                name={user.displayName || 'User'}
-                size="lg"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-base font-semibold text-ink truncate">
-                  {user.displayName || 'Synced Account'}
-                </p>
-                <p className="text-xs text-ink-muted truncate">{user.email}</p>
-                <p className="mt-1 type-micro text-accent font-medium">
-                  {membership.isAdminPreviewingFree
-                    ? `Testing Free Tier · ${syncLabel}`
-                    : membership.effectiveTier === 'premium'
-                      ? `${catalog.plusPlanTitle}${membership.isTrialActive ? ` (${membership.trialDaysRemaining}d trial)` : ''}${activeAddonText} · ${syncLabel}`
-                      : `${catalog.freePlanTitle}${activeAddonText} · ${syncLabel}`}
-                </p>
-              </div>
+    <div className="space-y-5">
+      {/* 1. Account Profile, Sync Status & Sign In */}
+      <SurfaceCard tone="custom" padding="md" className="bg-surface border border-hairline space-y-4">
+        {user ? (
+          <div className="flex items-center gap-3.5">
+            <Avatar
+              src={user.photoURL}
+              name={user.displayName || 'User'}
+              size="lg"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold text-ink truncate">
+                {user.displayName || 'Synced Account'}
+              </p>
+              <p className="text-xs text-ink-muted truncate">{user.email}</p>
+              <p className="mt-1 type-micro text-accent font-medium">
+                {membership.isAdminPreviewingFree
+                  ? `Testing Free Tier · ${syncLabel}`
+                  : membership.effectiveTier === 'premium'
+                    ? `${catalog.plusPlanTitle}${membership.isTrialActive ? ` (${membership.trialDaysRemaining}d trial)` : ''}${activeAddonText} · ${syncLabel}`
+                    : `${catalog.freePlanTitle}${activeAddonText} · ${syncLabel}`}
+              </p>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <div>
-                <p className="text-base font-semibold text-ink">Guest Mode (Saved on Device)</p>
-                <p className="mt-1 text-xs text-ink-muted leading-relaxed">
-                  Your bookmarks, reading streaks, Hifz cards, and reflection notes are safely
-                  saved on this device.
-                </p>
-              </div>
-              <SignInBenefitsCard
-                catalog={catalog}
-                isSignedIn={false}
-                variant="compact"
-                showDescriptions
-                className="pt-3 border-t border-hairline"
-              />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <p className="text-base font-semibold text-ink">Guest Mode (Saved on Device)</p>
+              <p className="mt-1 text-xs text-ink-muted leading-relaxed">
+                Your bookmarks, reading streaks, Hifz cards, and reflection notes are safely
+                saved on this device.
+              </p>
             </div>
-          )}
+            <SignInBenefitsCard
+              catalog={catalog}
+              isSignedIn={false}
+              variant="compact"
+              showDescriptions
+              className="pt-3 border-t border-hairline"
+            />
+          </div>
+        )}
 
-          {user ? (
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--ds-radius-inset)] bg-subtle/50 border border-hairline type-micro">
-                <span className="truncate">
-                  ID: <span className="font-mono text-ink">{user.uid}</span>
-                </span>
-                <CopyButton
-                  value={user.uid}
-                  label="Copy"
-                  copiedLabel="Copied"
-                  size="xs"
-                  onCopied={() => showToast('Account ID copied to clipboard')}
-                  onCopyError={() => showToast('Unable to copy Account ID')}
-                />
-              </div>
-              <Button variant="secondary" size="md" fullWidth onClick={() => void signOut()}>
-                <SignOut className="w-4 h-4" />
-                <span>Sign Out (Keep Device Data)</span>
-              </Button>
-            </div>
-          ) : (
-            <Button variant="primary" size="md" fullWidth onClick={() => void signIn()}>
-              <SignIn className="w-4 h-4" />
-              <span>Sign In with Google to Sync</span>
-            </Button>
-          )}
-        </SurfaceCard>
-      </div>
+        {user ? (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--ds-radius-inset)] bg-subtle/50 border border-hairline type-micro">
+            <span className="truncate">
+              ID: <span className="font-mono text-ink">{user.uid}</span>
+            </span>
+            <CopyButton
+              value={user.uid}
+              label="Copy"
+              copiedLabel="Copied"
+              size="xs"
+              onCopied={() => showToast('Account ID copied to clipboard')}
+              onCopyError={() => showToast('Unable to copy Account ID')}
+            />
+          </div>
+        ) : (
+          <Button variant="primary" size="md" fullWidth onClick={() => void signIn()}>
+            <SignIn className="w-4 h-4" />
+            <span>Sign In with Google to Sync</span>
+          </Button>
+        )}
+      </SurfaceCard>
 
-      {/* 2. Membership & Administration */}
-      {(catalog.premiumMembershipEnabled || isSuperAdmin) && (
-        <div className="space-y-2.5">
-          <SectionHeading title="Membership &amp; System" />
-          <RowList framed>
-            {catalog.premiumMembershipEnabled && (
-              <InteractiveRow
-                variant="flush"
-                leading={<Sparkle className="w-4 h-4 text-accent" weight="fill" />}
-                title={`${catalog.freePlanTitle} & ${catalog.plusPlanTitle}`}
-                trailing={
-                  <span className="type-micro font-semibold text-accent">
-                    {membership.isAdminPreviewingFree
-                      ? 'Testing Free'
-                      : membership.effectiveTier === 'premium'
-                        ? membership.isAuthoritativeGrant
-                          ? 'Plus Active'
-                          : membership.isTrialActive
-                            ? `Trial · ${membership.trialDaysRemaining}d left`
-                            : membership.isPreviewActive
-                              ? 'Preview Active'
-                              : 'Plus Active'
-                        : 'Compare Plans'}
-                  </span>
-                }
-                showChevron
-                onClick={() => openMembershipModal()}
-              />
-            )}
-            {isSuperAdmin && (
-              <InteractiveRow
-                variant="flush"
-                leading={<ShieldCheck className="w-4 h-4 text-accent" weight="fill" />}
-                title="Super Admin Control Console"
-                trailing={<span className="type-micro font-semibold text-accent">Admin</span>}
-                showChevron
-                className="bg-accent/8"
-                onClick={() => setActiveTab('admin')}
-              />
-            )}
-          </RowList>
-        </div>
-      )}
-
-      {/* 3. Alerts & Connected Devices */}
-      <div className="space-y-2.5">
-        <SectionHeading title="Alerts &amp; Connected Devices" />
+      {/* 2. Personalization, Appearance & Alerts Navigation Items */}
+      <div className="space-y-2">
+        <SectionHeading title="Personalization &amp; Appearance" />
         <RowList framed>
+          <InteractiveRow
+            variant="flush"
+            leading={<UserCircle className="w-4 h-4 text-accent" weight="duotone" />}
+            title="Profile &amp; Worship"
+            subtitle={profileSubtitle}
+            showChevron
+            onClick={onOpenProfile}
+          />
+          <InteractiveRow
+            variant="flush"
+            leading={<PaintBrush className="w-4 h-4 text-accent" weight="duotone" />}
+            title="Appearance &amp; Comfort"
+            subtitle={appearanceSubtitle}
+            showChevron
+            onClick={onOpenAppearance}
+          />
           <InteractiveRow
             variant="flush"
             leading={<Bell className="w-4 h-4 text-accent" weight="duotone" />}
             title="Reminders &amp; Alerts"
             subtitle={
-              state.preferences.notificationsEnabled
+              prefs.notificationsEnabled
                 ? 'Active · Manage prayer, Hifz, fasting & event alerts'
                 : 'Paused · Configure prayer, Hifz, fasting & event alerts'
             }
             showChevron
-            onClick={() => {
-              openHubSection('reminders');
-            }}
+            onClick={onOpenReminders}
           />
+          <InteractiveRow
+            variant="flush"
+            leading={<Heartbeat className="w-4 h-4 text-accent" weight="duotone" />}
+            title="Health &amp; Wellness"
+            subtitle={healthSubtitle}
+            showChevron
+            onClick={onOpenHealth}
+          />
+        </RowList>
+        <p className="px-1 type-micro text-ink-muted leading-relaxed">
+          Optional reminder categories include White Days (13–15), Friday Surah Al-Kahf, Daily Adhkar, Bedtime Wind-Down, and historical Islamic milestones.
+        </p>
+      </div>
+
+      {/* 3. Connected Devices */}
+      <div className="space-y-2">
+        <SectionHeading title="Connected Devices" />
+        <RowList framed>
           <InteractiveRow
             variant="flush"
             leading={<LinkSimple className="w-4 h-4 text-accent" weight="duotone" />}
@@ -225,23 +236,55 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
             onClick={onOpenPlatforms}
           />
         </RowList>
-        <p className="px-1 type-micro text-ink-muted leading-relaxed">
-          Optional reminder categories include White Days (13–15), Friday Surah Al-Kahf, Daily Adhkar, Bedtime Wind-Down, and historical Islamic milestones.
-        </p>
       </div>
 
-      {/* 4. Privacy & Diagnostics */}
-      <div className="space-y-2.5">
-        <SectionHeading title="Privacy &amp; Diagnostics" />
+      {/* 4. Membership, System & Privacy (Combined Single Group) */}
+      <div className="space-y-2">
+        <SectionHeading title="Membership, System &amp; Privacy" />
         <RowList framed>
+          {catalog.premiumMembershipEnabled && (
+            <InteractiveRow
+              variant="flush"
+              leading={<Sparkle className="w-4 h-4 text-accent" weight="fill" />}
+              title={`${catalog.freePlanTitle} & ${catalog.plusPlanTitle}`}
+              trailing={
+                <span className="type-micro font-semibold text-accent">
+                  {membership.isAdminPreviewingFree
+                    ? 'Testing Free'
+                    : membership.effectiveTier === 'premium'
+                      ? membership.isAuthoritativeGrant
+                        ? 'Plus Active'
+                        : membership.isTrialActive
+                          ? `Trial · ${membership.trialDaysRemaining}d left`
+                          : membership.isPreviewActive
+                            ? 'Preview Active'
+                            : 'Plus Active'
+                      : 'Compare Plans'}
+                </span>
+              }
+              showChevron
+              onClick={() => openMembershipModal()}
+            />
+          )}
+          {isSuperAdmin && (
+            <InteractiveRow
+              variant="flush"
+              leading={<ShieldCheck className="w-4 h-4 text-accent" weight="fill" />}
+              title="Super Admin Control Console"
+              trailing={<span className="type-micro font-semibold text-accent">Admin</span>}
+              showChevron
+              className="bg-accent/8"
+              onClick={() => setActiveTab('admin')}
+            />
+          )}
           <SettingToggleRow
             variant="flush"
             leading={<ShieldCheck className="w-4 h-4 text-accent" weight="duotone" />}
             label="App Diagnostics"
             description="Privacy-first crash & reliability diagnostics. Notes, emails, and AI questions are never collected."
-            checked={!state.preferences.telemetryOptOut}
+            checked={!prefs.telemetryOptOut}
             onToggle={() => {
-              const nextOptOut = !state.preferences.telemetryOptOut;
+              const nextOptOut = !prefs.telemetryOptOut;
               updatePreferences({ telemetryOptOut: nextOptOut });
               showToast(nextOptOut ? 'Diagnostics turned off' : 'Diagnostics enabled');
             }}

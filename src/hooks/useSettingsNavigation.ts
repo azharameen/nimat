@@ -1,51 +1,48 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  GearSix,
-  PaintBrush,
-  UserCircle,
-} from '@phosphor-icons/react';
-import type { SegmentedOption } from '../components/ui';
+import { Bell, Heartbeat, PaintBrush, UserCircle } from '@phosphor-icons/react';
 
-export type SettingsTab = 'profile' | 'appearance' | 'account';
+export type SettingsSection = 'overview' | 'profile' | 'appearance' | 'reminders' | 'health';
 
-export interface SettingsTabItem {
-  id: SettingsTab;
-  label: string;
-  shortLabel: string;
+export interface SettingsNavItem {
+  id: Exclude<SettingsSection, 'overview'>;
+  title: string;
   description: string;
   icon: typeof UserCircle;
 }
 
-export const SETTINGS_TABS: ReadonlyArray<SettingsTabItem> = [
+export const SETTINGS_NAV_ITEMS: ReadonlyArray<SettingsNavItem> = [
   {
     id: 'profile',
-    label: 'Profile & Worship',
-    shortLabel: 'Profile',
-    description: 'Personal info, wake-sleep rhythm, prayer calculation, and reading goals',
+    title: 'Profile & Worship',
+    description: 'Name, wake-sleep rhythm, location, Fiqh school, and goals',
     icon: UserCircle,
   },
   {
     id: 'appearance',
-    label: 'Appearance & Comfort',
-    shortLabel: 'Appearance',
-    description: 'Atmosphere themes, Auto-Night at Maghrib, and Elder readability',
+    title: 'Appearance & Comfort',
+    description: 'Reading themes, Auto-Night at Maghrib, and Elder readability',
     icon: PaintBrush,
   },
   {
-    id: 'account',
-    label: 'Account & System',
-    shortLabel: 'Account',
-    description: 'Cloud sync, membership, devices, alerts, and diagnostics',
-    icon: GearSix,
+    id: 'reminders',
+    title: 'Reminders & Alerts',
+    description: 'Prayer audio, Masjid quiet, Hifz, fasting & event alerts',
+    icon: Bell,
+  },
+  {
+    id: 'health',
+    title: 'Health & Wellness',
+    description: 'Steps, hydration, sleep, sitting timer & Sunnah Duas',
+    icon: Heartbeat,
   },
 ];
 
 /**
- * Adapter Pattern: maps URL section query parameters or legacy deep-link hashes
- * into a valid, strongly-typed SettingsTab.
+ * Adapter Pattern: maps URL section query parameters or legacy deep-link aliases
+ * into a valid, strongly-typed SettingsSection. Defaults cleanly to 'overview'.
  */
-export function resolveSettingsSection(rawSection?: string | null): SettingsTab {
-  if (!rawSection) return 'profile';
+export function resolveSettingsSection(rawSection?: string | null): SettingsSection {
+  if (!rawSection) return 'overview';
   const normalized = rawSection.trim().toLowerCase();
 
   switch (normalized) {
@@ -68,10 +65,23 @@ export function resolveSettingsSection(rawSection?: string | null): SettingsTab 
     case 'night':
       return 'appearance';
 
-    case 'account':
-    case 'membership':
     case 'reminders':
     case 'alerts':
+    case 'notification':
+    case 'notifications':
+    case 'adhan':
+      return 'reminders';
+
+    case 'health':
+    case 'wellness':
+    case 'hydration':
+    case 'steps':
+    case 'sleep':
+      return 'health';
+
+    case 'overview':
+    case 'account':
+    case 'membership':
     case 'devices':
     case 'linked-devices':
     case 'system':
@@ -79,30 +89,27 @@ export function resolveSettingsSection(rawSection?: string | null): SettingsTab 
     case 'security':
     case 'diagnostics':
     case 'admin':
-      return 'account';
-
     default:
-      return 'profile';
+      return 'overview';
   }
 }
 
 /**
- * Custom hook providing responsive settings section routing, browser history
- * synchronization, and seamless switching across desktop, tablet, and mobile.
+ * Manages Account & Settings overview and drill-down sub-page navigation
+ * synchronized with browser URL query state (?tab=settings&section=...).
  */
-export function useSettingsNavigation(defaultTab?: SettingsTab) {
-  const [activeTab, setActiveTabState] = useState<SettingsTab>(() => {
-    if (typeof window === 'undefined') return defaultTab ?? 'profile';
+export function useSettingsNavigation(initialSection?: SettingsSection) {
+  const [activeSection, setActiveSectionState] = useState<SettingsSection>(() => {
+    if (typeof window === 'undefined') return initialSection ?? 'overview';
     try {
       const params = new URLSearchParams(window.location.search);
       const section = params.get('section');
-      return resolveSettingsSection(section ?? defaultTab);
+      return resolveSettingsSection(section ?? initialSection);
     } catch {
-      return defaultTab ?? 'profile';
+      return initialSection ?? 'overview';
     }
   });
 
-  // Listen to browser forward/back popstate
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -110,9 +117,9 @@ export function useSettingsNavigation(defaultTab?: SettingsTab) {
       try {
         const params = new URLSearchParams(window.location.search);
         const section = params.get('section');
-        setActiveTabState(resolveSettingsSection(section));
+        setActiveSectionState(resolveSettingsSection(section));
       } catch {
-        // Fallback gracefully on parsing errors
+        // Ignore malformed URLs in constrained environments
       }
     };
 
@@ -120,37 +127,43 @@ export function useSettingsNavigation(defaultTab?: SettingsTab) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const setTab = useCallback((nextTab: SettingsTab) => {
-    setActiveTabState(nextTab);
-    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  const setSection = useCallback((nextSection: SettingsSection) => {
+    setActiveSectionState((prev) => {
+      if (prev !== nextSection && typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      return nextSection;
+    });
+
+    if (typeof window === 'undefined') return;
 
     try {
       const url = new URL(window.location.href);
-      if (nextTab === 'profile') {
+      if (nextSection === 'overview') {
         url.searchParams.delete('section');
       } else {
-        url.searchParams.set('section', nextTab);
+        url.searchParams.set('section', nextSection);
       }
-      window.history.replaceState(
-        { ...window.history.state, section: nextTab },
-        document.title,
-        url.toString(),
-      );
+
+      const nextHref = url.toString();
+      if (nextHref !== window.location.href) {
+        const historyMethod =
+          nextSection === 'overview' ? window.history?.replaceState : window.history?.pushState;
+        historyMethod?.call(
+          window.history,
+          { ...window.history.state, tab: 'settings', section: nextSection },
+          document.title,
+          nextHref,
+        );
+      }
     } catch {
       // In constrained iframe environments, URL mutation might fail silently
     }
   }, []);
 
-  const segmentedOptions: ReadonlyArray<SegmentedOption<SettingsTab>> = SETTINGS_TABS.map((tab) => ({
-    id: tab.id,
-    label: tab.shortLabel,
-    icon: tab.icon,
-  }));
-
   return {
-    activeTab,
-    setTab,
-    tabs: SETTINGS_TABS,
-    segmentedOptions,
+    activeSection,
+    setSection,
+    navItems: SETTINGS_NAV_ITEMS,
   };
 }
