@@ -457,7 +457,7 @@ export const AIScholarView: React.FC<AIScholarViewProps> = ({
             <button
               type="button"
               onClick={() => openMembershipModal('ai_scholar_qa')}
-              className="min-h-[36px] sm:min-h-[28px] text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] sm:min-h-[28px] inline-flex items-center text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
             >
               Explore {catalog.plusPlanTitle}
             </button>

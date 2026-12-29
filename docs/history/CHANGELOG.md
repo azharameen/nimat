@@ -2,6 +2,46 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-28 — Firestore `/users/{uid}` Write Permission & Sync Parity Fix
+- **Trial Window Immutability & Sync Merge (`src/utils/syncMergeHelpers.ts`, `tests/syncMergeHelpers.test.ts`)**:
+  - Updated `mergePreferencesWithCloud` to preserve authoritative cloud `membershipTrialStartedAt` / `membershipTrialEndsAt` timestamps whenever present instead of overwriting them via `Math.max(local, cloud)` (which triggered `Missing or insufficient permissions` against `isTrialWindowImmutable` in `firestore.rules`).
+- **Firestore Rules & Payload Hardening (`firestore.rules`, `src/utils/syncStateSanitizers.ts`, `src/services/localStateStorage.ts`, `src/services/syncRepository.ts`)**:
+  - Guarded `isTrialWindowImmutable` against `null` or missing `membershipTrialStartedAt` fields on legacy documents, handled legacy user documents missing `uid`/`createdAt` safely without weakening immutability once set, and redeployed rules via `DeployRules` (`npx eslint firestore.rules` clean).
+  - Added `sanitizePrayerOffsets` across sanitizers/storage/sync, preserved bounded per-device Dhikr buckets in `pruneDhikrByDate`, and clamped bookmark/Hifz/note/Dhikr batch payloads strictly to `firestore.rules` bounds.
+  - Replaced raw object spreads in `buildCleanProfileData` with strict whitelisted `sanitizeUserPreferencesForSync` / `sanitizeReadingProgressForSync`, repaired empty/non-string `uid`, non-timestamp `createdAt`, and stale top-level user document keys via `deleteField()`, added `hifzCards` / `notes` legacy field and timestamp self-healing (`buildHifzSelfHealUpdatePayload`, `buildNoteSelfHealUpdatePayload`), removed `{ merge: true }` on full `dhikrStats` replacements to prevent `countsByDeviceAndPreset` deep-merge overflow beyond 8 keys, tracked exact failing `activePath` across both single-op and sequential multi-op batch fallbacks without double-wrapping, skipped empty uncached older `dhikrStats` writes, hardened `firestore.rules` (`addedKeys`/`changedKeys` cleanup on `users`, `hifzCards`, `notes`, and `dhikrStats`, empty/non-string `uid` self-heal, case-insensitive email matching), redeployed rules via `DeployRules`, and added sanitizer unit tests in `tests/syncMergeHelpers.test.ts`.
+  - Preserved exact positive trial timestamps without `Math.round` drift even when `membershipTrialEndsAt` is missing/corrupted (`preserveExistingTrialWindow`, `sanitizeExactPositiveNumber`), wired trial preservation through `loadAndMergeCloudState`, allowed `existing().uid != userId` self-heal and `<= 0` trial reset in `firestore.rules`, and added `FieldPath` stale-key deletion for dotted top-level keys.
+
+
+## 2026-12-28 — Continuous Mushaf RTL Prose & Cross-Mode Tajweed / Display Option Parity
+- **Continuous Mushaf Layout (`src/services/mushafLayout.ts`, `src/components/quran/MushafPageCard.tsx`, `src/components/quran/MushafBookView.tsx`)**:
+  - Replaced 15 separate per-line `justify-between` flex rows (`data-mushaf-line`) with unified per-Surah RTL prose blocks (`kind: 'surahBanner' | 'flow'`, `data-mushaf-flow`) using `text-justify [text-align-last:right]` (and centered prose for Al-Fatihah, Opening Al-Baqarah, Surahs 112–114, and brief closing fragments) so verses flow continuously without mid-verse row gaps.
+  - Delegated Mushaf word rendering to inline `<InteractiveArabicText>` with `anchorRef`, restoring anchored `WordMeaningPopover` positioning, removing duplicate click handlers in `MushafBookView`, and updating mobile Mushaf font scaling (`Math.min(arabicFontSize, Math.max(21, Math.round(arabicFontSize * 0.72)))`).
+- **Cross-Mode Tajweed & Display Options (`src/services/quranTextParser.ts`, `src/components/quran/TajweedText.tsx`, `src/components/quran/InteractiveArabicText.tsx`, `src/components/quran/QuranVerseListView.tsx`, `src/components/quran/TranslationBlock.tsx`, `src/components/quran/AyahStudyDrawer.tsx`, `src/components/QuranReader.tsx`)**:
+  - Added pure `alignTajweedTokensToWords()` in `quranTextParser.ts` and exported shared `<TajweedWordTokens />` so Tajweed colorization works across **Verse-by-Verse**, **Word-by-Word**, **Mushaf**, and **AyahStudyDrawer** (`Words` tab) while keeping word-tap popovers and pronunciation audio active.
+  - Fixed `<Tooltip className="inline">` around Arabic spans so `inline-flex` wrappers never break cursive Arabic letter joining.
+  - Extended `<TranslationBlock showTranslation compact />` so `showTransliteration` renders even when `showTranslation` is OFF, upgraded Mushaf bottom translations from raw paragraphs to `<TranslationBlock>`, gated `wordAudioOnTap` cleanly across all views, and scaled Word-by-Word card Arabic text cleanly with `arabicFontSize` (without `truncate` diacritic clipping).
+- **Tests (`tests/mushafPagination.test.ts`)**: Added unit tests covering continuous `buildMushafPageBlocks` flow blocks and `alignTajweedTokensToWords` whitespace/waqf/ornament alignment (all 132 tests passing).
+
+## 2026-12-28 — Full-App Code, UX & Design-System Audit Fixes
+- **Health & Wellness (`src/services/localHealthVault.ts`, `src/components/settings/SettingsHealthPanel.tsx`, `src/components/settings/SettingsAccountPanel.tsx`, `tests/healthWellness.test.ts`)**:
+  - Defaulted `sitting.isTracking` to `false` (opt-in desk timer) so web, desktop, and fresh sessions never fabricate sitting warnings before the user starts the timer.
+  - Added explicit **Start Timer**, **Pause**, and **Stand Break** controls; extended Companion Mode notice to cover both web and desktop (`provider === 'manual'`).
+  - Eliminated stale `vault` closure races across every mutation handler by reading `loadLocalHealthVault()` at write time, and surfaced honest feedback when device hydration write-back returns `false`.
+  - Synced biometrics drafts (`heightCm`, `weightKg`, `age`, `gender`, `activityLevel`) whenever `profile` updates externally, added integer rounding and clamped draft sync on save, and replaced the raw `<select>` with the shared `<Select surface="canvas">` primitive.
+  - Subscribed `SettingsAccountPanel.tsx` to `subscribeLocalHealthVault` so the health provider subtitle updates live.
+- **Navigation, Hadith Search & Timer Hygiene (`src/context/AppContext.tsx`, `src/components/HadithLibrary.tsx`, `src/components/DailyLearningView.tsx`, `src/components/QuranReader.tsx`)**:
+  - Extended `openHadithBook(bookId, searchQuery?)` so Hadith theme keyword links in Daily Learning filter `HadithLibrary` directly and book switches clear stale queries.
+  - Tracked and cleared the `j`/`k` hotkey scroll timeout ref on re-trigger and unmount in `QuranReader.tsx`.
+- **Design System & Mobile Touch Targets (`DailyLearningView.tsx`, `MasnoonDuaLibrary.tsx`, `PracticeGuidesHub.tsx`, `HijriAndJumuahSection.tsx`, `FastingAndQadaPanel.tsx`, `AIScholarView.tsx`, `RecitationTutorView.tsx`)**:
+  - Unified filter chip controls onto shared `<FilterChip>` and raised interactive mobile controls to `min-h-[44px]` / `min-w-[44px]`.
+
+## 2026-12-28 — Firestore Rules Parity Fix for `personalProfile` Biometrics
+- **Security Rules & Schema (`firestore.rules`, `firebase-blueprint.json`, `security_spec.md`, `firestore.rules.test.ts`)**:
+  - Updated `isValidPersonalProfileMap()` to allow and strictly validate the biometric fields emitted by `sanitizePersonalProfile()` (`heightCm` `50..250`, `weightKg` `20..300`, `age` `5..120`, `gender` enum, `activityLevel` enum), resolving `Missing or insufficient permissions.` denials on `/users/{userId}` writes.
+  - Added `T21`/`T22` rules matrix entries covering valid and out-of-range biometric payloads.
+- **Error Reporting (`src/services/syncRepository.ts`)**: Tracked `activeOp` in `loadAndMergeCloudState()` so `commitBatchedMutations()` failures report `OperationType.WRITE` instead of `OperationType.GET`.
+- **Docs (`docs/architecture/DATA_SYNC_AND_OFFLINE.md`, `docs/history/BUGS_AND_LESSONS_LEARNED.md`)**: Synced personal profile bounds and documented root cause and prevention rules.
+
 ## 2026-12-26 — Android Health Connect Kotlin Build Fix (`NimatHealthBridgePlugin.kt`)
 - **Android Native Health Plugin (`android/app/src/main/java/com/ibdalabs/nimat/NimatHealthBridgePlugin.kt`)**:
   - Added the required Kotlin `override` modifier to `@PluginMethod override fun requestPermissions(call: PluginCall)` overriding Capacitor's `Plugin.requestPermissions`.

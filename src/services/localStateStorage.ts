@@ -27,6 +27,7 @@ import {
   sanitizePerPrayerAlerts,
   sanitizePersonalProfile,
   sanitizePinnedVerses,
+  sanitizePrayerOffsets,
   sanitizePrayerSoundMode,
   sanitizeQadaCounts,
   sanitizeRecitationLanguage,
@@ -89,6 +90,31 @@ export function pruneDhikrByDate(
         safeCounts[k.slice(0, 64)] = Math.min(1_000_000, Math.round(num));
       }
     }
+    const safeDeviceBuckets: Record<string, Record<string, number>> = {};
+    if (raw.countsByDeviceAndPreset && typeof raw.countsByDeviceAndPreset === 'object') {
+      for (const [devId, devMap] of Object.entries(raw.countsByDeviceAndPreset).slice(0, 8)) {
+        if (!devMap || typeof devMap !== 'object') continue;
+        const cleanDevMap: Record<string, number> = {};
+        for (const [pk, pv] of Object.entries(devMap).slice(0, 30)) {
+          const num = Number(pv);
+          if (Number.isFinite(num) && num >= 0) {
+            cleanDevMap[pk.slice(0, 64)] = Math.min(1_000_000, Math.round(num));
+          }
+        }
+        if (Object.keys(cleanDevMap).length > 0) {
+          safeDeviceBuckets[devId.slice(0, 64)] = cleanDevMap;
+        }
+      }
+    }
+    const safeEpochs: Record<string, number> = {};
+    if (raw.resetEpochs && typeof raw.resetEpochs === 'object') {
+      for (const [devId, ep] of Object.entries(raw.resetEpochs).slice(0, 8)) {
+        const num = Number(ep);
+        if (Number.isFinite(num) && num >= 0) {
+          safeEpochs[devId.slice(0, 64)] = Math.round(num);
+        }
+      }
+    }
     out[key] = {
       dateKey: key,
       totalCount: Math.min(1_000_000, Math.max(0, Math.round(Number(raw.totalCount) || 0))),
@@ -98,6 +124,10 @@ export function pruneDhikrByDate(
             new Set(raw.completedAdhkarIds.filter((x): x is string => typeof x === 'string')),
           ).slice(0, 100)
         : [],
+      ...(Object.keys(safeDeviceBuckets).length > 0
+        ? { countsByDeviceAndPreset: safeDeviceBuckets }
+        : {}),
+      ...(Object.keys(safeEpochs).length > 0 ? { resetEpochs: safeEpochs } : {}),
     };
   }
   return out;
@@ -372,10 +402,10 @@ export function loadLocalState(): LocalAppState {
         disabledEventReminders: sanitizeDisabledEventReminders(
           parsed.preferences?.disabledEventReminders,
         ),
-        prayerOffsets: {
+        prayerOffsets: sanitizePrayerOffsets({
           ...defaults.preferences.prayerOffsets,
           ...(parsed.preferences?.prayerOffsets ?? {}),
-        },
+        }),
         location: safeLocation,
         locationConfirmed: safeLocationConfirmed,
         personalProfile: sanitizePersonalProfile(parsed.preferences?.personalProfile),

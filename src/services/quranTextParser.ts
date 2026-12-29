@@ -189,6 +189,86 @@ export function splitTajweedTokensByWord(raw: string): TajweedToken[][] {
   return words;
 }
 
+const QURAN_ORNAMENT_OR_PAUSE_RE = /^[\u06D6-\u06ED\u06DE\u06E9۞۩]+$/;
+
+function coalesceCharTokens(
+  chars: ReadonlyArray<{ ch: string; category: TajweedCategory | null; ruleLabel?: string }>,
+): TajweedToken[] {
+  const out: TajweedToken[] = [];
+  for (const item of chars) {
+    const prev = out[out.length - 1];
+    if (prev && prev.category === item.category && prev.ruleLabel === item.ruleLabel) {
+      prev.text += item.ch;
+    } else {
+      out.push({
+        text: item.ch,
+        category: item.category,
+        ruleLabel: item.ruleLabel,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Aligns parsed Tajweed tokens to verse `words` across all reading layouts
+ * (Mushaf, Verse-by-Verse, Word-by-Word, and AyahStudyDrawer).
+ * Handles whitespace/pause-mark tokenization differences before falling back to null.
+ */
+export function alignTajweedTokensToWords(
+  tajweedHtml: string | undefined,
+  words: ReadonlyArray<{ arabicUthmani: string }> | undefined,
+): TajweedToken[][] | null {
+  if (!tajweedHtml || !words || words.length === 0) return null;
+
+  const split = splitTajweedTokensByWord(tajweedHtml);
+  if (split.length === words.length) {
+    return split;
+  }
+
+  // Strip standalone ornament/pause-only tokens (e.g. ۞ or ۩) if words array omits them
+  const withoutStandaloneOrnaments = split.filter(
+    (wordTokens) => !QURAN_ORNAMENT_OR_PAUSE_RE.test(wordTokens.map((t) => t.text).join('')),
+  );
+  if (withoutStandaloneOrnaments.length === words.length) {
+    return withoutStandaloneOrnaments;
+  }
+
+  // Character-stream alignment handles waqf/pause marks attached without spaces in tajweed HTML
+  const parsed = parseTajweedMarkup(tajweedHtml);
+  const stream: Array<{ ch: string; category: TajweedCategory | null; ruleLabel?: string }> = [];
+  for (const tok of parsed) {
+    for (const ch of tok.text) {
+      if (!/\s/.test(ch)) {
+        stream.push({ ch, category: tok.category, ruleLabel: tok.ruleLabel });
+      }
+    }
+  }
+
+  const wordStrings = words.map((w) => w.arabicUthmani.replace(/\s+/g, ''));
+  const expectedNoSpace = wordStrings.join('');
+  const streamNoSpace = stream.map((c) => c.ch).join('');
+
+  let alignedStream = stream;
+  if (streamNoSpace !== expectedNoSpace) {
+    const strippedStream = stream.filter((c) => c.ch !== '۞' && c.ch !== '۩');
+    if (strippedStream.map((c) => c.ch).join('') !== expectedNoSpace) {
+      return null;
+    }
+    alignedStream = strippedStream;
+  }
+
+  const alignedWords: TajweedToken[][] = [];
+  let cursor = 0;
+  for (const wText of wordStrings) {
+    const slice = alignedStream.slice(cursor, cursor + wText.length);
+    alignedWords.push(coalesceCharTokens(slice));
+    cursor += wText.length;
+  }
+
+  return alignedWords.length === words.length ? alignedWords : null;
+}
+
 export type TranslationSegment =
   | { kind: 'text'; text: string }
   | { kind: 'footnote'; id: string; marker: string };

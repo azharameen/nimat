@@ -22,6 +22,7 @@ import {
   sanitizeBillingCycle,
   sanitizeBookmarkFolders,
   sanitizeDailySalahLogs,
+  sanitizeExactPositiveNumber,
   sanitizeFardDutiesAlerts,
   sanitizeFastingLog,
   sanitizeGoalUnit,
@@ -35,6 +36,7 @@ import {
   sanitizePerPrayerAlerts,
   sanitizePersonalProfile,
   sanitizePinnedVerses,
+  sanitizePrayerOffsets,
   sanitizePrayerSoundMode,
   sanitizeQadaCounts,
   sanitizeRecitationLanguage,
@@ -44,7 +46,6 @@ import {
   sanitizeReminderCategories,
   sanitizeScript,
   sanitizeTheme,
-  sanitizeTimestampMs,
   sanitizeTranslationIds,
   toSafeFirestoreId,
 } from './syncStateSanitizers';
@@ -95,6 +96,11 @@ export function mergePreferencesWithCloud(
     'chime',
   );
 
+  const cloudTrialStarted = sanitizeExactPositiveNumber(cloudPreferences?.membershipTrialStartedAt, 0);
+  const cloudTrialEnds = sanitizeExactPositiveNumber(cloudPreferences?.membershipTrialEndsAt, 0);
+  const localTrialStarted = sanitizeExactPositiveNumber(localPreferences.membershipTrialStartedAt, 0);
+  const localTrialEnds = sanitizeExactPositiveNumber(localPreferences.membershipTrialEndsAt, 0);
+
   return {
     ...localPreferences,
     ...(cloudPrefsClean as Partial<UserPreferences>),
@@ -143,14 +149,8 @@ export function mergePreferencesWithCloud(
       cloudPreferences?.membershipBillingCycle,
       localPreferences.membershipBillingCycle,
     ),
-    membershipTrialStartedAt: Math.max(
-      sanitizeTimestampMs(localPreferences.membershipTrialStartedAt, 0),
-      sanitizeTimestampMs(cloudPreferences?.membershipTrialStartedAt, 0),
-    ),
-    membershipTrialEndsAt: Math.max(
-      sanitizeTimestampMs(localPreferences.membershipTrialEndsAt, 0),
-      sanitizeTimestampMs(cloudPreferences?.membershipTrialEndsAt, 0),
-    ),
+    membershipTrialStartedAt: cloudTrialStarted > 0 ? cloudTrialStarted : localTrialStarted,
+    membershipTrialEndsAt: cloudTrialStarted > 0 ? cloudTrialEnds : localTrialEnds,
     recitationVoiceEnabled:
       cloudPreferences?.recitationVoiceEnabled ?? localPreferences.recitationVoiceEnabled,
     recitationCaptionsEnabled:
@@ -213,10 +213,10 @@ export function mergePreferencesWithCloud(
     disabledEventReminders: sanitizeDisabledEventReminders(
       cloudPreferences?.disabledEventReminders ?? localPreferences.disabledEventReminders,
     ),
-    prayerOffsets: {
+    prayerOffsets: sanitizePrayerOffsets({
       ...localPreferences.prayerOffsets,
       ...(cloudPreferences?.prayerOffsets ?? {}),
-    },
+    }),
     location: sanitizeLocation(
       cloudPreferences?.location ?? localPreferences.location,
       localPreferences.location,

@@ -22,6 +22,7 @@ import type {
 import { consumePendingGuideTarget } from '../../utils/islamicContentHelpers';
 import {
   Button,
+  FilterChip,
   ScrollArea,
   SearchBar,
   SegmentedTabs,
@@ -209,23 +210,16 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="min-w-0 pb-1">
           <div className="flex items-center gap-1.5">
-            {filteredGuides.map((guide) => {
-              const active = guide.id === activeGuide.id;
-              return (
-                <button
-                  key={guide.id}
-                  type="button"
-                  onClick={() => setSelectedGuideId(guide.id)}
-                  className={`min-h-[40px] sm:min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                    active
-                      ? 'bg-subtle text-ink border-accent/60 shadow-sm'
-                      : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {getShortGuideLabel(guide)}
-                </button>
-              );
-            })}
+            {filteredGuides.map((guide) => (
+              <FilterChip
+                key={guide.id}
+                active={guide.id === activeGuide.id}
+                onClick={() => setSelectedGuideId(guide.id)}
+                className="min-h-[44px] sm:min-h-[38px]"
+              >
+                {getShortGuideLabel(guide)}
+              </FilterChip>
+            ))}
           </div>
         </ScrollArea>
 
@@ -260,7 +254,7 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
                   activeGuide.title,
                 )
               }
-              className="min-h-[38px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
             >
               <span>Ask AI Scholar</span>
               <ArrowRight className="w-3.5 h-3.5" />

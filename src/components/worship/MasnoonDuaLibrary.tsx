@@ -4,7 +4,7 @@ import { MASNOON_DUAS } from '../../data/islamicKnowledge';
 import { useApp } from '../../context/AppContext';
 import { hadithSpeechController, type HadithSpeechState } from '../../services/hadithSpeechController';
 import type { MasnoonDuaCategory } from '../../types/app';
-import { ScrollArea, SearchBar, SurfaceCard } from '../ui';
+import { FilterChip, ScrollArea, SearchBar, SurfaceCard } from '../ui';
 
 const CATEGORIES: ReadonlyArray<'All' | MasnoonDuaCategory> = [
   'All',
@@ -75,23 +75,16 @@ export const MasnoonDuaLibrary: React.FC<MasnoonDuaLibraryProps> = ({ initialQue
 
       <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="pb-1">
         <div className="flex items-center gap-1.5">
-          {CATEGORIES.map((cat) => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                  active
-                    ? 'bg-accent text-accent-ink border-transparent'
-                    : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
+          {CATEGORIES.map((cat) => (
+            <FilterChip
+              key={cat}
+              active={category === cat}
+              onClick={() => setCategory(cat)}
+              className="min-h-[44px] sm:min-h-[38px]"
+            >
+              {cat}
+            </FilterChip>
+          ))}
         </div>
       </ScrollArea>
 
@@ -104,7 +97,7 @@ export const MasnoonDuaLibrary: React.FC<MasnoonDuaLibraryProps> = ({ initialQue
               setQuery('');
               setCategory('All');
             }}
-            className="text-xs font-semibold text-accent hover:underline"
+            className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center px-3 text-xs font-semibold text-accent hover:underline"
           >
             Reset filters
           </button>

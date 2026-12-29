@@ -9,8 +9,10 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   documentId,
+  FieldPath,
   getDoc,
   getDocs,
   limit,
@@ -22,39 +24,23 @@ import {
   updateDoc,
   writeBatch,
   type DocumentData,
+  type DocumentReference,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { GLOBAL_CITIES } from '../data/islamicKnowledge';
-import { DEFAULT_THEME_ID } from '../data/themes';
 import {
   DEFAULT_QADA_COUNTS,
-  sanitizeBillingCycle,
-  sanitizeBookmarkFolders,
-  sanitizeDailySalahLogs,
-  sanitizeFardDutiesAlerts,
+  findStaleUserDocKeys,
+  isFirestoreTimestampLike,
+  preserveExistingTrialWindow,
   sanitizeFastingLog,
-  sanitizeGraceDates,
   sanitizeHijriOffsetDays,
   sanitizeJumuahCheck,
-  sanitizeLayout,
-  sanitizeLocation,
-  sanitizeMembershipStatus,
-  sanitizeMembershipTier,
-  sanitizePerPrayerAlerts,
-  sanitizePersonalProfile,
-  sanitizePinnedVerses,
-  sanitizePrayerSoundMode,
   sanitizeQadaCounts,
-  sanitizeRecitationLanguage,
-  sanitizeRecitationMistakeLog,
-  sanitizeRecitationPace,
-  sanitizeRecitationVoice,
-  sanitizeReminderCategories,
-  sanitizeTheme,
-  sanitizeTimestampMs,
-  sanitizeTranslationIds,
+  sanitizeReadingProgressForSync,
+  sanitizeUserPreferencesForSync,
   toSafeFirestoreId,
 } from '../utils/syncStateSanitizers';
+import { foldDeviceBucketsToLimit } from '../utils/syncConflictMerge';
 import {
   MAX_CUSTOM_ISLAMIC_EVENTS,
   MAX_DISABLED_EVENT_REMINDERS,
@@ -188,6 +174,171 @@ function isNotFoundFirestoreError(error: unknown): boolean {
   );
 }
 
+function isPermissionDeniedFirestoreError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = 'code' in error ? String((error as { code?: unknown }).code ?? '') : '';
+  const msg = 'message' in error ? String((error as { message?: unknown }).message ?? '') : '';
+  return code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+}
+
+
+function buildStaleKeyDeletionsFromSet(
+  rawDoc: Record<string, unknown> | undefined | null,
+  allowedKeys: ReadonlySet<string>,
+): Record<string, ReturnType<typeof deleteField>> {
+  const deletions: Record<string, ReturnType<typeof deleteField>> = {};
+  if (!rawDoc || typeof rawDoc !== 'object') return deletions;
+  for (const key of Object.keys(rawDoc)) {
+    if (!allowedKeys.has(key)) {
+      deletions[key] = deleteField();
+    }
+  }
+  return deletions;
+}
+
+const HIFZ_DOC_ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  'id',
+  'ownerId',
+  'type',
+  'referenceKey',
+  'title',
+  'arabic',
+  'translation',
+  'audioUrl',
+  'easeFactor',
+  'intervalDays',
+  'repetitions',
+  'nextReviewAt',
+  'masteryPercent',
+  'lastReviewedAt',
+  'createdAt',
+  'updatedAt',
+]);
+
+const NOTE_DOC_ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  'id',
+  'ownerId',
+  'referenceKey',
+  'title',
+  'content',
+  'createdAt',
+  'updatedAt',
+]);
+
+function buildHifzSelfHealUpdatePayload(
+  uid: string,
+  cardId: string,
+  updateFields: Record<string, unknown>,
+  rawExisting?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const stale = buildStaleKeyDeletionsFromSet(rawExisting, HIFZ_DOC_ALLOWED_KEYS);
+  return {
+    ...stale,
+    ...(rawExisting && rawExisting.id !== cardId ? { id: cardId } : {}),
+    ...(rawExisting && rawExisting.ownerId !== uid ? { ownerId: uid } : {}),
+    ...(rawExisting && !isFirestoreTimestampLike(rawExisting.createdAt)
+      ? { createdAt: serverTimestamp() }
+      : {}),
+    ...updateFields,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function buildNoteSelfHealUpdatePayload(
+  uid: string,
+  noteId: string,
+  updateFields: Record<string, unknown>,
+  rawExisting?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const stale = buildStaleKeyDeletionsFromSet(rawExisting, NOTE_DOC_ALLOWED_KEYS);
+  return {
+    ...stale,
+    ...(rawExisting && rawExisting.id !== noteId ? { id: noteId } : {}),
+    ...(rawExisting && rawExisting.ownerId !== uid ? { ownerId: uid } : {}),
+    ...(rawExisting && !isFirestoreTimestampLike(rawExisting.createdAt)
+      ? { createdAt: serverTimestamp() }
+      : {}),
+    ...updateFields,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+const SPECIAL_FIRESTORE_KEY_CHARS = /[.\[\]*`~/]/;
+
+function buildSafeUserUpdateArgs(
+  staleKeys: string[],
+  updateFields: Record<string, unknown>,
+): [string | FieldPath, unknown, ...unknown[]] | null {
+  if (!staleKeys.some((key) => SPECIAL_FIRESTORE_KEY_CHARS.test(key))) {
+    return null;
+  }
+  const pairs: unknown[] = [];
+  for (const staleKey of staleKeys) {
+    pairs.push(new FieldPath(staleKey), deleteField());
+  }
+  for (const [key, value] of Object.entries(updateFields)) {
+    pairs.push(new FieldPath(key), value);
+  }
+  if (pairs.length < 2) return null;
+  const [firstField, firstValue, ...rest] = pairs;
+  return [firstField as FieldPath, firstValue, ...rest];
+}
+
+function buildUserSelfHealUpdatePayload(
+  uid: string,
+  rawExisting: Record<string, unknown> | undefined | null,
+  profileFields: Record<string, unknown>,
+): {
+  staleKeys: string[];
+  objectPayload: Record<string, unknown>;
+  variadicArgs: [string | FieldPath, unknown, ...unknown[]] | null;
+} {
+  const staleKeys = findStaleUserDocKeys(rawExisting);
+  const nonStaleFields: Record<string, unknown> = {
+    ...(rawExisting?.uid === uid ? {} : { uid }),
+    ...(isFirestoreTimestampLike(rawExisting?.createdAt) ? {} : { createdAt: serverTimestamp() }),
+    ...profileFields,
+    updatedAt: serverTimestamp(),
+  };
+  const variadicArgs = buildSafeUserUpdateArgs(staleKeys, nonStaleFields);
+  const staleDeletions: Record<string, ReturnType<typeof deleteField>> = {};
+  if (!variadicArgs) {
+    for (const key of staleKeys) {
+      staleDeletions[key] = deleteField();
+    }
+  }
+  return {
+    staleKeys,
+    objectPayload: {
+      ...staleDeletions,
+      ...nonStaleFields,
+    },
+    variadicArgs,
+  };
+}
+
+function applyUserDocUpdate(
+  userRef: DocumentReference<DocumentData, DocumentData>,
+  plan: ReturnType<typeof buildUserSelfHealUpdatePayload>,
+): Promise<void> {
+  if (plan.variadicArgs) {
+    return updateDoc(userRef, ...plan.variadicArgs);
+  }
+  return updateDoc(userRef, plan.objectPayload);
+}
+
+function applyUserBatchUpdate(
+  batch: ReturnType<typeof writeBatch>,
+  userRef: DocumentReference<DocumentData, DocumentData>,
+  plan: ReturnType<typeof buildUserSelfHealUpdatePayload>,
+): void {
+  if (plan.variadicArgs) {
+    batch.update(userRef, ...plan.variadicArgs);
+    return;
+  }
+  batch.update(userRef, plan.objectPayload);
+}
+
 export function resetSyncRepositoryCache(uid?: string): void {
   if (!uid) {
     knownProfileCreatedUids.clear();
@@ -246,89 +397,8 @@ function buildCleanProfileData(
   signature: string;
 } {
   const currentUser = auth.currentUser;
-  const prefsWithoutLegacy = { ...(preferences as unknown as Record<string, unknown>) };
-  delete prefsWithoutLegacy.dailyVerseGoal;
-
-  const cleanPreferences: UserPreferences = {
-    ...(prefsWithoutLegacy as unknown as UserPreferences),
-    theme: sanitizeTheme(preferences.theme, DEFAULT_THEME_ID),
-    layout: sanitizeLayout(preferences.layout, 'verseByVerse'),
-    translationIds: sanitizeTranslationIds(preferences.translationIds),
-    bookmarkFolders: sanitizeBookmarkFolders(preferences.bookmarkFolders),
-    pinnedVerses: sanitizePinnedVerses(preferences.pinnedVerses),
-    telemetryOptOut: Boolean(preferences.telemetryOptOut),
-    notificationsEnabled: Boolean(preferences.notificationsEnabled),
-    prayerReminderMinutes:
-      preferences.prayerReminderMinutes === 0 || preferences.prayerReminderMinutes === 15
-        ? preferences.prayerReminderMinutes
-        : 10,
-    hifzReminderEnabled: preferences.hifzReminderEnabled !== false,
-    membershipTier: sanitizeMembershipTier(preferences.membershipTier, 'free'),
-    membershipStatus: sanitizeMembershipStatus(
-      preferences.membershipStatus,
-      sanitizeMembershipTier(preferences.membershipTier, 'free'),
-    ),
-    membershipBillingCycle: sanitizeBillingCycle(preferences.membershipBillingCycle, 'annual'),
-    membershipTrialStartedAt: sanitizeTimestampMs(preferences.membershipTrialStartedAt, 0),
-    membershipTrialEndsAt: sanitizeTimestampMs(preferences.membershipTrialEndsAt, 0),
-    recitationVoiceEnabled: preferences.recitationVoiceEnabled !== false,
-    recitationCaptionsEnabled: preferences.recitationCaptionsEnabled !== false,
-    recitationVoiceName: sanitizeRecitationVoice(preferences.recitationVoiceName, 'Kore'),
-    recitationFeedbackLanguage: sanitizeRecitationLanguage(
-      preferences.recitationFeedbackLanguage,
-      'english',
-    ),
-    recitationPace: sanitizeRecitationPace(preferences.recitationPace, 'tadwir'),
-    prayerSoundMode: sanitizePrayerSoundMode(
-      preferences.prayerSoundMode,
-      preferences.prayerChimeEnabled,
-      'chime',
-    ),
-    prayerChimeEnabled: Boolean(preferences.prayerChimeEnabled),
-    fardDndBypassEnabled: Boolean(preferences.fardDndBypassEnabled),
-    fardSilentVibrateOnly: preferences.fardSilentVibrateOnly !== false,
-    perPrayerAlerts: sanitizePerPrayerAlerts(preferences.perPrayerAlerts),
-    fardDutiesAlerts: sanitizeFardDutiesAlerts(preferences.fardDutiesAlerts),
-    reminderCategories: sanitizeReminderCategories(preferences.reminderCategories),
-    masjidQuietEnabled: Boolean(preferences.masjidQuietEnabled),
-    masjidAutoSilenceDevice: Boolean(preferences.masjidAutoSilenceDevice),
-    hapticsEnabled: preferences.hapticsEnabled !== false,
-    mercifulConsistencyEnabled: preferences.mercifulConsistencyEnabled !== false,
-    hijriOffsetDays: sanitizeHijriOffsetDays(preferences.hijriOffsetDays),
-    autoNightMode: Boolean(preferences.autoNightMode),
-    elderComfort: Boolean(preferences.elderComfort),
-    customIslamicEvents: sanitizeCustomIslamicEvents(preferences.customIslamicEvents),
-    disabledEventReminders: sanitizeDisabledEventReminders(preferences.disabledEventReminders),
-    location: sanitizeLocation(preferences.location, GLOBAL_CITIES[0]),
-    locationConfirmed: Boolean(preferences.locationConfirmed),
-    personalProfile: sanitizePersonalProfile(preferences.personalProfile),
-  };
-
-  const cleanJumuah = sanitizeJumuahCheck(progress.jumuahCheck);
-  const cleanProgress: ReadingProgress = {
-    ...progress,
-    todayPagesRead: Math.max(0, Math.round(progress.todayPagesRead || 0)),
-    todayMinutesRead: Math.max(0, Math.round(progress.todayMinutesRead || 0)),
-    completedJuz: Array.from(new Set(progress.completedJuz)).slice(0, 30),
-    masteredNameIds: Array.from(new Set(progress.masteredNameIds)).slice(0, 99),
-    recentReadDates: progress.recentReadDates.slice(-14),
-    aiRecitationCount: Math.max(0, Math.round(progress.aiRecitationCount || 0)),
-    lastAiRecitationDate: clampStr(progress.lastAiRecitationDate, 16),
-    aiScholarCount: Math.max(0, Math.round(progress.aiScholarCount || 0)),
-    lastAiScholarDate: clampStr(progress.lastAiScholarDate, 16),
-    aiRecitationVoiceCount: Math.max(0, Math.round(progress.aiRecitationVoiceCount || 0)),
-    lastAiRecitationVoiceDate: clampStr(progress.lastAiRecitationVoiceDate, 16),
-    dailySalahLogs: sanitizeDailySalahLogs(progress.dailySalahLogs),
-    recitationMistakeLog: sanitizeRecitationMistakeLog(progress.recitationMistakeLog),
-    graceDates: sanitizeGraceDates(progress.graceDates),
-    totalHasanatEstimate: Math.max(0, Math.round(progress.totalHasanatEstimate || 0)),
-    fastingLog: sanitizeFastingLog(progress.fastingLog),
-    qadaCounts: sanitizeQadaCounts(progress.qadaCounts),
-    ...(cleanJumuah ? { jumuahCheck: cleanJumuah } : {}),
-  };
-  if (!cleanJumuah) {
-    delete cleanProgress.jumuahCheck;
-  }
+  const cleanPreferences = sanitizeUserPreferencesForSync(preferences);
+  const cleanProgress = sanitizeReadingProgressForSync(progress);
 
   const profileFields: Record<string, unknown> = {
     displayName: clampStr(currentUser?.displayName || 'Seeker', 120),
@@ -352,32 +422,48 @@ function buildBookmarkPayload(uid: string, safeId: string, bookmark: BookmarkIte
   const payload: Record<string, unknown> = {
     id: safeId,
     ownerId: uid,
-    type: bookmark.type,
-    referenceKey: clampStr(bookmark.referenceKey, 64),
-    title: clampStr(bookmark.title, 180),
+    type: bookmark.type === 'hadith' ? 'hadith' : 'quran',
+    referenceKey: clampStr(bookmark.referenceKey, 64) || safeId,
+    title: clampStr(bookmark.title, 180) || 'Saved Bookmark',
     arabicSnippet: clampStr(bookmark.arabicSnippet, 2000),
     englishSnippet: clampStr(bookmark.englishSnippet, 2000),
     createdAt: serverTimestamp(),
   };
-  if (typeof bookmark.surahNumber === 'number') payload.surahNumber = bookmark.surahNumber;
-  if (typeof bookmark.ayahNumber === 'number') payload.ayahNumber = bookmark.ayahNumber;
+  if (typeof bookmark.surahNumber === 'number' && Number.isFinite(bookmark.surahNumber)) {
+    payload.surahNumber = bookmark.surahNumber;
+  }
+  if (typeof bookmark.ayahNumber === 'number' && Number.isFinite(bookmark.ayahNumber)) {
+    payload.ayahNumber = bookmark.ayahNumber;
+  }
   if (bookmark.bookId) payload.bookId = clampStr(bookmark.bookId, 64);
   return payload;
 }
 
 function buildHifzUpdateFields(card: HifzCard): Record<string, unknown> {
+  const rawEase = Number(card.easeFactor);
+  const easeFactor = Number.isFinite(rawEase) ? Math.max(1.0, Math.min(10.0, rawEase)) : 2.5;
+  const rawInterval = Number(card.intervalDays);
+  const intervalDays = Number.isFinite(rawInterval)
+    ? Math.max(0, Math.min(36500, Math.round(rawInterval)))
+    : 0;
+  const rawReps = Number(card.repetitions);
+  const repetitions = Number.isFinite(rawReps)
+    ? Math.max(0, Math.min(10000, Math.round(rawReps)))
+    : 0;
+  const rawNext = Number(card.nextReviewAt);
+  const nextReviewAt = Number.isFinite(rawNext) ? Math.max(0, Math.round(rawNext)) : Date.now();
   return {
-    type: card.type,
-    referenceKey: clampStr(card.referenceKey, 64),
-    title: clampStr(card.title, 180),
-    arabic: clampStr(card.arabic, 4000),
+    type: card.type === 'hadith' ? 'hadith' : 'quran',
+    referenceKey: clampStr(card.referenceKey, 64) || '1:1',
+    title: clampStr(card.title, 180) || 'Hifz Card',
+    arabic: clampStr(card.arabic, 4000) || '﷽',
     translation: clampStr(card.translation, 4000),
     audioUrl: clampStr(card.audioUrl ?? '', 500),
-    easeFactor: Number(card.easeFactor) || 2.5,
-    intervalDays: Number(card.intervalDays) || 0,
-    repetitions: Number(card.repetitions) || 0,
-    nextReviewAt: Number(card.nextReviewAt) || Date.now(),
-    masteryPercent: Math.max(0, Math.min(100, Math.round(card.masteryPercent || 0))),
+    easeFactor,
+    intervalDays,
+    repetitions,
+    nextReviewAt,
+    masteryPercent: Math.max(0, Math.min(100, Math.round(Number(card.masteryPercent) || 0))),
     ...(typeof card.lastReviewedAt === 'number' && Number.isFinite(card.lastReviewedAt)
       ? { lastReviewedAt: Math.max(0, Math.round(card.lastReviewedAt)) }
       : {}),
@@ -386,9 +472,9 @@ function buildHifzUpdateFields(card: HifzCard): Record<string, unknown> {
 
 function buildNoteUpdateFields(note: ReflectionNote): Record<string, unknown> {
   return {
-    referenceKey: clampStr(note.referenceKey, 64),
-    title: clampStr(note.title, 180),
-    content: clampStr(note.content, 4000),
+    referenceKey: clampStr(note.referenceKey, 64) || 'note',
+    title: clampStr(note.title, 180) || 'Reflection',
+    content: clampStr(note.content, 4000) || ' ',
   };
 }
 
@@ -400,16 +486,28 @@ function buildDhikrDocPayload(uid: string, stat: DailyDhikrStat): Record<string,
       safeCounts[k.slice(0, 64)] = Math.min(1_000_000, Math.round(num));
     }
   }
+  const safeDeviceBuckets = stat.countsByDeviceAndPreset
+    ? foldDeviceBucketsToLimit(stat.countsByDeviceAndPreset, getOrCreateCurrentDeviceId())
+    : undefined;
+  const safeEpochs: Record<string, number> = {};
+  if (stat.resetEpochs && typeof stat.resetEpochs === 'object') {
+    for (const [k, v] of Object.entries(stat.resetEpochs).slice(0, 8)) {
+      const num = Number(v);
+      if (Number.isFinite(num) && num >= 0) {
+        safeEpochs[k.slice(0, 64)] = Math.round(num);
+      }
+    }
+  }
   return {
     dateKey: stat.dateKey,
     ownerId: uid,
     totalCount: Math.min(1_000_000, Math.max(0, Math.round(stat.totalCount || 0))),
     countsByPreset: safeCounts,
     completedAdhkarIds: Array.from(new Set(stat.completedAdhkarIds)).slice(0, 100),
-    ...(stat.countsByDeviceAndPreset
-      ? { countsByDeviceAndPreset: stat.countsByDeviceAndPreset }
+    ...(safeDeviceBuckets && Object.keys(safeDeviceBuckets).length > 0
+      ? { countsByDeviceAndPreset: safeDeviceBuckets }
       : {}),
-    ...(stat.resetEpochs ? { resetEpochs: stat.resetEpochs } : {}),
+    ...(Object.keys(safeEpochs).length > 0 ? { resetEpochs: safeEpochs } : {}),
     updatedAt: serverTimestamp(),
   };
 }
@@ -454,7 +552,9 @@ export async function syncProfileToCloud(
         lastSyncedProfileSigByUid.set(uid, signature);
         return;
       } catch (err) {
-        if (!isNotFoundFirestoreError(err)) throw err;
+        if (!isNotFoundFirestoreError(err) && !isPermissionDeniedFirestoreError(err)) {
+          throw err;
+        }
         knownProfileCreatedUids.delete(uid);
       }
     }
@@ -467,14 +567,18 @@ export async function syncProfileToCloud(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    } else {
-      await updateDoc(userRef, {
-        ...profileFields,
-        updatedAt: serverTimestamp(),
-      });
+      knownProfileCreatedUids.add(uid);
+      lastSyncedProfileSigByUid.set(uid, signature);
+      return;
     }
+
+    const existingData = snap.data() as Record<string, unknown> | undefined;
+    const repairedPreferences = preserveExistingTrialWindow(existingData, preferences);
+    const repaired = buildCleanProfileData(repairedPreferences, progress);
+    const updatePlan = buildUserSelfHealUpdatePayload(uid, existingData, repaired.profileFields);
+    await applyUserDocUpdate(userRef, updatePlan);
     knownProfileCreatedUids.add(uid);
-    lastSyncedProfileSigByUid.set(uid, signature);
+    lastSyncedProfileSigByUid.set(uid, repaired.signature);
   } catch (error) {
     if (isInternalAssertionFirestoreError(error)) {
       markFirestoreDegraded();
@@ -533,21 +637,9 @@ export async function upsertHifzCardCloud(uid: string, card: HifzCard): Promise<
         await updateDoc(ref, { ...updateFields, updatedAt: serverTimestamp() });
         return;
       } catch (err) {
-        if (!isNotFoundFirestoreError(err)) throw err;
+        if (!isNotFoundFirestoreError(err) && !isPermissionDeniedFirestoreError(err)) throw err;
         knownIds.delete(safeId);
       }
-    }
-
-    if (hifzExhaustedByUid.get(uid) === true) {
-      await setDoc(ref, {
-        id: safeId,
-        ownerId: uid,
-        ...updateFields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      knownIds.add(safeId);
-      return;
     }
 
     const existing = await getDoc(ref);
@@ -560,7 +652,15 @@ export async function upsertHifzCardCloud(uid: string, card: HifzCard): Promise<
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, { ...updateFields, updatedAt: serverTimestamp() });
+      await updateDoc(
+        ref,
+        buildHifzSelfHealUpdatePayload(
+          uid,
+          safeId,
+          updateFields,
+          existing.data() as Record<string, unknown> | undefined,
+        ),
+      );
     }
     knownIds.add(safeId);
   } catch (error) {
@@ -592,21 +692,9 @@ export async function upsertNoteCloud(uid: string, note: ReflectionNote): Promis
         await updateDoc(ref, { ...updateFields, updatedAt: serverTimestamp() });
         return;
       } catch (err) {
-        if (!isNotFoundFirestoreError(err)) throw err;
+        if (!isNotFoundFirestoreError(err) && !isPermissionDeniedFirestoreError(err)) throw err;
         knownIds.delete(safeId);
       }
-    }
-
-    if (notesExhaustedByUid.get(uid) === true) {
-      await setDoc(ref, {
-        id: safeId,
-        ownerId: uid,
-        ...updateFields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      knownIds.add(safeId);
-      return;
     }
 
     const existing = await getDoc(ref);
@@ -619,7 +707,15 @@ export async function upsertNoteCloud(uid: string, note: ReflectionNote): Promis
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, { ...updateFields, updatedAt: serverTimestamp() });
+      await updateDoc(
+        ref,
+        buildNoteSelfHealUpdatePayload(
+          uid,
+          safeId,
+          updateFields,
+          existing.data() as Record<string, unknown> | undefined,
+        ),
+      );
     }
     knownIds.add(safeId);
   } catch (error) {
@@ -643,11 +739,7 @@ export async function upsertDhikrStatCloud(uid: string, stat: DailyDhikrStat): P
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dateKey)) return;
   const path = `users/${uid}/dhikrStats/${dateKey}`;
   try {
-    await setDoc(
-      doc(db, 'users', uid, 'dhikrStats', dateKey),
-      buildDhikrDocPayload(uid, stat),
-      { merge: true },
-    );
+    await setDoc(doc(db, 'users', uid, 'dhikrStats', dateKey), buildDhikrDocPayload(uid, stat));
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -902,6 +994,8 @@ export async function loadAndMergeCloudState(
   if (isFirestoreDegraded()) {
     throw new Error('Cloud sync paused while reconnecting. Using local library on this device.');
   }
+  let activeOp: OperationType = OperationType.GET;
+  let activePath = userPath;
   try {
     let snapshots: Awaited<ReturnType<typeof fetchInitialCloudSnapshots>>;
     try {
@@ -947,17 +1041,21 @@ export async function loadAndMergeCloudState(
       dhikr30LoadedUids.delete(uid);
     }
 
-    const cloudProfile = profileSnap.exists()
-      ? (profileSnap.data() as {
-          preferences?: Partial<UserPreferences>;
-          progress?: Partial<ReadingProgress>;
-        })
+    const rawExistingProfile = profileSnap.exists()
+      ? (profileSnap.data() as Record<string, unknown>)
       : null;
+    const cloudProfile = rawExistingProfile as {
+      preferences?: Partial<UserPreferences>;
+      progress?: Partial<ReadingProgress>;
+    } | null;
 
-    const mergedPreferences = mergePreferencesWithCloud(
+    const mergedPreferencesRaw = mergePreferencesWithCloud(
       localState.preferences,
       cloudProfile?.preferences,
     );
+    const mergedPreferences = rawExistingProfile
+      ? preserveExistingTrialWindow(rawExistingProfile, mergedPreferencesRaw)
+      : mergedPreferencesRaw;
     const mergedProgress = mergeProgressWithCloud(
       localState.progress,
       cloudProfile?.progress,
@@ -1012,40 +1110,55 @@ export async function loadAndMergeCloudState(
 
     const prunedDhikr = pruneDhikrByDate(mergedDhikr, DHIKR_MAX_LOCAL_DAYS);
 
-    // Build chunked writeBatch operations for profile + missing local guest items
-    const batchOps: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+    // Build chunked tagged write operations for profile + missing local guest items
+    interface TaggedBatchOp {
+      path: string;
+      applyBatch: (batch: ReturnType<typeof writeBatch>) => void;
+      applySingle: () => Promise<void>;
+    }
+    const taggedOps: TaggedBatchOp[] = [];
     const userRef = doc(db, 'users', uid);
     const { profileFields, signature } = buildCleanProfileData(mergedPreferences, mergedProgress);
 
     let profileNeedsWrite = !profileSnap.exists();
-    if (profileSnap.exists()) {
-      const rawExisting = profileSnap.data() as Record<string, unknown>;
+    let updatePlan: ReturnType<typeof buildUserSelfHealUpdatePayload> | null = null;
+    if (rawExistingProfile) {
+      const existingMissingUid = rawExistingProfile.uid !== uid;
+      const existingMissingCreatedAt = !isFirestoreTimestampLike(rawExistingProfile.createdAt);
+      updatePlan = buildUserSelfHealUpdatePayload(uid, rawExistingProfile, profileFields);
       const existingSig = JSON.stringify({
-        displayName: String(rawExisting.displayName ?? ''),
-        photoURL: String(rawExisting.photoURL ?? ''),
-        preferences: rawExisting.preferences ?? {},
-        progress: rawExisting.progress ?? {},
-        ...(rawExisting.email ? { email: String(rawExisting.email) } : {}),
+        displayName: String(rawExistingProfile.displayName ?? ''),
+        photoURL: String(rawExistingProfile.photoURL ?? ''),
+        preferences: rawExistingProfile.preferences ?? {},
+        progress: rawExistingProfile.progress ?? {},
+        ...(rawExistingProfile.email ? { email: String(rawExistingProfile.email) } : {}),
       });
-      profileNeedsWrite = existingSig !== signature;
+      profileNeedsWrite =
+        existingMissingUid ||
+        existingMissingCreatedAt ||
+        updatePlan.staleKeys.length > 0 ||
+        existingSig !== signature;
     }
 
     if (profileNeedsWrite) {
       if (!profileSnap.exists()) {
-        batchOps.push((batch) => {
-          batch.set(userRef, {
-            uid,
-            ...profileFields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        const createPayload = {
+          uid,
+          ...profileFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        taggedOps.push({
+          path: userPath,
+          applyBatch: (batch) => batch.set(userRef, createPayload),
+          applySingle: () => setDoc(userRef, createPayload),
         });
-      } else {
-        batchOps.push((batch) => {
-          batch.update(userRef, {
-            ...profileFields,
-            updatedAt: serverTimestamp(),
-          });
+      } else if (updatePlan) {
+        const resolvedPlan = updatePlan;
+        taggedOps.push({
+          path: userPath,
+          applyBatch: (batch) => applyUserBatchUpdate(batch, userRef, resolvedPlan),
+          applySingle: () => applyUserDocUpdate(userRef, resolvedPlan),
         });
       }
     }
@@ -1062,9 +1175,18 @@ export async function loadAndMergeCloudState(
         }
       }
       cloudBookmarkIds.add(b.id);
-      batchOps.push((batch) => {
-        batch.set(ref, buildBookmarkPayload(uid, b.id, b));
+      const payload = buildBookmarkPayload(uid, b.id, b);
+      const docPath = `users/${uid}/bookmarks/${b.id}`;
+      taggedOps.push({
+        path: docPath,
+        applyBatch: (batch) => batch.set(ref, payload),
+        applySingle: () => setDoc(ref, payload),
       });
+    }
+
+    const hifzRawById = new Map<string, Record<string, unknown>>();
+    for (const d of hifzSnap.docs) {
+      hifzRawById.set(d.id, d.data() as Record<string, unknown>);
     }
 
     for (const c of hifzMap.values()) {
@@ -1072,27 +1194,43 @@ export async function loadAndMergeCloudState(
       if (isExistingCloud && !hifzWriteBackIds.has(c.id)) continue;
       const ref = doc(db, 'users', uid, 'hifzCards', c.id);
       let existsOnCloud = isExistingCloud;
+      let existingRaw = hifzRawById.get(c.id);
       if (!isExistingCloud && hifzHasMore) {
         const snap = await getDoc(ref);
         existsOnCloud = snap.exists();
+        if (existsOnCloud) {
+          existingRaw = snap.data() as Record<string, unknown>;
+        }
       }
       cloudHifzIds.add(c.id);
       const updateFields = buildHifzUpdateFields(c);
+      const docPath = `users/${uid}/hifzCards/${c.id}`;
       if (existsOnCloud) {
-        batchOps.push((batch) => {
-          batch.update(ref, { ...updateFields, updatedAt: serverTimestamp() });
+        const updatePayload = buildHifzSelfHealUpdatePayload(uid, c.id, updateFields, existingRaw);
+        taggedOps.push({
+          path: docPath,
+          applyBatch: (batch) => batch.update(ref, updatePayload),
+          applySingle: () => updateDoc(ref, updatePayload),
         });
       } else {
-        batchOps.push((batch) => {
-          batch.set(ref, {
-            id: c.id,
-            ownerId: uid,
-            ...updateFields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        const createPayload = {
+          id: c.id,
+          ownerId: uid,
+          ...updateFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        taggedOps.push({
+          path: docPath,
+          applyBatch: (batch) => batch.set(ref, createPayload),
+          applySingle: () => setDoc(ref, createPayload),
         });
       }
+    }
+
+    const noteRawById = new Map<string, Record<string, unknown>>();
+    for (const d of notesSnap.docs) {
+      noteRawById.set(d.id, d.data() as Record<string, unknown>);
     }
 
     for (const n of noteMap.values()) {
@@ -1100,32 +1238,46 @@ export async function loadAndMergeCloudState(
       if (isExistingCloud && !noteWriteBackIds.has(n.id)) continue;
       const ref = doc(db, 'users', uid, 'notes', n.id);
       let existsOnCloud = isExistingCloud;
+      let existingRaw = noteRawById.get(n.id);
       if (!isExistingCloud && notesHasMore) {
         const snap = await getDoc(ref);
         existsOnCloud = snap.exists();
+        if (existsOnCloud) {
+          existingRaw = snap.data() as Record<string, unknown>;
+        }
       }
       cloudNoteIds.add(n.id);
       const updateFields = buildNoteUpdateFields(n);
+      const docPath = `users/${uid}/notes/${n.id}`;
       if (existsOnCloud) {
-        batchOps.push((batch) => {
-          batch.update(ref, { ...updateFields, updatedAt: serverTimestamp() });
+        const updatePayload = buildNoteSelfHealUpdatePayload(uid, n.id, updateFields, existingRaw);
+        taggedOps.push({
+          path: docPath,
+          applyBatch: (batch) => batch.update(ref, updatePayload),
+          applySingle: () => updateDoc(ref, updatePayload),
         });
       } else {
-        batchOps.push((batch) => {
-          batch.set(ref, {
-            id: n.id,
-            ownerId: uid,
-            ...updateFields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        const createPayload = {
+          id: n.id,
+          ownerId: uid,
+          ...updateFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        taggedOps.push({
+          path: docPath,
+          applyBatch: (batch) => batch.set(ref, createPayload),
+          applySingle: () => setDoc(ref, createPayload),
         });
       }
     }
 
-    // Multi-day offline write-back for all dirty dhikrByDate keys in the sync window
+    // Multi-day offline write-back for all non-empty dirty dhikrByDate keys in the sync window
     for (const [dk, dayStat] of Object.entries(prunedDhikr)) {
       const cloudDay = cloudDhikrByKey.get(dk);
+      if (!cloudDay && dayStat.totalCount === 0 && dayStat.completedAdhkarIds.length === 0) {
+        continue;
+      }
       const needsDhikrSync =
         !cloudDay ||
         JSON.stringify({
@@ -1142,13 +1294,51 @@ export async function loadAndMergeCloudState(
           });
       if (needsDhikrSync) {
         const dhikrRef = doc(db, 'users', uid, 'dhikrStats', dk);
-        batchOps.push((batch) => {
-          batch.set(dhikrRef, buildDhikrDocPayload(uid, dayStat), { merge: true });
+        const payload = buildDhikrDocPayload(uid, dayStat);
+        const docPath = `users/${uid}/dhikrStats/${dk}`;
+        taggedOps.push({
+          path: docPath,
+          applyBatch: (batch) => batch.set(dhikrRef, payload),
+          applySingle: () => setDoc(dhikrRef, payload),
         });
       }
     }
 
-    await commitBatchedMutations(batchOps);
+    activeOp = OperationType.WRITE;
+    if (taggedOps.length > 0) {
+      try {
+        await commitBatchedMutations(taggedOps.map((op) => op.applyBatch));
+      } catch (batchErr) {
+        if (
+          isInternalAssertionFirestoreError(batchErr) ||
+          isOfflineOrUnavailableFirestoreError(batchErr)
+        ) {
+          throw batchErr;
+        }
+        if (taggedOps.length === 1) {
+          activePath = taggedOps[0].path;
+          throw batchErr;
+        }
+        // Isolate exact failing path when a multi-doc batch is rejected (e.g., stale subcollection doc)
+        let firstFailure: { path: string; error: unknown } | null = null;
+        for (const op of taggedOps) {
+          try {
+            await op.applySingle();
+          } catch (singleErr) {
+            if (isInternalAssertionFirestoreError(singleErr) || isOfflineOrUnavailableFirestoreError(singleErr)) {
+              throw singleErr;
+            }
+            if (!firstFailure) {
+              firstFailure = { path: op.path, error: singleErr };
+            }
+          }
+        }
+        if (firstFailure) {
+          activePath = firstFailure.path;
+          throw firstFailure.error;
+        }
+      }
+    }
     knownProfileCreatedUids.add(uid);
     lastSyncedProfileSigByUid.set(uid, signature);
 
@@ -1172,7 +1362,8 @@ export async function loadAndMergeCloudState(
     if (isOfflineOrUnavailableFirestoreError(error)) {
       throw new Error('Cloud sync paused while unreachable. Using local library on this device.');
     }
-    handleFirestoreError(error, OperationType.GET, userPath);
+    handleFirestoreError(error, activeOp, activePath);
   }
 }
+
 

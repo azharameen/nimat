@@ -16,9 +16,10 @@ import { SURAHS, TAFSIR_EDITIONS } from '../../data/surahs';
 import { useApp } from '../../context/AppContext';
 import { audioController } from '../../services/audioController';
 import { fetchAyahTafsir } from '../../services/quranApi';
+import { alignTajweedTokensToWords } from '../../services/quranTextParser';
 import type { AyahData, ReadingScript } from '../../types/app';
 import { BottomSheet, Button, FormField, SegmentedTabs, Select, SkeletonLines, SurfaceCard, Textarea } from '../ui';
-import { TajweedText } from './TajweedText';
+import { TajweedText, TajweedWordTokens } from './TajweedText';
 
 export type StudyDrawerTab = 'tafsir' | 'words' | 'notes' | 'ai';
 
@@ -38,6 +39,7 @@ export const AyahStudyDrawer: React.FC<{
   onNext: () => void;
   onClose: () => void;
   script: ReadingScript;
+  wordAudioEnabled?: boolean;
   activeWordAudioUrl: string | null;
   onCopyAyah?: (ayah: AyahData) => void;
   onOpenFolderPicker?: (ayah: AyahData) => void;
@@ -50,6 +52,7 @@ export const AyahStudyDrawer: React.FC<{
   onNext,
   onClose,
   script,
+  wordAudioEnabled = true,
   activeWordAudioUrl,
   onCopyAyah,
   onOpenFolderPicker,
@@ -310,51 +313,69 @@ export const AyahStudyDrawer: React.FC<{
                   <span>Arabic Roots &amp; Balagah</span>
                 </button>
               </div>
-              {ayah.words && ayah.words.length > 0 ? (
-                <div dir="rtl" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {ayah.words.map((w) => {
-                    const speaking = Boolean(w.audioUrl && activeWordAudioUrl === w.audioUrl);
-                    return (
-                      <button
-                        key={w.position}
-                        type="button"
-                        onClick={() => w.audioUrl && audioController.playWordAudio(w.audioUrl)}
-                        className={`p-3 rounded-[var(--ds-radius-control)] border text-center transition-colors ${
-                          speaking
-                            ? 'bg-accent/12 border-accent text-accent'
-                            : 'bg-surface border-hairline hover:border-accent/40'
-                        }`}
-                      >
-                        <p className={`${arabicFontClass} text-2xl leading-[1.85] text-ink`}>
-                          {script === 'indopak'
-                            ? w.arabicIndopak || w.arabicUthmani
-                            : w.arabicUthmani}
-                        </p>
-                        {w.transliteration && (
-                          <p dir="ltr" className="mt-1 type-micro font-semibold text-accent">
-                            {w.transliteration}
+              {ayah.words && ayah.words.length > 0 ? (() => {
+                const tajweedWords =
+                  script === 'tajweed' && ayah.textTajweed
+                    ? alignTajweedTokensToWords(ayah.textTajweed, ayah.words)
+                    : null;
+
+                return (
+                  <div dir="rtl" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {ayah.words.map((w, idx) => {
+                      const speaking = Boolean(
+                        wordAudioEnabled && w.audioUrl && activeWordAudioUrl === w.audioUrl,
+                      );
+                      const tokens = tajweedWords?.[idx];
+                      return (
+                        <button
+                          key={w.position}
+                          type="button"
+                          onClick={() =>
+                            wordAudioEnabled &&
+                            w.audioUrl &&
+                            audioController.playWordAudio(w.audioUrl)
+                          }
+                          className={`p-3 rounded-[var(--ds-radius-control)] border text-center transition-colors ${
+                            speaking
+                              ? 'bg-accent/12 border-accent text-accent'
+                              : 'bg-surface border-hairline hover:border-accent/40'
+                          }`}
+                        >
+                          <p className={`${arabicFontClass} text-2xl leading-[1.95] text-ink`}>
+                            {script === 'tajweed' && tokens && tokens.length > 0 ? (
+                              <TajweedWordTokens tokens={tokens} interactiveTooltips />
+                            ) : script === 'indopak' ? (
+                              w.arabicIndopak || w.arabicUthmani
+                            ) : (
+                              w.arabicUthmani
+                            )}
                           </p>
-                        )}
-                        <p dir="ltr" className="mt-0.5 text-xs text-ink-muted leading-snug">
-                          {w.translation}
-                        </p>
-                        {w.audioUrl && (
-                          <span
-                            dir="ltr"
-                            className="mt-2 inline-flex items-center gap-1 type-micro font-medium"
-                          >
-                            <SpeakerHigh
-                              className={`w-3 h-3 ${speaking ? 'text-accent' : ''}`}
-                              weight={speaking ? 'fill' : 'regular'}
-                            />
-                            <span>{speaking ? 'Playing' : 'Listen'}</span>
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
+                          {w.transliteration && (
+                            <p dir="ltr" className="mt-1 type-micro font-semibold text-accent">
+                              {w.transliteration}
+                            </p>
+                          )}
+                          <p dir="ltr" className="mt-0.5 text-xs text-ink-muted leading-snug">
+                            {w.translation}
+                          </p>
+                          {wordAudioEnabled && w.audioUrl && (
+                            <span
+                              dir="ltr"
+                              className="mt-2 inline-flex items-center gap-1 type-micro font-medium"
+                            >
+                              <SpeakerHigh
+                                className={`w-3 h-3 ${speaking ? 'text-accent' : ''}`}
+                                weight={speaking ? 'fill' : 'regular'}
+                              />
+                              <span>{speaking ? 'Playing' : 'Listen'}</span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })() : (
                 <p className="text-sm text-ink-muted py-4">
                   Word-by-word data loads automatically when connected online.
                 </p>

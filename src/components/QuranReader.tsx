@@ -122,6 +122,7 @@ export const QuranReader: React.FC = () => {
     targetQuranBrowse.ayahNumber ?? null,
   );
   const [pendingScrollVerseKey, setPendingScrollVerseKey] = useState<string | null>(null);
+  const hotkeyScrollTimerRef = useRef<number | null>(null);
 
   // Drawers & Sheets
   const [indexSheetOpen, setIndexSheetOpen] = useState<boolean>(false);
@@ -655,7 +656,11 @@ export const QuranReader: React.FC = () => {
           setPageIndex(Math.max(0, Math.floor(nextIdx / VERSES_PER_PAGE)));
         }
         const targetKey = surahContent.ayahs[nextIdx].verseKey;
-        window.setTimeout(() => {
+        if (hotkeyScrollTimerRef.current !== null) {
+          window.clearTimeout(hotkeyScrollTimerRef.current);
+        }
+        hotkeyScrollTimerRef.current = window.setTimeout(() => {
+          hotkeyScrollTimerRef.current = null;
           document
             .querySelector<HTMLElement>(`[data-verse-key="${targetKey}"]`)
             ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -663,7 +668,13 @@ export const QuranReader: React.FC = () => {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (hotkeyScrollTimerRef.current !== null) {
+        window.clearTimeout(hotkeyScrollTimerRef.current);
+        hotkeyScrollTimerRef.current = null;
+      }
+    };
   }, [
     actionSheetAyah,
     audioState.isPlaying,
@@ -934,7 +945,9 @@ export const QuranReader: React.FC = () => {
               arabicFontSize={effectiveArabicFontSize}
               translationFontSize={effectiveTranslationFontSize}
               showTranslationInMushaf={preferences.showTranslationInMushaf}
+              showTransliteration={preferences.showTransliteration}
               wordAudioOnTap={effectiveWordAudioOnTap}
+              wordAudioEnabled={remoteConfig.wordAudioEnabled}
               activeSelection={activeWordSelection}
               activeWordAudioUrl={audioState.activeWordUrl}
               activePlayingVerseKey={audioState.isPlaying ? audioState.activeKey : null}
@@ -1092,6 +1105,7 @@ export const QuranReader: React.FC = () => {
         }
         onClose={() => setStudyAyahIndex(null)}
         script={preferences.script}
+        wordAudioEnabled={remoteConfig.wordAudioEnabled}
         activeWordAudioUrl={audioState.activeWordUrl}
         onCopyAyah={(ayah) => void handleCopyAyah(ayah)}
         onOpenFolderPicker={handleOpenFolderPickerForAyah}

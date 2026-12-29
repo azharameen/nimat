@@ -271,7 +271,7 @@ export const HijriAndJumuahSection: React.FC<{
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className="min-h-[32px] text-xs font-medium text-accent hover:underline"
+                className="min-h-[44px] sm:min-h-[32px] inline-flex items-center text-xs font-medium text-accent hover:underline"
               >
                 Adjust in Settings
               </button>
@@ -347,7 +347,7 @@ export const HijriAndJumuahSection: React.FC<{
                     onClick={() => toggleJumuahItem(item.id, weekKey)}
                     aria-pressed={checked}
                     aria-label={`Toggle ${item.title}`}
-                    className={`min-w-[40px] min-h-[40px] rounded-[var(--ds-radius-control)] border flex items-center justify-center shrink-0 transition-colors ${
+                    className={`min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] rounded-[var(--ds-radius-control)] border flex items-center justify-center shrink-0 transition-colors ${
                       checked
                         ? 'bg-accent text-accent-ink border-transparent'
                         : 'bg-canvas border-hairline-strong text-transparent hover:border-accent/45'

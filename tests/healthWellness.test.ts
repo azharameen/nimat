@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DEFAULT_HEALTH_ALERT_PREFS,
   DEFAULT_HEALTH_GOALS,
+  createDefaultHealthVault,
   createEmptyDailyRecord,
   sanitizeHealthAlertPrefs,
   sanitizeHealthDailyRecord,
@@ -93,6 +94,8 @@ test('sanitizeHealthVault drops invalid date keys and caps rolling storage to 30
   assert.equal(keys.length, 30);
   assert.equal(keys[0], '2026-03-06');
   assert.equal(keys[29], '2026-04-05');
+  assert.equal(vault.sitting.isTracking, false);
+  assert.equal(createDefaultHealthVault(1000).sitting.isTracking, false);
 });
 
 test('isMinuteWithinWakeWindow supports standard and overnight wake–sleep schedules', () => {

@@ -183,7 +183,7 @@ export const FastingAndQadaPanel: React.FC<{ now: Date }> = ({ now }) => {
               setPendingGuideTarget('fasting');
               openLearnSection('guides');
             }}
-            className="min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+            className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
           >
             <span>Open Fasting, Qada &amp; Fidyah Guide</span>
             <ArrowRight className="w-3.5 h-3.5" />

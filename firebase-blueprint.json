@@ -25,7 +25,7 @@
         },
         "preferences": {
           "type": "object",
-          "description": "Reader, theme, reciter, prayer method, location, worship goals, and nested personalProfile (preferredName <= 60, wakeTime/sleepTime HH:mm, setupCompletedAt, welcomeDismissedAt, updatedAt)."
+          "description": "Reader, theme, reciter, prayer method, location, worship goals, and nested personalProfile (preferredName <= 60, wakeTime/sleepTime HH:mm, heightCm 50..250, weightKg 20..300, age 5..120, gender male|female|unspecified, activityLevel sedentary|light|moderate|active, setupCompletedAt, welcomeDismissedAt, updatedAt)."
         },
         "progress": {
           "type": "object",

@@ -148,7 +148,7 @@ export interface AppActionsContextValue {
   openSurahAtAyah: (surahNumber: number, ayahNumber?: number) => void;
   openQuranJuz: (juzNumber: number) => void;
   openQuranPage: (pageNumber: number) => void;
-  openHadithBook: (bookId: string) => void;
+  openHadithBook: (bookId: string, searchQuery?: string) => void;
   openWorshipSection: (section: WorshipSubTab) => void;
   openLearnSection: (section: LearnSubTab, nameQuery?: string) => void;
   openHubSection: (section: HubSubTab) => void;
@@ -241,7 +241,7 @@ export interface AppContextValue extends AppActionsContextValue {
   isAutoNightActive: boolean;
   autoNightUntilLabel: string | null;
   targetQuranBrowse: { mode: QuranBrowseMode; ayahNumber?: number; nonce: number };
-  targetHadithBook: { bookId: string; nonce: number } | null;
+  targetHadithBook: { bookId: string; searchQuery?: string; nonce: number } | null;
   targetWorshipSection: { section: WorshipSubTab; nonce: number } | null;
   targetLearnSection: { section: LearnSubTab; nameQuery?: string; nonce: number } | null;
   targetHubSection: { section: HubSubTab; nonce: number } | null;
@@ -320,9 +320,11 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     ayahNumber: initialLocalRef.current!.progress.lastAyahNumber || 1,
     nonce: 0,
   }));
-  const [targetHadithBook, setTargetHadithBook] = useState<{ bookId: string; nonce: number } | null>(
-    null,
-  );
+  const [targetHadithBook, setTargetHadithBook] = useState<{
+    bookId: string;
+    searchQuery?: string;
+    nonce: number;
+  } | null>(null);
   const [targetWorshipSection, setTargetWorshipSection] = useState<{
     section: WorshipSubTab;
     nonce: number;
@@ -832,8 +834,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   );
 
   const openHadithBook = useCallback(
-    (bookId: string) => {
-      setTargetHadithBook({ bookId, nonce: Date.now() });
+    (bookId: string, searchQuery?: string) => {
+      setTargetHadithBook({ bookId, searchQuery, nonce: Date.now() });
       setActiveTab('hadith');
     },
     [setActiveTab],

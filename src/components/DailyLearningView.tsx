@@ -9,7 +9,7 @@ import { type LearnSubTab, useApp } from '../context/AppContext';
 import { useFilteredList } from '../hooks/useReusableLogic';
 import { PracticeGuidesHub } from './worship/PracticeGuidesHub';
 import { setPendingWorshipTarget } from '../utils/navigationRoutes';
-import { PageHeader, ScrollArea, SearchBar, SurfaceCard } from './ui';
+import { FilterChip, PageHeader, ScrollArea, SearchBar, SurfaceCard } from './ui';
 
 type LearnStudyTab = 'guides' | 'lessons' | 'topics';
 
@@ -99,18 +99,14 @@ export const DailyLearningView: React.FC<{
           <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="pb-1">
             <div className="flex items-center gap-1.5">
               {(['All', 'Tajweed', 'Arabic Root', 'Seerah', 'Tadabbur'] as const).map((cat) => (
-                <button
+                <FilterChip
                   key={cat}
-                  type="button"
+                  active={lessonFilter === cat}
                   onClick={() => setLessonFilter(cat)}
-                  className={`min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium border whitespace-nowrap shrink-0 transition-colors active:scale-[0.97] ${
-                    lessonFilter === cat
-                      ? 'bg-accent text-accent-ink border-transparent'
-                      : 'bg-surface border-hairline-strong text-ink-muted hover:text-ink'
-                  }`}
+                  className="min-h-[44px] sm:min-h-[38px]"
                 >
                   {cat}
-                </button>
+                </FilterChip>
               ))}
             </div>
           </ScrollArea>
@@ -248,8 +244,8 @@ export const DailyLearningView: React.FC<{
                             <button
                               key={kw}
                               type="button"
-                              onClick={() => openHadithBook('bukhari')}
-                              className="min-h-[36px] sm:min-h-0 inline-flex items-center text-left text-xs font-medium text-ink hover:text-accent hover:underline capitalize"
+                              onClick={() => openHadithBook('bukhari', kw)}
+                              className="min-h-[44px] sm:min-h-0 inline-flex items-center text-left text-xs font-medium text-ink hover:text-accent hover:underline capitalize"
                             >
                               {kw}
                             </button>
@@ -275,7 +271,7 @@ export const DailyLearningView: React.FC<{
                                   });
                                   setActiveTab('worship');
                                 }}
-                                className="min-h-[36px] sm:min-h-0 inline-flex items-center text-xs font-medium text-gold hover:underline"
+                                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-gold hover:underline"
                               >
                                 {n.transliteration} ({n.meaning})
                               </button>

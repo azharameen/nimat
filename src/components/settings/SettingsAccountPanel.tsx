@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   DeviceMobile,
@@ -13,7 +13,10 @@ import {
 import { useApp } from '../../context/AppContext';
 import { getThemeDefinition } from '../../data/themes';
 import { useEntitlements } from '../../hooks/useEntitlements';
-import { loadLocalHealthVault } from '../../services/localHealthVault';
+import {
+  loadLocalHealthVault,
+  subscribeLocalHealthVault,
+} from '../../services/localHealthVault';
 import { sanitizePersonalProfile } from '../../utils/syncStateSanitizers';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import {
@@ -74,11 +77,18 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
   ].filter(Boolean);
   const appearanceSubtitle = [themeDef.label, ...appearanceExtras].join(' · ');
 
-  const healthVault = loadLocalHealthVault();
+  const [healthProvider, setHealthProvider] = useState(
+    () => loadLocalHealthVault().connectedProvider,
+  );
+  useEffect(() => {
+    return subscribeLocalHealthVault(() => {
+      setHealthProvider(loadLocalHealthVault().connectedProvider);
+    });
+  }, []);
   const healthProviderLabel =
-    healthVault.connectedProvider === 'health_connect'
+    healthProvider === 'health_connect'
       ? 'Health Connect'
-      : healthVault.connectedProvider === 'healthkit'
+      : healthProvider === 'healthkit'
         ? 'Apple Health'
         : 'Local only';
   const healthSubtitle = `${healthProviderLabel} · Steps, water, sleep, sitting & Duas`;

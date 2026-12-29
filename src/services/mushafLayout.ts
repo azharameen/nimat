@@ -1,18 +1,5 @@
 import { getJuzForMushafPage, SURAHS } from '../data/surahs';
-import type { AyahData, SurahMeta, WordData } from '../types/app';
-import { splitTajweedTokensByWord, type TajweedToken } from './quranTextParser';
-
-export type MushafLineSegment =
-  | {
-      kind: 'word';
-      ayah: AyahData;
-      word: WordData;
-      tajweedTokens?: TajweedToken[];
-    }
-  | {
-      kind: 'ayahEnd';
-      ayah: AyahData;
-    };
+import type { AyahData, SurahMeta } from '../types/app';
 
 export type MushafPageBlock =
   | {
@@ -21,13 +8,7 @@ export type MushafPageBlock =
       showBismillah: boolean;
     }
   | {
-      kind: 'line';
-      lineNumber: number;
-      centered: boolean;
-      segments: MushafLineSegment[];
-    }
-  | {
-      kind: 'fallbackFlow';
+      kind: 'flow';
       surah: SurahMeta;
       centered: boolean;
       ayahs: AyahData[];
@@ -71,13 +52,12 @@ export function buildMushafPageMeta(pageNumber: number, ayahs: AyahData[]): Mush
 
 /**
  * Partitions a single Madani Mushaf page (1–604) into ordered Surah banners
- * and 15-line justified word rows matching printed Mushaf & Quran.com alignment.
- * Falls back cleanly to flowing Arabic verses if offline sources lack line_number metadata.
+ * and continuous, unbroken RTL verse-flow blocks matching responsive typography.
  */
 export function buildMushafPageBlocks(pageNumber: number, ayahs: AyahData[]): MushafPageBlock[] {
   if (ayahs.length === 0) return [];
 
-  // 1. Group contiguous ayahs on the page by Surah
+  // Group contiguous ayahs on the page by Surah
   const sections: Array<{ surah: SurahMeta; ayahs: AyahData[] }> = [];
   for (const ayah of ayahs) {
     const sNum = ayah.surahNumber ?? 1;
@@ -102,84 +82,25 @@ export function buildMushafPageBlocks(pageNumber: number, ayahs: AyahData[]): Mu
       });
     }
 
-    const hasLineMetadata = section.ayahs.every(
-      (a) =>
-        Array.isArray(a.words) &&
-        a.words.length > 0 &&
-        a.words.some((w) => typeof w.lineNumber === 'number' && w.lineNumber > 0),
+    const lastAyah = section.ayahs[section.ayahs.length - 1];
+    const endsSurahHere = lastAyah?.numberInSurah === section.surah.ayahCount;
+    const totalWords = section.ayahs.reduce(
+      (sum, a) => sum + (a.words?.length || a.textUthmani.trim().split(/\s+/).length),
+      0,
     );
 
-    if (!hasLineMetadata) {
-      blocks.push({
-        kind: 'fallbackFlow',
-        surah: section.surah,
-        centered: pageNumber <= 2 || section.surah.number >= 112,
-        ayahs: section.ayahs,
-      });
-      continue;
-    }
+    // Center opening Fatiha/Baqarah frames, final short Surahs, and brief closing fragments.
+    const centered =
+      pageNumber <= 2 ||
+      section.surah.number >= 112 ||
+      (endsSurahHere && totalWords <= 14);
 
-    const lineMap = new Map<number, MushafLineSegment[]>();
-    let lastKnownLine = 1;
-
-    for (const ayah of section.ayahs) {
-      const words = ayah.words ?? [];
-      const tajweedWords = ayah.textTajweed ? splitTajweedTokensByWord(ayah.textTajweed) : [];
-      const canAlignTajweed = tajweedWords.length === words.length;
-
-      for (let i = 0; i < words.length; i++) {
-        const word = words[i];
-        const ln =
-          typeof word.lineNumber === 'number' && word.lineNumber > 0
-            ? word.lineNumber
-            : lastKnownLine;
-        lastKnownLine = ln;
-        const bucket = lineMap.get(ln) ?? [];
-        bucket.push({
-          kind: 'word',
-          ayah,
-          word,
-          tajweedTokens: canAlignTajweed ? tajweedWords[i] : undefined,
-        });
-        lineMap.set(ln, bucket);
-      }
-
-      const endLn =
-        typeof ayah.endLineNumber === 'number' && ayah.endLineNumber > 0
-          ? ayah.endLineNumber
-          : lastKnownLine;
-      lastKnownLine = endLn;
-      const endBucket = lineMap.get(endLn) ?? [];
-      endBucket.push({ kind: 'ayahEnd', ayah });
-      lineMap.set(endLn, endBucket);
-    }
-
-    const sortedLineNumbers = Array.from(lineMap.keys()).sort((a, b) => a - b);
-    const lastLineNum = sortedLineNumbers[sortedLineNumbers.length - 1];
-
-    for (const lineNumber of sortedLineNumbers) {
-      const segments = lineMap.get(lineNumber) ?? [];
-      if (segments.length === 0) continue;
-
-      const wordCount = segments.filter((s) => s.kind === 'word').length;
-      const endsSurahHere = segments.some(
-        (s) => s.kind === 'ayahEnd' && s.ayah.numberInSurah === section.surah.ayahCount,
-      );
-
-      // Pages 1–2 (Al-Fatihah & Al-Baqarah opening), short Surah endings,
-      // and ultra-short lines (<= 3 words) center naturally like a printed Madani Mushaf.
-      const centered =
-        pageNumber <= 2 ||
-        (lineNumber === lastLineNum && endsSurahHere && wordCount <= 7) ||
-        wordCount <= 3;
-
-      blocks.push({
-        kind: 'line',
-        lineNumber,
-        centered,
-        segments,
-      });
-    }
+    blocks.push({
+      kind: 'flow',
+      surah: section.surah,
+      centered,
+      ayahs: section.ayahs,
+    });
   }
 
   return blocks;

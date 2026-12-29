@@ -92,8 +92,19 @@ const SingleTranslationView: React.FC<{
 export const TranslationBlock: React.FC<{
   ayah: AyahData;
   fontSize: number;
+  showTranslation?: boolean;
   showTransliteration: boolean;
-}> = ({ ayah, fontSize, showTransliteration }) => {
+  compact?: boolean;
+}> = ({
+  ayah,
+  fontSize,
+  showTranslation = true,
+  showTransliteration,
+  compact = false,
+}) => {
+  const showPhonetic = Boolean(showTransliteration && ayah.transliteration);
+  if (!showTranslation && !showPhonetic) return null;
+
   const translations: VerseTranslation[] =
     ayah.translations && ayah.translations.length > 0
       ? ayah.translations
@@ -111,24 +122,25 @@ export const TranslationBlock: React.FC<{
   const showAttribution = translations.length > 1 || translations[0]?.resourceId !== 20;
 
   return (
-    <div className="mt-4 sm:mt-5 space-y-3.5">
-      {showTransliteration && ayah.transliteration && (
+    <div className={`${compact ? 'space-y-2.5' : 'mt-4 sm:mt-5 space-y-3.5'}`}>
+      {showPhonetic && (
         <p className="text-xs sm:text-[13px] italic text-accent/90 leading-relaxed max-w-[70ch]">
           {ayah.transliteration}
         </p>
       )}
-      {translations.map((t, idx) => (
-        <div
-          key={`${t.resourceId}-${idx}`}
-          className={idx > 0 ? 'pt-3 border-t border-hairline' : undefined}
-        >
-          <SingleTranslationView
-            translation={t}
-            fontSize={fontSize}
-            showAttribution={showAttribution}
-          />
-        </div>
-      ))}
+      {showTranslation &&
+        translations.map((t, idx) => (
+          <div
+            key={`${t.resourceId}-${idx}`}
+            className={idx > 0 ? 'pt-3 border-t border-hairline' : undefined}
+          >
+            <SingleTranslationView
+              translation={t}
+              fontSize={fontSize}
+              showAttribution={showAttribution}
+            />
+          </div>
+        ))}
     </div>
   );
 };

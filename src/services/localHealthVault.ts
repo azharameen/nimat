@@ -167,7 +167,7 @@ export function createDefaultHealthVault(nowMs = Date.now()): LocalHealthVault {
     alerts: { ...DEFAULT_HEALTH_ALERT_PREFS },
     sitting: {
       anchorAtMs: nowMs,
-      isTracking: true,
+      isTracking: false,
       lastBreakAtMs: nowMs,
     },
     recordsByDate: {},
@@ -209,7 +209,7 @@ export function sanitizeHealthVault(raw: unknown, nowMs = Date.now()): LocalHeal
     alerts: sanitizeHealthAlertPrefs(obj.alerts),
     sitting: {
       anchorAtMs: clampInt(sittingObj.anchorAtMs, nowMs, 0, Number.MAX_SAFE_INTEGER),
-      isTracking: typeof sittingObj.isTracking === 'boolean' ? sittingObj.isTracking : true,
+      isTracking: typeof sittingObj.isTracking === 'boolean' ? sittingObj.isTracking : false,
       lastBreakAtMs: clampInt(sittingObj.lastBreakAtMs, nowMs, 0, Number.MAX_SAFE_INTEGER),
     },
     recordsByDate,

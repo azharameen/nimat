@@ -7,7 +7,7 @@
 The app boots immediately from `localStorage` (`loadLocalState()` in `src/services/syncRepository.ts`) so zero network access or sign-in is required for core worship and scripture features.
 
 Top-level `LocalAppState` slices (`src/types/app.ts`):
-- `preferences` — Reader, theme, typography, translations (max 3), reciter, prayer settings, location, bookmark folders (max 16), pinned verses (max 12), notifications (`prayerSoundMode`, `fardDndBypassEnabled`, `fardSilentVibrateOnly`, `perPrayerAlerts`, `fardDutiesAlerts`, `reminderCategories`, `masjidQuietEnabled`, `masjidAutoSilenceDevice`, `hapticsEnabled`), membership metadata, recitation voice settings, `hijriOffsetDays` (`-2..+2`), `autoNightMode`, `elderComfort`, `personalProfile` (`preferredName`, `wakeTime`, `sleepTime`, `setupCompletedAt`, `welcomeDismissedAt`, `updatedAt`), `customIslamicEvents` (max 50), `disabledEventReminders` (max 50).
+- `preferences` — Reader, theme, typography, translations (max 3), reciter, prayer settings, location, bookmark folders (max 16), pinned verses (max 12), notifications (`prayerSoundMode`, `fardDndBypassEnabled`, `fardSilentVibrateOnly`, `perPrayerAlerts`, `fardDutiesAlerts`, `reminderCategories`, `masjidQuietEnabled`, `masjidAutoSilenceDevice`, `hapticsEnabled`), membership metadata, recitation voice settings, `hijriOffsetDays` (`-2..+2`), `autoNightMode`, `elderComfort`, `personalProfile` (`preferredName`, `wakeTime`, `sleepTime`, `heightCm`, `weightKg`, `age`, `gender`, `activityLevel`, `setupCompletedAt`, `welcomeDismissedAt`, `updatedAt`), `customIslamicEvents` (max 50), `disabledEventReminders` (max 50).
 - `progress` — Streaks, reading counters, last Surah/Ayah, completed Juz, mastered 99 Names, daily AI usage mirrors, `dailySalahLogs`, `recitationMistakeLog`, `graceDates`, `totalHasanatEstimate`, `fastingLog`, `qadaCounts`, `jumuahCheck`.
 - `bookmarks`, `hifzCards`, `notes`, `dhikrByDate` — Stored locally and mirrored into strict single-owner Firestore subcollections when signed in with a verified email.
 
@@ -18,6 +18,7 @@ Every persisted structure is sanitized on **local load**, **before cloud writes*
 - **Personal Profile** (`src/utils/syncStateSanitizers.ts`, `src/utils/syncMergeHelpers.ts`):
   - `preferredName` strips angle brackets, collapses whitespace, and caps at 60 characters (`PERSONAL_PROFILE_NAME_MAX_LEN`).
   - `wakeTime` and `sleepTime` enforce strict 24h `HH:mm` format (`TIME_OF_DAY_HHMM_REGEX`), defaulting to `'05:30'` / `'22:30'`.
+  - Biometric fields are strictly bounded in both client sanitizers and `firestore.rules`: `heightCm` (`50..250`), `weightKg` (`20..300`), `age` (`5..120`), `gender` (`'male' | 'female' | 'unspecified'`), `activityLevel` (`'sedentary' | 'light' | 'moderate' | 'active'`).
   - `mergePersonalProfileWithCloud()` prefers the newer `updatedAt` for editable fields, retains a non-empty name fallback when the newer record is blank, and merges `setupCompletedAt` and `welcomeDismissedAt` monotonically via `Math.max`.
 - **Islamic Calendar Events & Disabled Reminders** (`src/utils/islamicEventSanitizers.ts`, re-exported by `syncRepository.ts`):
   - `MAX_CUSTOM_ISLAMIC_EVENTS = 50`, `MAX_DISABLED_EVENT_REMINDERS = 50`.

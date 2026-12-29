@@ -330,7 +330,7 @@ export const RecitationTutorView: React.FC = () => {
                       setSelectedSurah(preset.surahNumber);
                       setSelectedAyahNumber(preset.ayahNumber);
                     }}
-                    className={`min-h-[36px] sm:min-h-0 inline-flex items-center transition-colors ${
+                    className={`min-h-[44px] sm:min-h-0 inline-flex items-center transition-colors ${
                       isActive
                         ? 'font-semibold text-accent underline underline-offset-4'
                         : 'text-ink-muted hover:text-ink'

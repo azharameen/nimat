@@ -11,6 +11,13 @@ import {
   mergeProgressWithCloud,
   mergeReflectionNotesMap,
 } from '../src/utils/syncMergeHelpers';
+import {
+  findStaleUserDocKeys,
+  isFirestoreTimestampLike,
+  preserveExistingTrialWindow,
+  sanitizeReadingProgressForSync,
+  sanitizeUserPreferencesForSync,
+} from '../src/utils/syncStateSanitizers';
 
 function basePrefs(): UserPreferences {
   return {
@@ -109,7 +116,7 @@ test('mergePreferencesWithCloud preserves local theme, folders, pins, and locati
   assert.equal(merged.autoNightMode, true);
 });
 
-test('mergePreferencesWithCloud handles legacy dailyVerseGoal, trial monotonicity, and prayerOffsets merge', () => {
+test('mergePreferencesWithCloud handles legacy dailyVerseGoal, trial immutability, and prayerOffsets merge', () => {
   const local = basePrefs();
   local.membershipTrialStartedAt = 200;
   local.membershipTrialEndsAt = 500;
@@ -121,11 +128,18 @@ test('mergePreferencesWithCloud handles legacy dailyVerseGoal, trial monotonicit
   } as Partial<UserPreferences> & { dailyVerseGoal: number });
 
   assert.equal(merged.dailyGoalTarget, 25);
-  assert.equal(merged.membershipTrialStartedAt, 200);
+  assert.equal(merged.membershipTrialStartedAt, 100);
   assert.equal(merged.membershipTrialEndsAt, 900);
   assert.equal(merged.prayerOffsets.fajr, 2);
   assert.equal(merged.prayerOffsets.maghrib, 3);
   assert.equal('dailyVerseGoal' in (merged as unknown as Record<string, unknown>), false);
+
+  const mergedNoCloudTrial = mergePreferencesWithCloud(local, {
+    membershipTrialStartedAt: 0,
+    membershipTrialEndsAt: 0,
+  });
+  assert.equal(mergedNoCloudTrial.membershipTrialStartedAt, 200);
+  assert.equal(mergedNoCloudTrial.membershipTrialEndsAt, 500);
 });
 
 test('mergePreferencesWithCloud preserves alert sound mode, Fard DND, Masjid quiet, haptics, and nested alert maps', () => {
@@ -345,5 +359,113 @@ test('mergePersonalProfileWithCloud respects latest updatedAt, keeps non-empty n
   assert.equal(cloudNewerFallbackName.setupCompletedAt, 900);
   assert.equal(cloudNewerFallbackName.welcomeDismissedAt, 300);
   assert.equal(cloudNewerFallbackName.updatedAt, 800);
+});
+
+test('sanitizeUserPreferencesForSync and sanitizeReadingProgressForSync strip legacy keys and keep Firestore bounds intact', () => {
+  const dirtyPrefs = {
+    ...basePrefs(),
+    tafsirId: 169,
+    reciterId: 7,
+    legacyFlag: true,
+    arabicFontSize: Number.NaN,
+    membershipTrialStartedAt: 1000,
+    membershipTrialEndsAt: 500,
+  } as unknown as UserPreferences;
+
+  const cleanPrefs = sanitizeUserPreferencesForSync(dirtyPrefs);
+  const cleanPrefKeys = Object.keys(cleanPrefs);
+  assert.equal(cleanPrefKeys.includes('tafsirId'), false);
+  assert.equal(cleanPrefKeys.includes('reciterId'), false);
+  assert.equal(cleanPrefKeys.includes('legacyFlag'), false);
+  assert.ok(cleanPrefKeys.length <= 70);
+  assert.equal(cleanPrefs.arabicFontSize, 30);
+  assert.equal(cleanPrefs.membershipTrialStartedAt, 1000);
+  assert.equal(cleanPrefs.membershipTrialEndsAt, 1000);
+
+  const dirtyProgress = {
+    ...baseProgress(),
+    unknownMetric: 42,
+    completedJuz: [1, 1, 99, -2, 30],
+    lastSurahNumber: 999,
+  } as unknown as ReadingProgress;
+
+  const cleanProg = sanitizeReadingProgressForSync(dirtyProgress);
+  const cleanProgKeys = Object.keys(cleanProg);
+  assert.equal(cleanProgKeys.includes('unknownMetric'), false);
+  assert.ok(cleanProgKeys.length <= 40);
+  assert.deepEqual(cleanProg.completedJuz, [1, 30]);
+  assert.equal(cleanProg.lastSurahNumber, 114);
+
+  assert.deepEqual(
+    findStaleUserDocKeys({
+      uid: 'u1',
+      preferences: {},
+      progress: {},
+      legacyStreak: 5,
+      'foo.bar': 'legacy',
+      role: 'user',
+    }),
+    ['legacyStreak', 'foo.bar', 'role'],
+  );
+  assert.equal(isFirestoreTimestampLike({ toMillis: () => 123 }), true);
+  assert.equal(isFirestoreTimestampLike(1700000000000), false);
+});
+
+test('preserveExistingTrialWindow keeps exact float/positive startedAt even with missing or corrupted endsAt', () => {
+  const local = basePrefs();
+  local.membershipTrialStartedAt = 0;
+  local.membershipTrialEndsAt = 0;
+
+  // Missing endsAt on cloud doc with positive float startedAt
+  const missingEnds = preserveExistingTrialWindow(
+    { preferences: { membershipTrialStartedAt: 1735450000.25 } },
+    local,
+  );
+  assert.equal(missingEnds.membershipTrialStartedAt, 1735450000.25);
+  assert.equal(missingEnds.membershipTrialEndsAt, 1735450000.25);
+
+  // Oversized endsAt (> 91 days) on cloud doc still locks startedAt and resets endsAt
+  const oversizedEnds = preserveExistingTrialWindow(
+    {
+      preferences: {
+        membershipTrialStartedAt: 1000.5,
+        membershipTrialEndsAt: 1000.5 + 9_000_000_000,
+      },
+    },
+    local,
+  );
+  assert.equal(oversizedEnds.membershipTrialStartedAt, 1000.5);
+  assert.equal(oversizedEnds.membershipTrialEndsAt, 1000.5);
+
+  // Valid float window is preserved verbatim without Math.round drift
+  const validFloat = preserveExistingTrialWindow(
+    {
+      preferences: {
+        membershipTrialStartedAt: 1735450000.25,
+        membershipTrialEndsAt: 1736054800.75,
+      },
+    },
+    local,
+  );
+  assert.equal(validFloat.membershipTrialStartedAt, 1735450000.25);
+  assert.equal(validFloat.membershipTrialEndsAt, 1736054800.75);
+
+  // Negative or zero cloud startedAt does not overwrite an active local trial
+  const localActive = { ...local, membershipTrialStartedAt: 2000, membershipTrialEndsAt: 5000 };
+  const negativeCloud = preserveExistingTrialWindow(
+    { preferences: { membershipTrialStartedAt: -10, membershipTrialEndsAt: 9999 } },
+    localActive,
+  );
+  assert.equal(negativeCloud.membershipTrialStartedAt, 2000);
+  assert.equal(negativeCloud.membershipTrialEndsAt, 5000);
+
+  // sanitizeUserPreferencesForSync preserves exact floats and clamps oversized window without rounding
+  const sanitizedFloat = sanitizeUserPreferencesForSync({
+    ...basePrefs(),
+    membershipTrialStartedAt: 1735450000.25,
+    membershipTrialEndsAt: 1735450000.25 + 9_000_000_000,
+  });
+  assert.equal(sanitizedFloat.membershipTrialStartedAt, 1735450000.25);
+  assert.equal(sanitizedFloat.membershipTrialEndsAt, 1735450000.25 + 7_862_400_000);
 });
 

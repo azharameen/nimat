@@ -10,7 +10,9 @@ import {
   Heartbeat,
   Lock,
   MoonStars,
+  Pause,
   PencilSimple,
+  Play,
   ShieldCheck,
   Trash,
 } from '@phosphor-icons/react';
@@ -60,6 +62,7 @@ import {
   ProgressTrack,
   RowList,
   SectionHeading,
+  Select,
   SettingToggleRow,
   SurfaceCard,
 } from '../ui';
@@ -108,7 +111,7 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   const [heartRateDraft, setHeartRateDraft] = useState('');
   const [caloriesDraft, setCaloriesDraft] = useState('0');
 
-  // Biometrics drafts
+  // Biometrics drafts (synced whenever profile updates from cloud merge or other views)
   const [heightDraft, setHeightDraft] = useState(String(profile.heightCm));
   const [weightDraft, setWeightDraft] = useState(String(profile.weightKg));
   const [ageDraft, setAgeDraft] = useState(String(profile.age));
@@ -117,10 +120,42 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
     profile.activityLevel,
   );
 
+  useEffect(() => {
+    setHeightDraft(String(profile.heightCm));
+    setWeightDraft(String(profile.weightKg));
+    setAgeDraft(String(profile.age));
+    setGenderDraft(profile.gender);
+    setActivityDraft(profile.activityLevel);
+  }, [
+    profile.heightCm,
+    profile.weightKg,
+    profile.age,
+    profile.gender,
+    profile.activityLevel,
+  ]);
+
   const handleSaveBiometrics = () => {
-    const heightCm = Math.max(50, Math.min(250, Number(heightDraft) || profile.heightCm));
-    const weightKg = Math.max(20, Math.min(300, Number(weightDraft) || profile.weightKg));
-    const age = Math.max(5, Math.min(120, Number(ageDraft) || profile.age));
+    const rawHeight = Number(heightDraft);
+    const rawWeight = Number(weightDraft);
+    const rawAge = Number(ageDraft);
+
+    const heightCm =
+      heightDraft.trim() !== '' && Number.isFinite(rawHeight) && rawHeight > 0
+        ? Math.max(50, Math.min(250, Math.round(rawHeight)))
+        : profile.heightCm;
+    const weightKg =
+      weightDraft.trim() !== '' && Number.isFinite(rawWeight) && rawWeight > 0
+        ? Math.max(20, Math.min(300, Math.round(rawWeight)))
+        : profile.weightKg;
+    const age =
+      ageDraft.trim() !== '' && Number.isFinite(rawAge) && rawAge > 0
+        ? Math.max(5, Math.min(120, Math.round(rawAge)))
+        : profile.age;
+
+    setHeightDraft(String(heightCm));
+    setWeightDraft(String(weightKg));
+    setAgeDraft(String(age));
+
     updatePreferences({
       personalProfile: {
         ...profile,
@@ -196,7 +231,8 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
     void getHealthCapabilities().then((caps) => {
       if (!active) return;
       setCapabilities(caps);
-      if (caps.connected && vault.alerts.syncOnOpen) {
+      const latestVault = loadLocalHealthVault();
+      if (caps.connected && latestVault.alerts.syncOnOpen) {
         void refreshFromNative(caps, true);
       }
     });
@@ -246,12 +282,15 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
     ],
   );
 
+  const isManualPlatform = !capabilities || capabilities.provider === 'manual';
+
   const sittingStreakMinutes = computeSittingStreakMinutes(
     vault.sitting.anchorAtMs,
     nowMs,
     vault.sitting.isTracking,
   );
   const sittingOverdue =
+    vault.sitting.isTracking &&
     vault.alerts.sittingAlertsEnabled &&
     sittingStreakMinutes >= vault.alerts.sittingAlertThresholdMinutes;
 
@@ -272,8 +311,9 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
       const caps = await requestHealthPermissions();
       setCapabilities(caps);
       if (caps.connected) {
+        const latest = loadLocalHealthVault();
         saveLocalHealthVault({
-          ...vault,
+          ...latest,
           connectedProvider:
             caps.provider === 'health_connect' || caps.provider === 'healthkit'
               ? caps.provider
@@ -291,37 +331,32 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   };
 
   const handleAdjustWater = async (deltaMl: number) => {
-    const nextMl = Math.max(0, Math.min(15_000, todayRecord.hydrationMl + deltaMl));
-    upsertDailyHealthRecord(vault, todayKey, {
+    const latest = loadLocalHealthVault();
+    const currentRecord = latest.recordsByDate[todayKey] ?? createEmptyDailyRecord(todayKey);
+    const nextMl = Math.max(0, Math.min(15_000, currentRecord.hydrationMl + deltaMl));
+    upsertDailyHealthRecord(latest, todayKey, {
       hydrationMl: nextMl,
-      source: todayRecord.source === 'none' ? 'manual' : todayRecord.source,
+      source: currentRecord.source === 'none' ? 'manual' : currentRecord.source,
     });
     void triggerNativeHaptic('light');
+    let syncedToDevice = true;
     if (deltaMl > 0 && capabilities?.connected) {
-      await writeHydrationToDeviceHealth(deltaMl);
+      syncedToDevice = await writeHydrationToDeviceHealth(deltaMl);
     }
     showToast(
       deltaMl > 0
-        ? `Logged +${deltaMl} ml water · ${nextMl} ml today`
+        ? syncedToDevice
+          ? `Logged +${deltaMl} ml water · ${nextMl} ml today`
+          : `Saved +${deltaMl} ml locally · device sync unavailable`
         : `Updated water intake to ${nextMl} ml`,
     );
   };
 
-  const handleLogStandBreak = () => {
+  const handleStartSittingTimer = () => {
     const currentMs = Date.now();
-    const addedMinutes = computeSittingStreakMinutes(
-      vault.sitting.anchorAtMs,
-      currentMs,
-      vault.sitting.isTracking,
-    );
-    const updated = upsertDailyHealthRecord(
-      vault,
-      todayKey,
-      { sittingMinutesToday: todayRecord.sittingMinutesToday + addedMinutes },
-      currentMs,
-    );
+    const latest = loadLocalHealthVault();
     saveLocalHealthVault({
-      ...updated,
+      ...latest,
       sitting: {
         anchorAtMs: currentMs,
         isTracking: true,
@@ -329,8 +364,74 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
       },
     });
     setNowMs(currentMs);
+    void triggerNativeHaptic('light');
+    showToast('Desk sitting timer started');
+  };
+
+  const handlePauseSittingTimer = () => {
+    const currentMs = Date.now();
+    const latest = loadLocalHealthVault();
+    const currentRecord =
+      latest.recordsByDate[todayKey] ?? createEmptyDailyRecord(todayKey, currentMs);
+    const elapsedMinutes = computeSittingStreakMinutes(
+      latest.sitting.anchorAtMs,
+      currentMs,
+      latest.sitting.isTracking,
+    );
+    const updated = upsertDailyHealthRecord(
+      latest,
+      todayKey,
+      { sittingMinutesToday: currentRecord.sittingMinutesToday + elapsedMinutes },
+      currentMs,
+    );
+    saveLocalHealthVault({
+      ...updated,
+      sitting: {
+        anchorAtMs: currentMs,
+        isTracking: false,
+        lastBreakAtMs: currentMs,
+      },
+    });
+    setNowMs(currentMs);
+    void triggerNativeHaptic('light');
+    showToast(
+      elapsedMinutes > 0
+        ? `Timer paused · added ${formatSittingDuration(elapsedMinutes)} to today`
+        : 'Desk sitting timer paused',
+    );
+  };
+
+  const handleLogStandBreak = () => {
+    const currentMs = Date.now();
+    const latest = loadLocalHealthVault();
+    const currentRecord =
+      latest.recordsByDate[todayKey] ?? createEmptyDailyRecord(todayKey, currentMs);
+    const addedMinutes = computeSittingStreakMinutes(
+      latest.sitting.anchorAtMs,
+      currentMs,
+      latest.sitting.isTracking,
+    );
+    const updated = upsertDailyHealthRecord(
+      latest,
+      todayKey,
+      { sittingMinutesToday: currentRecord.sittingMinutesToday + addedMinutes },
+      currentMs,
+    );
+    saveLocalHealthVault({
+      ...updated,
+      sitting: {
+        anchorAtMs: currentMs,
+        isTracking: !isManualPlatform,
+        lastBreakAtMs: currentMs,
+      },
+    });
+    setNowMs(currentMs);
     void triggerNativeHaptic('success');
-    showToast('Stand break logged — sitting timer reset');
+    showToast(
+      isManualPlatform
+        ? 'Stand break logged — start timer again when seated'
+        : 'Stand break logged — sitting timer reset',
+    );
   };
 
   const openManualLogSheet = () => {
@@ -346,21 +447,23 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   };
 
   const handleSaveManualLog = () => {
+    const latest = loadLocalHealthVault();
+    const currentRecord = latest.recordsByDate[todayKey] ?? createEmptyDailyRecord(todayKey);
     const parsedSteps = Math.max(0, Math.round(Number(stepsDraft) || 0));
     const parsedSleepHours = Number(sleepHoursDraft);
     const parsedSleepMinutes =
       sleepHoursDraft.trim() !== '' && Number.isFinite(parsedSleepHours)
         ? Math.max(0, Math.round(parsedSleepHours * 60))
-        : todayRecord.sleepMinutes;
+        : currentRecord.sleepMinutes;
     const parsedHr = heartRateDraft.trim() === '' ? null : Math.round(Number(heartRateDraft));
     const parsedCalories = Math.max(0, Math.round(Number(caloriesDraft) || 0));
 
-    upsertDailyHealthRecord(vault, todayKey, {
+    upsertDailyHealthRecord(latest, todayKey, {
       steps: parsedSteps,
       sleepMinutes: parsedSleepMinutes,
       heartRateBpm: parsedHr && parsedHr >= 30 && parsedHr <= 240 ? parsedHr : null,
       activeCaloriesKcal: parsedCalories,
-      source: todayRecord.source === 'none' ? 'manual' : todayRecord.source,
+      source: currentRecord.source === 'none' ? 'manual' : currentRecord.source,
     });
     setShowLogSheet(false);
     void triggerNativeHaptic('success');
@@ -368,10 +471,11 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   };
 
   const handlePatchAlerts = (patch: Partial<LocalHealthVault['alerts']>, toast?: string) => {
+    const latest = loadLocalHealthVault();
     saveLocalHealthVault({
-      ...vault,
+      ...latest,
       alerts: {
-        ...vault.alerts,
+        ...latest.alerts,
         ...patch,
       },
     });
@@ -379,10 +483,11 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
   };
 
   const handlePatchGoals = (patch: Partial<LocalHealthVault['goals']>, toast?: string) => {
+    const latest = loadLocalHealthVault();
     saveLocalHealthVault({
-      ...vault,
+      ...latest,
       goals: {
-        ...vault.goals,
+        ...latest.goals,
         ...patch,
       },
     });
@@ -416,7 +521,7 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
 
   const handleExportLocalData = () => {
     try {
-      const payload = serializeHealthVaultExport(vault);
+      const payload = serializeHealthVaultExport(loadLocalHealthVault());
       const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -484,7 +589,7 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
             <span className="flex items-start gap-2">
               <Armchair className="w-4 h-4 shrink-0 mt-0.5" weight="duotone" />
               <span>
-                You have been sitting for{' '}
+                {isManualPlatform ? 'Your desk timer has reached ' : 'You have been sitting for '}
                 <strong className="tabular-nums">{formatSittingDuration(sittingStreakMinutes)}</strong>
                 . Stand up, stretch, and take a calm walking break.
               </span>
@@ -590,11 +695,11 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
           )}
         </SurfaceCard>
 
-        {capabilities?.platform === 'web' && (
+        {capabilities && isManualPlatform && (
           <AlertBanner tone="info" className="mt-2.5 flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" weight="duotone" />
             <span>
-              <strong>Web &amp; PWA Companion Mode:</strong> Web browsers cannot passively track background step sensors or sitting duration without native mobile hardware (Android Health Connect or iOS HealthKit). On web, step and activity records are logged manually, and the sitting timer resets via the Stand Break button.
+              <strong>Web &amp; Desktop Companion Mode:</strong> Browsers and desktop windows cannot passively detect steps, walking, or sitting duration without native mobile hardware (Android Health Connect or iOS HealthKit). Use optional manual logging or start the desk timer explicitly when you sit down.
             </span>
           </AlertBanner>
         )}
@@ -642,16 +747,20 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
               />
             </FormField>
             <FormField label="Gender" htmlFor="nimat-bio-gender">
-              <select
+              <Select
                 id="nimat-bio-gender"
+                surface="canvas"
+                aria-label="Gender"
                 value={genderDraft}
-                onChange={(e) => setGenderDraft(e.target.value as 'male' | 'female' | 'unspecified')}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 rounded-[var(--ds-radius-control)] bg-canvas border border-hairline text-ink text-xs font-medium"
-              >
-                <option value="unspecified">Prefer not to say</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </select>
+                onChange={(e) =>
+                  setGenderDraft(e.target.value as 'male' | 'female' | 'unspecified')
+                }
+                options={[
+                  { value: 'unspecified', label: 'Prefer not to say' },
+                  { value: 'male', label: 'Male' },
+                  { value: 'female', label: 'Female' },
+                ]}
+              />
             </FormField>
           </FormGrid>
 
@@ -776,32 +885,60 @@ export const SettingsHealthPanel: React.FC<SettingsHealthPanelProps> = ({
             <ProgressTrack value={todayRecord.sleepMinutes > 0 ? sleepPct : 0} />
           </SurfaceCard>
 
-          {/* Sitting Timer */}
+          {/* Sitting Timer (opt-in desk timer on web/desktop) */}
           <SurfaceCard padding="md" className="space-y-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-ink-muted">Current Sitting</span>
+              <span className="text-xs font-medium text-ink-muted">
+                {isManualPlatform ? 'Desk Sitting Timer' : 'Current Sitting'}
+              </span>
               <Armchair className="w-4 h-4 text-accent shrink-0" weight="duotone" />
             </div>
             <div>
               <p className="text-2xl font-semibold text-ink tabular-nums">
-                {formatSittingDuration(sittingStreakMinutes)}
+                {vault.sitting.isTracking
+                  ? formatSittingDuration(sittingStreakMinutes)
+                  : 'Off'}
               </p>
               <p className="type-micro text-ink-muted tabular-nums">
-                Break every {vault.alerts.sittingAlertThresholdMinutes}m ·{' '}
-                {formatSittingDuration(todayRecord.sittingMinutesToday)} logged
+                {vault.sitting.isTracking
+                  ? `Running · break every ${vault.alerts.sittingAlertThresholdMinutes}m · ${formatSittingDuration(todayRecord.sittingMinutesToday)} logged`
+                  : `${isManualPlatform ? 'Manual only · ' : ''}${formatSittingDuration(todayRecord.sittingMinutesToday)} logged today`}
               </p>
             </div>
             <div className="space-y-2">
-              <ProgressTrack value={sitPct} />
-              <Button
-                variant="secondary"
-                size="sm"
-                fullWidth
-                onClick={handleLogStandBreak}
-                className="min-h-[44px] sm:min-h-[34px] text-xs"
-              >
-                Reset · Stand Break
-              </Button>
+              <ProgressTrack value={vault.sitting.isTracking ? sitPct : 0} />
+              {vault.sitting.isTracking ? (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleLogStandBreak}
+                    className="flex-1 min-h-[44px] sm:min-h-[34px] text-xs"
+                  >
+                    Stand Break
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handlePauseSittingTimer}
+                    className="min-h-[44px] sm:min-h-[34px] text-xs"
+                  >
+                    <Pause className="w-3.5 h-3.5" weight="fill" />
+                    <span>Pause</span>
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  onClick={handleStartSittingTimer}
+                  className="min-h-[44px] sm:min-h-[34px] text-xs"
+                >
+                  <Play className="w-3.5 h-3.5" weight="fill" />
+                  <span>Start Timer</span>
+                </Button>
+              )}
             </div>
           </SurfaceCard>
 

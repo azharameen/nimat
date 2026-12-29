@@ -71,7 +71,9 @@ export const HadithLibrary: React.FC = () => {
   const [items, setItems] = useState<HadithItem[]>([]);
   const [sourceLabel, setSourceLabel] = useState<'cdn' | 'cache' | 'bundled'>('bundled');
   const [loading, setLoading] = useState<boolean>(true);
-  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [searchTerm, setSearchTerm] = useState<string>(
+    () => targetHadithBook?.searchQuery ?? '',
+  );
   const [tierFilter, setTierFilter] = useState<HadithTierFilter>('all');
   const [indexTab, setIndexTab] = useState<HadithIndexTab>('books');
   const [librarySheetOpen, setLibrarySheetOpen] = useState<boolean>(false);
@@ -150,6 +152,7 @@ export const HadithLibrary: React.FC = () => {
         setSelectedBookId(targetHadithBook.bookId);
         setSelectedSection(firstSection);
         setTierFilter('all');
+        setSearchTerm(targetHadithBook.searchQuery ?? '');
       }
     }
   }, [targetHadithBook]);

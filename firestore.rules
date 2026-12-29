@@ -85,6 +85,11 @@ service cloud.firestore {
           'preferredName',
           'wakeTime',
           'sleepTime',
+          'heightCm',
+          'weightKg',
+          'age',
+          'gender',
+          'activityLevel',
           'setupCompletedAt',
           'welcomeDismissedAt',
           'updatedAt'
@@ -92,6 +97,11 @@ service cloud.firestore {
         && isOptionalString(profile, 'preferredName', 60)
         && (!('wakeTime' in profile) || isValidTimeOfDayHHMM(profile.wakeTime))
         && (!('sleepTime' in profile) || isValidTimeOfDayHHMM(profile.sleepTime))
+        && (!('heightCm' in profile) || (profile.heightCm is number && profile.heightCm >= 50 && profile.heightCm <= 250))
+        && (!('weightKg' in profile) || (profile.weightKg is number && profile.weightKg >= 20 && profile.weightKg <= 300))
+        && (!('age' in profile) || (profile.age is number && profile.age >= 5 && profile.age <= 120))
+        && (!('gender' in profile) || (profile.gender is string && profile.gender in ['male', 'female', 'unspecified']))
+        && (!('activityLevel' in profile) || (profile.activityLevel is string && profile.activityLevel in ['sedentary', 'light', 'moderate', 'active']))
         && isOptionalNumber(profile, 'setupCompletedAt')
         && isOptionalNumber(profile, 'welcomeDismissedAt')
         && isOptionalNumber(profile, 'updatedAt');
@@ -147,7 +157,9 @@ service cloud.firestore {
         && (!('email' in data) || (
           data.email is string
           && data.email.size() <= 200
-          && data.email == request.auth.token.email
+          && 'email' in request.auth.token
+          && request.auth.token.email is string
+          && data.email.lower() == request.auth.token.email.lower()
         ))
         && isOptionalString(data, 'photoURL', 500)
         && isValidUserPreferencesMap(data.preferences)
@@ -968,10 +980,19 @@ service cloud.firestore {
     }
 
     function isTrialWindowImmutable(existingPrefs, incomingPrefs) {
-      return existingPrefs.get('membershipTrialStartedAt', 0) == 0
+      return !(existingPrefs is map)
+        || !('membershipTrialStartedAt' in existingPrefs)
+        || !(existingPrefs.membershipTrialStartedAt is number)
+        || existingPrefs.membershipTrialStartedAt <= 0
         || (
-          incomingPrefs.get('membershipTrialStartedAt', 0) == existingPrefs.get('membershipTrialStartedAt', 0)
-          && incomingPrefs.get('membershipTrialEndsAt', 0) == existingPrefs.get('membershipTrialEndsAt', 0)
+          incomingPrefs.get('membershipTrialStartedAt', 0) == existingPrefs.membershipTrialStartedAt
+          && (
+            !('membershipTrialEndsAt' in existingPrefs)
+            || !(existingPrefs.membershipTrialEndsAt is number)
+            || existingPrefs.membershipTrialEndsAt < existingPrefs.membershipTrialStartedAt
+            || (existingPrefs.membershipTrialEndsAt - existingPrefs.membershipTrialStartedAt) > 7862400000
+            || incomingPrefs.get('membershipTrialEndsAt', 0) == existingPrefs.membershipTrialEndsAt
+          )
         );
     }
 
@@ -993,16 +1014,47 @@ service cloud.firestore {
         && isVerifiedOwner(userId)
         && isValidUserProfile(incoming(), userId)
         && isValidUserTrialWindow(incoming().preferences)
-        && isTrialWindowImmutable(existing().preferences, incoming().preferences)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
+        && isTrialWindowImmutable(
+          ('preferences' in existing() ? existing().preferences : {}),
+          incoming().preferences
+        )
+        && (
+          !('uid' in existing())
+          || !(existing().uid is string)
+          || existing().uid != userId
+          || incoming().uid == existing().uid
+        )
+        && (
+          ('createdAt' in existing() && existing().createdAt is timestamp)
+            ? incoming().createdAt == existing().createdAt
+            : incoming().createdAt == request.time
+        )
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
+        && !incoming().diff(existing()).removedKeys().hasAny([
+          'uid',
+          'preferences',
+          'progress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().diff(existing()).addedKeys().hasOnly([
+          'uid',
           'displayName',
           'email',
           'photoURL',
           'preferences',
           'progress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().diff(existing()).changedKeys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'preferences',
+          'progress',
+          'createdAt',
           'updatedAt'
         ]);
 
@@ -1075,26 +1127,110 @@ service cloud.firestore {
           && isValidId(cardId)
           && isVerifiedOwner(userId)
           && isValidHifzCard(incoming(), userId, cardId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && existing().ownerId == request.auth.uid
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || (
+            incoming().ownerId == existing().ownerId
+            && existing().ownerId == request.auth.uid
+          ))
+          && (
+            existing().get('createdAt', null) is timestamp
+              ? incoming().createdAt == existing().createdAt
+              : incoming().createdAt == request.time
+          )
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && !incoming().diff(existing()).removedKeys().hasAny([
+            'id',
+            'ownerId',
             'type',
             'referenceKey',
             'title',
             'arabic',
             'translation',
-            'audioUrl',
             'easeFactor',
             'intervalDays',
             'repetitions',
             'nextReviewAt',
             'masteryPercent',
-            'lastReviewedAt',
+            'createdAt',
             'updatedAt'
-          ]);
+          ])
+          && (
+            (
+              incoming().diff(existing()).addedKeys().hasOnly([
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'updatedAt'
+              ])
+            )
+            || (
+              (
+                !('id' in existing())
+                || !('ownerId' in existing())
+                || !(existing().get('createdAt', null) is timestamp)
+              )
+              && incoming().diff(existing()).addedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'createdAt',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'createdAt',
+                'updatedAt'
+              ])
+            )
+          );
 
         allow delete: if isValidId(userId)
           && isValidId(cardId)
@@ -1118,17 +1254,67 @@ service cloud.firestore {
           && isValidId(noteId)
           && isVerifiedOwner(userId)
           && isValidNote(incoming(), userId, noteId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && existing().ownerId == request.auth.uid
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || (
+            incoming().ownerId == existing().ownerId
+            && existing().ownerId == request.auth.uid
+          ))
+          && (
+            existing().get('createdAt', null) is timestamp
+              ? incoming().createdAt == existing().createdAt
+              : incoming().createdAt == request.time
+          )
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && !incoming().diff(existing()).removedKeys().hasAny([
+            'id',
+            'ownerId',
             'referenceKey',
             'title',
             'content',
+            'createdAt',
             'updatedAt'
-          ]);
+          ])
+          && (
+            (
+              incoming().diff(existing()).addedKeys().hasOnly([
+                'referenceKey',
+                'title',
+                'content',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'referenceKey',
+                'title',
+                'content',
+                'updatedAt'
+              ])
+            )
+            || (
+              (
+                !('id' in existing())
+                || !('ownerId' in existing())
+                || !(existing().get('createdAt', null) is timestamp)
+              )
+              && incoming().diff(existing()).addedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'referenceKey',
+                'title',
+                'content',
+                'createdAt',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'referenceKey',
+                'title',
+                'content',
+                'createdAt',
+                'updatedAt'
+              ])
+            )
+          );
 
         allow delete: if isValidId(userId)
           && isValidId(noteId)
@@ -1151,18 +1337,63 @@ service cloud.firestore {
           && isValidDateKey(dateKey)
           && isVerifiedOwner(userId)
           && isValidDhikrStat(incoming(), userId, dateKey)
-          && incoming().dateKey == existing().dateKey
-          && incoming().ownerId == existing().ownerId
-          && existing().ownerId == request.auth.uid
+          && (!('dateKey' in existing()) || incoming().dateKey == existing().dateKey)
+          && (!('ownerId' in existing()) || (
+            incoming().ownerId == existing().ownerId
+            && existing().ownerId == request.auth.uid
+          ))
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && !incoming().diff(existing()).removedKeys().hasAny([
+            'dateKey',
+            'ownerId',
             'totalCount',
             'countsByPreset',
-            'countsByDeviceAndPreset',
-            'resetEpochs',
             'completedAdhkarIds',
             'updatedAt'
-          ]);
+          ])
+          && (
+            (
+              incoming().diff(existing()).addedKeys().hasOnly([
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+            )
+            || (
+              (!('dateKey' in existing()) || !('ownerId' in existing()))
+              && incoming().diff(existing()).addedKeys().hasOnly([
+                'dateKey',
+                'ownerId',
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'dateKey',
+                'ownerId',
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+            )
+          );
 
         allow delete: if isValidId(userId)
           && isValidDateKey(dateKey)

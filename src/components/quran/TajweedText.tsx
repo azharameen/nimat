@@ -3,8 +3,35 @@ import {
   getTajweedCssVar,
   parseTajweedMarkup,
   TAJWEED_LEGEND,
+  type TajweedToken,
 } from '../../services/quranTextParser';
 import { Collapsible, Tooltip } from '../ui';
+
+export const TajweedWordTokens: React.FC<{
+  tokens: TajweedToken[];
+  interactiveTooltips?: boolean;
+}> = ({ tokens, interactiveTooltips = false }) => (
+  <>
+    {tokens.map((token, idx) => {
+      const color = getTajweedCssVar(token.category);
+      if (!color) {
+        return <React.Fragment key={idx}>{token.text}</React.Fragment>;
+      }
+      if (!interactiveTooltips || !token.ruleLabel) {
+        return (
+          <span key={idx} style={{ color }}>
+            {token.text}
+          </span>
+        );
+      }
+      return (
+        <Tooltip key={idx} content={token.ruleLabel} className="inline">
+          <span style={{ color }}>{token.text}</span>
+        </Tooltip>
+      );
+    })}
+  </>
+);
 
 export const TajweedText: React.FC<{
   tajweedHtml?: string;
@@ -27,7 +54,7 @@ export const TajweedText: React.FC<{
           return <React.Fragment key={idx}>{token.text}</React.Fragment>;
         }
         return (
-          <Tooltip key={idx} content={token.ruleLabel}>
+          <Tooltip key={idx} content={token.ruleLabel} className="inline">
             <span style={{ color }}>{token.text}</span>
           </Tooltip>
         );

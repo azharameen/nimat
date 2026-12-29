@@ -74,3 +74,94 @@ test('RTL Mushaf swipe turns forward on right swipe and respects bounds & flick 
   assert.equal(resolveCommittedSwipePage(10, -45, 400), null);
   assert.equal(resolveCommittedSwipePage(10, -80, 500), 9);
 });
+
+import { buildMushafPageBlocks } from '../src/services/mushafLayout';
+import { alignTajweedTokensToWords } from '../src/services/quranTextParser';
+import type { AyahData } from '../src/types/app';
+
+function makeMinimalAyah(overrides: Partial<AyahData>): AyahData {
+  return {
+    numberInSurah: 1,
+    surahNumber: 2,
+    globalNumber: 8,
+    verseKey: '2:1',
+    textUthmani: 'الم ذَلِكَ الْكِتَابُ',
+    textIndopak: 'الم ذٰلِكَ الْكِتَابُ',
+    translation: 'Alif, Lam, Meem. This is the Book',
+    ...overrides,
+  };
+}
+
+test('buildMushafPageBlocks merges Surah ayahs into a single continuous flow block', () => {
+  const ayahs: AyahData[] = [
+    makeMinimalAyah({
+      numberInSurah: 1,
+      surahNumber: 2,
+      verseKey: '2:1',
+      words: [
+        { position: 1, arabicUthmani: 'الم', transliteration: 'Alif-Lam-Meem', translation: 'Alif Lam Meem', lineNumber: 2 },
+        { position: 2, arabicUthmani: 'ذَٰلِكَ', transliteration: 'Dhalika', translation: 'That', lineNumber: 3 },
+      ],
+    }),
+    makeMinimalAyah({
+      numberInSurah: 2,
+      surahNumber: 2,
+      verseKey: '2:2',
+      words: [
+        { position: 1, arabicUthmani: 'ٱلْكِتَـٰبُ', transliteration: 'al-kitabu', translation: 'the Book', lineNumber: 3 },
+        { position: 2, arabicUthmani: 'لَا', transliteration: 'la', translation: 'no', lineNumber: 4 },
+        { position: 3, arabicUthmani: 'رَيْبَ', transliteration: 'rayba', translation: 'doubt', lineNumber: 5 },
+      ],
+    }),
+  ];
+
+  const blocks = buildMushafPageBlocks(3, ayahs);
+  assert.equal(blocks.length, 2);
+  assert.equal(blocks[0]?.kind, 'surahBanner');
+  assert.equal(blocks[1]?.kind, 'flow');
+  if (blocks[1]?.kind === 'flow') {
+    assert.equal(blocks[1].ayahs.length, 2);
+    assert.equal(blocks[1].centered, false);
+  }
+
+  const openingBlocks = buildMushafPageBlocks(1, [
+    makeMinimalAyah({ numberInSurah: 1, surahNumber: 1, verseKey: '1:1' }),
+  ]);
+  assert.equal(openingBlocks[1]?.kind, 'flow');
+  if (openingBlocks[1]?.kind === 'flow') {
+    assert.equal(openingBlocks[1].centered, true);
+  }
+});
+
+test('alignTajweedTokensToWords preserves Tajweed tokens across whitespace and waqf/ornament splits', () => {
+  const html =
+    '<tajweed class=madda_necessary>الم</tajweed> <tajweed class=ghunnah>إِنَّ</tajweed> ۞ <tajweed class=qalqalah>قَدْ</tajweed><span class=end>٣</span>';
+  const words = [
+    { arabicUthmani: 'الم' },
+    { arabicUthmani: 'إِنَّ' },
+    { arabicUthmani: 'قَدْ' },
+  ];
+
+  const aligned = alignTajweedTokensToWords(html, words);
+  assert.ok(aligned);
+  assert.equal(aligned.length, 3);
+  assert.equal(aligned[0]?.[0]?.category, 'madd');
+  assert.equal(aligned[1]?.[0]?.category, 'ghunnah');
+  assert.equal(aligned[2]?.[0]?.category, 'qalqalah');
+
+  const attachedWaqfHtml =
+    '<tajweed class=ghunnah>إِنَّ</tajweed>ۖ <tajweed class=qalqalah>قَدْ</tajweed>';
+  const separatedWaqfWords = [
+    { arabicUthmani: 'إِنَّ' },
+    { arabicUthmani: 'ۖ' },
+    { arabicUthmani: 'قَدْ' },
+  ];
+  const charAligned = alignTajweedTokensToWords(attachedWaqfHtml, separatedWaqfWords);
+  assert.ok(charAligned);
+  assert.equal(charAligned.length, 3);
+  assert.equal(charAligned[0]?.[0]?.category, 'ghunnah');
+  assert.equal(charAligned[1]?.[0]?.text, 'ۖ');
+  assert.equal(charAligned[2]?.[0]?.category, 'qalqalah');
+
+  assert.equal(alignTajweedTokensToWords(html, [{ arabicUthmani: 'مختلف' }]), null);
+});

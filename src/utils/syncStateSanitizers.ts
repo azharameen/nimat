@@ -20,15 +20,22 @@ import type {
   QadaCounts,
   QadaKey,
   ReadingLayout,
+  ReadingProgress,
   ReadingScript,
   RecitationFeedbackLanguage,
   RecitationMistakeEntry,
   RecitationPace,
   RecitationVoiceName,
+  ReciterId,
   ReminderCategoryPrefs,
   SalahPrayerKey,
   ThemeMode,
+  UserPreferences,
 } from '../types/app';
+import {
+  sanitizeCustomIslamicEvents,
+  sanitizeDisabledEventReminders,
+} from './islamicEventSanitizers';
 
 const VALID_SCRIPTS: ReadonlySet<string> = new Set<ReadingScript>(['uthmani', 'tajweed', 'indopak']);
 const VALID_LAYOUTS: ReadonlySet<string> = new Set<ReadingLayout>([
@@ -158,6 +165,27 @@ export function sanitizePerPrayerAlerts(value: unknown): PerPrayerAlerts {
   for (const key of SALAH_PRAYER_KEYS) {
     if (typeof raw[key] === 'boolean') {
       out[key] = raw[key];
+    }
+  }
+  return out;
+}
+
+export const DEFAULT_PRAYER_OFFSETS: Record<SalahPrayerKey, number> = {
+  fajr: 0,
+  dhuhr: 0,
+  asr: 0,
+  maghrib: 0,
+  isha: 0,
+};
+
+export function sanitizePrayerOffsets(value: unknown): Record<SalahPrayerKey, number> {
+  const out: Record<SalahPrayerKey, number> = { ...DEFAULT_PRAYER_OFFSETS };
+  if (!value || typeof value !== 'object') return out;
+  const raw = value as Partial<Record<SalahPrayerKey, unknown>>;
+  for (const key of SALAH_PRAYER_KEYS) {
+    const n = Number(raw[key]);
+    if (Number.isFinite(n)) {
+      out[key] = Math.max(-60, Math.min(60, Math.round(n)));
     }
   }
   return out;
@@ -553,4 +581,247 @@ export function sanitizePersonalProfile(value: unknown): PersonalProfile {
     updatedAt: sanitizeTimestampMs(raw.updatedAt, 0),
   };
 }
+
+export const USER_DOC_ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  'uid',
+  'displayName',
+  'email',
+  'photoURL',
+  'preferences',
+  'progress',
+  'createdAt',
+  'updatedAt',
+]);
+
+export function findStaleUserDocKeys(rawDoc: Record<string, unknown> | undefined | null): string[] {
+  if (!rawDoc || typeof rawDoc !== 'object') return [];
+  return Object.keys(rawDoc).filter((key) => !USER_DOC_ALLOWED_KEYS.has(key));
+}
+
+export function isFirestoreTimestampLike(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'toMillis' in value &&
+    typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  );
+}
+
+const VALID_RECITERS: ReadonlySet<string> = new Set<ReciterId>([
+  'ar.alafasy',
+  'ar.abdulbasitmurattal',
+  'ar.husary',
+  'ar.abdurrahmaansudais',
+]);
+
+function clampBoundedInt(raw: unknown, fallback: number, min: number, max: number): number {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function clampBoundedFloat(raw: unknown, fallback: number, min: number, max: number): number {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num * 100) / 100));
+}
+
+function clampShortString(raw: unknown, fallback: string, maxLen: number): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim().slice(0, maxLen);
+  return trimmed || fallback;
+}
+
+const VALID_TRIAL_MAX_MS = 7_862_400_000;
+
+export function sanitizeExactPositiveNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  }
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+export function preserveExistingTrialWindow(
+  rawExisting: Record<string, unknown> | undefined | null,
+  preferences: UserPreferences,
+): UserPreferences {
+  const existingPrefs =
+    rawExisting && typeof rawExisting.preferences === 'object' && rawExisting.preferences !== null
+      ? (rawExisting.preferences as Record<string, unknown>)
+      : null;
+  if (!existingPrefs) return preferences;
+  const rawStarted = existingPrefs.membershipTrialStartedAt;
+  if (typeof rawStarted !== 'number' || !Number.isFinite(rawStarted) || rawStarted <= 0) {
+    return preferences;
+  }
+  const rawEnds = existingPrefs.membershipTrialEndsAt;
+  const endsValid =
+    typeof rawEnds === 'number' &&
+    Number.isFinite(rawEnds) &&
+    rawEnds >= rawStarted &&
+    rawEnds - rawStarted <= VALID_TRIAL_MAX_MS;
+  return {
+    ...preferences,
+    membershipTrialStartedAt: rawStarted,
+    membershipTrialEndsAt: endsValid ? rawEnds : rawStarted,
+  };
+}
+
+export function sanitizeUserPreferencesForSync(preferences: UserPreferences): UserPreferences {
+  const raw = preferences as UserPreferences & { dailyVerseGoal?: unknown };
+  const resolvedTier = sanitizeMembershipTier(raw.membershipTier, 'free');
+  const resolvedGoalTarget = clampBoundedInt(
+    raw.dailyGoalTarget ?? raw.dailyVerseGoal,
+    10,
+    1,
+    200,
+  );
+  const trialStart = sanitizeExactPositiveNumber(raw.membershipTrialStartedAt, 0);
+  let trialEnd = sanitizeExactPositiveNumber(raw.membershipTrialEndsAt, 0);
+  if (trialStart > 0) {
+    if (trialEnd < trialStart) {
+      trialEnd = trialStart;
+    } else if (trialEnd - trialStart > VALID_TRIAL_MAX_MS) {
+      trialEnd = trialStart + VALID_TRIAL_MAX_MS;
+    }
+  } else {
+    trialEnd = 0;
+  }
+
+  return {
+    theme: sanitizeTheme(raw.theme, DEFAULT_THEME_ID),
+    script: sanitizeScript(raw.script, 'uthmani'),
+    layout: sanitizeLayout(raw.layout, 'verseByVerse'),
+    arabicFontSize: clampBoundedInt(raw.arabicFontSize, 30, 24, 46),
+    translationFontSize: clampBoundedInt(raw.translationFontSize, 16, 14, 22),
+    translationIds: sanitizeTranslationIds(raw.translationIds),
+    showTranslation: raw.showTranslation !== false,
+    showTranslationInMushaf: Boolean(raw.showTranslationInMushaf),
+    showTransliteration: Boolean(raw.showTransliteration),
+    autoScrollAudio: raw.autoScrollAudio !== false,
+    wordAudioOnTap: raw.wordAudioOnTap !== false,
+    preferredTafsirId: clampBoundedInt(raw.preferredTafsirId, 169, 1, 5000),
+    reciter:
+      typeof raw.reciter === 'string' && VALID_RECITERS.has(raw.reciter)
+        ? raw.reciter
+        : 'ar.alafasy',
+    playbackSpeed: clampBoundedFloat(raw.playbackSpeed, 1, 0.5, 2.0),
+    prayerMethod:
+      typeof raw.prayerMethod === 'string' && VALID_PRAYER_METHODS.has(raw.prayerMethod)
+        ? raw.prayerMethod
+        : 'MuslimWorldLeague',
+    asrMadhab: raw.asrMadhab === 'hanafi' ? 'hanafi' : 'shafi',
+    prayerOffsets: sanitizePrayerOffsets(raw.prayerOffsets),
+    location: sanitizeLocation(raw.location, GLOBAL_CITIES[0]),
+    locationConfirmed: Boolean(raw.locationConfirmed),
+    dailyGoalUnit: sanitizeGoalUnit(raw.dailyGoalUnit, 'verses'),
+    dailyGoalTarget: resolvedGoalTarget,
+    khatamTargetDays: clampBoundedInt(raw.khatamTargetDays, 30, 7, 365),
+    bookmarkFolders: sanitizeBookmarkFolders(raw.bookmarkFolders),
+    pinnedVerses: sanitizePinnedVerses(raw.pinnedVerses),
+    telemetryOptOut: Boolean(raw.telemetryOptOut),
+    notificationsEnabled: Boolean(raw.notificationsEnabled),
+    prayerReminderMinutes:
+      raw.prayerReminderMinutes === 0 || raw.prayerReminderMinutes === 15
+        ? raw.prayerReminderMinutes
+        : 10,
+    hifzReminderEnabled: raw.hifzReminderEnabled !== false,
+    membershipTier: resolvedTier,
+    membershipStatus: sanitizeMembershipStatus(raw.membershipStatus, resolvedTier),
+    membershipBillingCycle: sanitizeBillingCycle(raw.membershipBillingCycle, 'annual'),
+    membershipTrialStartedAt: trialStart,
+    membershipTrialEndsAt: trialEnd,
+    recitationVoiceEnabled: raw.recitationVoiceEnabled !== false,
+    recitationCaptionsEnabled: raw.recitationCaptionsEnabled !== false,
+    recitationVoiceName: sanitizeRecitationVoice(raw.recitationVoiceName, 'Kore'),
+    recitationFeedbackLanguage: sanitizeRecitationLanguage(
+      raw.recitationFeedbackLanguage,
+      'english',
+    ),
+    recitationPace: sanitizeRecitationPace(raw.recitationPace, 'tadwir'),
+    prayerChimeEnabled: Boolean(raw.prayerChimeEnabled),
+    prayerSoundMode: sanitizePrayerSoundMode(
+      raw.prayerSoundMode,
+      raw.prayerChimeEnabled,
+      'chime',
+    ),
+    fardDndBypassEnabled: Boolean(raw.fardDndBypassEnabled),
+    fardSilentVibrateOnly: raw.fardSilentVibrateOnly !== false,
+    perPrayerAlerts: sanitizePerPrayerAlerts(raw.perPrayerAlerts),
+    fardDutiesAlerts: sanitizeFardDutiesAlerts(raw.fardDutiesAlerts),
+    reminderCategories: sanitizeReminderCategories(raw.reminderCategories),
+    masjidQuietEnabled: Boolean(raw.masjidQuietEnabled),
+    masjidAutoSilenceDevice: Boolean(raw.masjidAutoSilenceDevice),
+    hapticsEnabled: raw.hapticsEnabled !== false,
+    mercifulConsistencyEnabled: raw.mercifulConsistencyEnabled !== false,
+    hijriOffsetDays: sanitizeHijriOffsetDays(raw.hijriOffsetDays),
+    autoNightMode: Boolean(raw.autoNightMode),
+    elderComfort: Boolean(raw.elderComfort),
+    customIslamicEvents: sanitizeCustomIslamicEvents(raw.customIslamicEvents),
+    disabledEventReminders: sanitizeDisabledEventReminders(raw.disabledEventReminders),
+    personalProfile: sanitizePersonalProfile(raw.personalProfile),
+  };
+}
+
+export function sanitizeReadingProgressForSync(progress: ReadingProgress): ReadingProgress {
+  const cleanJumuah = sanitizeJumuahCheck(progress.jumuahCheck);
+  const completedJuz = Array.isArray(progress.completedJuz)
+    ? Array.from(
+        new Set(
+          progress.completedJuz
+            .map((n) => Number(n))
+            .filter((n) => Number.isInteger(n) && n >= 1 && n <= 30),
+        ),
+      ).slice(0, 30)
+    : [];
+  const masteredNameIds = Array.isArray(progress.masteredNameIds)
+    ? Array.from(
+        new Set(
+          progress.masteredNameIds
+            .map((n) => Number(n))
+            .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99),
+        ),
+      ).slice(0, 99)
+    : [];
+  const recentReadDates = Array.isArray(progress.recentReadDates)
+    ? Array.from(
+        new Set(
+          progress.recentReadDates.filter(
+            (d): d is string => typeof d === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d),
+          ),
+        ),
+      )
+        .sort()
+        .slice(-14)
+    : [];
+
+  return {
+    currentStreak: clampBoundedInt(progress.currentStreak, 0, 0, 100000),
+    longestStreak: clampBoundedInt(progress.longestStreak, 0, 0, 100000),
+    lastReadDate: clampShortString(progress.lastReadDate, '', 16),
+    todayVersesRead: clampBoundedInt(progress.todayVersesRead, 0, 0, 50000),
+    todayPagesRead: clampBoundedInt(progress.todayPagesRead, 0, 0, 5000),
+    todayMinutesRead: clampBoundedInt(progress.todayMinutesRead, 0, 0, 1440),
+    recentReadDates,
+    lastSurahNumber: clampBoundedInt(progress.lastSurahNumber, 1, 1, 114),
+    lastAyahNumber: clampBoundedInt(progress.lastAyahNumber, 1, 1, 286),
+    completedJuz,
+    masteredNameIds,
+    aiRecitationCount: clampBoundedInt(progress.aiRecitationCount, 0, 0, 100000),
+    lastAiRecitationDate: clampShortString(progress.lastAiRecitationDate, '', 16),
+    aiScholarCount: clampBoundedInt(progress.aiScholarCount, 0, 0, 100000),
+    lastAiScholarDate: clampShortString(progress.lastAiScholarDate, '', 16),
+    aiRecitationVoiceCount: clampBoundedInt(progress.aiRecitationVoiceCount, 0, 0, 100000),
+    lastAiRecitationVoiceDate: clampShortString(progress.lastAiRecitationVoiceDate, '', 16),
+    dailySalahLogs: sanitizeDailySalahLogs(progress.dailySalahLogs),
+    recitationMistakeLog: sanitizeRecitationMistakeLog(progress.recitationMistakeLog),
+    graceDates: sanitizeGraceDates(progress.graceDates),
+    totalHasanatEstimate: clampBoundedInt(progress.totalHasanatEstimate, 0, 0, 1_000_000_000),
+    fastingLog: sanitizeFastingLog(progress.fastingLog),
+    qadaCounts: sanitizeQadaCounts(progress.qadaCounts),
+    ...(cleanJumuah ? { jumuahCheck: cleanJumuah } : {}),
+  };
+}
+
 

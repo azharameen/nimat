@@ -212,4 +212,46 @@ export const FIRESTORE_RULES_TEST_MATRIX: readonly RulesTestCase[] = [
     },
     expected: 'DENY',
   },
+  {
+    id: 'T21',
+    name: 'Valid personalProfile biometrics update is allowed for verified owner',
+    path: '/users/alice',
+    operation: 'update',
+    actor: { uid: 'alice', email: 'alice@example.com', email_verified: true },
+    payload: {
+      preferences: {
+        personalProfile: {
+          preferredName: 'Amina',
+          wakeTime: '05:30',
+          sleepTime: '22:30',
+          heightCm: 168,
+          weightKg: 62,
+          age: 29,
+          gender: 'female',
+          activityLevel: 'moderate',
+          setupCompletedAt: 1700000000000,
+          welcomeDismissedAt: 0,
+          updatedAt: 1700000000000,
+        },
+      },
+    },
+    expected: 'ALLOW',
+  },
+  {
+    id: 'T22',
+    name: 'Out-of-range biometric heightCm or invalid activityLevel in personalProfile is denied',
+    path: '/users/alice',
+    operation: 'update',
+    actor: { uid: 'alice', email: 'alice@example.com', email_verified: true },
+    payload: {
+      preferences: {
+        personalProfile: {
+          heightCm: 400,
+          activityLevel: 'extreme',
+        },
+      },
+    },
+    expected: 'DENY',
+  },
 ];
+

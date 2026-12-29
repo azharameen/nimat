@@ -18,6 +18,7 @@ import {
 } from '@phosphor-icons/react';
 import { SURAHS } from '../../data/surahs';
 import { audioController } from '../../services/audioController';
+import { alignTajweedTokensToWords } from '../../services/quranTextParser';
 import type {
   AyahData,
   PinnedVerse,
@@ -41,6 +42,7 @@ import {
   InteractiveArabicText,
   type ActiveWordSelection,
 } from './InteractiveArabicText';
+import { TajweedText, TajweedWordTokens } from './TajweedText';
 import { TranslationBlock } from './TranslationBlock';
 
 export interface QuranVerseListViewProps {
@@ -345,56 +347,91 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                         />
                       </div>
 
-                  {layout === 'wordByWord' && ayah.words && ayah.words.length > 0 ? (
-                    <div dir="rtl" className="mt-5 flex flex-wrap gap-2.5 justify-start min-w-0 max-w-full">
-                      {ayah.words.map((word) => {
-                        const speaking = Boolean(
-                          word.audioUrl && activeWordAudioUrl === word.audioUrl,
-                        );
-                        return (
-                          <button
-                            key={word.position}
-                            type="button"
-                            onClick={() =>
-                              wordAudioEnabled &&
-                              word.audioUrl &&
-                              audioController.playWordAudio(word.audioUrl)
-                            }
-                            className={`px-3 py-2.5 rounded-[var(--ds-radius-control)] border text-center min-w-[78px] max-w-full transition-colors ${
-                              speaking
-                                ? 'bg-accent/12 border-accent'
-                                : 'bg-canvas border-hairline hover:border-accent/40'
-                            }`}
+                  {layout === 'wordByWord' && ayah.words && ayah.words.length > 0 ? (() => {
+                    const tajweedWords =
+                      script === 'tajweed' && ayah.textTajweed
+                        ? alignTajweedTokensToWords(ayah.textTajweed, ayah.words)
+                        : null;
+                    const wordArabicSize = Math.max(24, Math.round(arabicFontSize * 0.9));
+
+                    return (
+                      <div className="mt-5 space-y-3">
+                        {script === 'tajweed' && ayah.textTajweed && !tajweedWords && (
+                          <div
+                            dir="rtl"
+                            className={`text-right ${arabicFontClass} text-ink`}
+                            style={{ fontSize: `${arabicFontSize}px` }}
                           >
-                            <p className={`${arabicFontClass} elder-arabic text-2xl leading-[1.85] text-ink truncate`}>
-                              {script === 'indopak'
-                                ? word.arabicIndopak || word.arabicUthmani
-                                : word.arabicUthmani}
-                            </p>
-                            {word.transliteration && (
-                              <p dir="ltr" className="mt-1 type-micro font-medium text-accent truncate">
-                                {word.transliteration}
-                              </p>
-                            )}
-                            <p dir="ltr" className="mt-0.5 type-micro truncate">
-                              {word.translation}
-                            </p>
-                            {wordAudioEnabled && word.audioUrl && (
-                              <span
-                                dir="ltr"
-                                className="mt-1 inline-flex items-center justify-center text-ink-muted"
+                            <TajweedText
+                              tajweedHtml={ayah.textTajweed}
+                              fallbackText={ayah.textUthmani}
+                            />
+                          </div>
+                        )}
+                        <div dir="rtl" className="flex flex-wrap gap-2.5 justify-start min-w-0 max-w-full">
+                          {ayah.words.map((word, idx) => {
+                            const speaking = Boolean(
+                              wordAudioEnabled &&
+                                word.audioUrl &&
+                                activeWordAudioUrl === word.audioUrl,
+                            );
+                            const canTapAudio = Boolean(effectiveWordAudioOnTap && word.audioUrl);
+                            const tokens = tajweedWords?.[idx];
+
+                            return (
+                              <button
+                                key={word.position}
+                                type="button"
+                                onClick={() =>
+                                  canTapAudio &&
+                                  audioController.playWordAudio(word.audioUrl!)
+                                }
+                                className={`px-3 py-2.5 rounded-[var(--ds-radius-control)] border text-center min-w-[78px] max-w-full transition-colors ${
+                                  canTapAudio ? 'cursor-pointer' : 'cursor-default'
+                                } ${
+                                  speaking
+                                    ? 'bg-accent/12 border-accent'
+                                    : 'bg-canvas border-hairline hover:border-accent/40'
+                                }`}
                               >
-                                <SpeakerHigh
-                                  className={`w-3 h-3 ${speaking ? 'text-accent' : ''}`}
-                                  weight={speaking ? 'fill' : 'regular'}
-                                />
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
+                                <p
+                                  className={`${arabicFontClass} elder-arabic leading-[1.95] text-ink whitespace-nowrap`}
+                                  style={{ fontSize: `${wordArabicSize}px` }}
+                                >
+                                  {script === 'tajweed' && tokens && tokens.length > 0 ? (
+                                    <TajweedWordTokens tokens={tokens} interactiveTooltips />
+                                  ) : script === 'indopak' ? (
+                                    word.arabicIndopak || word.arabicUthmani
+                                  ) : (
+                                    word.arabicUthmani
+                                  )}
+                                </p>
+                                {word.transliteration && (
+                                  <p dir="ltr" className="mt-1 type-micro font-medium text-accent truncate">
+                                    {word.transliteration}
+                                  </p>
+                                )}
+                                <p dir="ltr" className="mt-0.5 type-micro truncate">
+                                  {word.translation}
+                                </p>
+                                {canTapAudio && (
+                                  <span
+                                    dir="ltr"
+                                    className="mt-1 inline-flex items-center justify-center text-ink-muted"
+                                  >
+                                    <SpeakerHigh
+                                      className={`w-3 h-3 ${speaking ? 'text-accent' : ''}`}
+                                      weight={speaking ? 'fill' : 'regular'}
+                                    />
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })() : (
                     <div
                       dir="rtl"
                       className={`mt-5 text-right ${arabicFontClass} text-ink min-w-0 overflow-x-auto`}
@@ -404,6 +441,7 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                         ayah={ayah}
                         script={script}
                         wordAudioOnTap={effectiveWordAudioOnTap}
+                        wordAudioEnabled={wordAudioEnabled}
                         activeSelection={activeSelection}
                         activeWordAudioUrl={activeWordAudioUrl}
                         onSelectWord={onSelectWord}
@@ -411,10 +449,11 @@ export const QuranVerseListView: React.FC<QuranVerseListViewProps> = ({
                     </div>
                   )}
 
-                  {showTranslation && (
+                  {(showTranslation || showTransliteration) && (
                     <TranslationBlock
                       ayah={ayah}
                       fontSize={translationFontSize}
+                      showTranslation={showTranslation}
                       showTransliteration={showTransliteration}
                     />
                   )}

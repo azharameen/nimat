@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpenText, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { useOptionalChrome } from '../../context/ChromeContext';
 import { getJuzForMushafPage, getSurahStartPage, JUZ_METADATA, SURAHS } from '../../data/surahs';
-import { audioController } from '../../services/audioController';
 import { triggerNativeHaptic } from '../../services/nativePlatform';
 import { buildMushafPageMeta } from '../../services/mushafLayout';
 import {
@@ -21,7 +20,7 @@ import {
   stepWindowBack,
   stepWindowForward,
 } from '../../utils/mushafPagination';
-import type { AyahData, QuranBrowseMode, ReadingScript, WordData } from '../../types/app';
+import type { AyahData, QuranBrowseMode, ReadingScript } from '../../types/app';
 import {
   Button,
   NumberInput,
@@ -46,7 +45,9 @@ export interface MushafBookViewProps {
   arabicFontSize: number;
   translationFontSize: number;
   showTranslationInMushaf: boolean;
+  showTransliteration: boolean;
   wordAudioOnTap: boolean;
+  wordAudioEnabled: boolean;
   activeSelection: ActiveWordSelection | null;
   activeWordAudioUrl: string | null;
   activePlayingVerseKey: string | null;
@@ -71,7 +72,9 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
   arabicFontSize,
   translationFontSize,
   showTranslationInMushaf,
+  showTransliteration,
   wordAudioOnTap,
+  wordAudioEnabled,
   activeSelection,
   activeWordAudioUrl,
   activePlayingVerseKey,
@@ -263,33 +266,12 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
   }, [activeVisiblePage, onVisiblePageChange]);
 
   const arabicFontClass = script === 'indopak' ? 'font-indopak' : 'font-uthmani';
-  const minLineFont = Math.min(22, arabicFontSize);
-  const lineFontSize = `clamp(${minLineFont}px, 4.8vw, ${arabicFontSize}px)`;
+  const minLineFont = Math.min(arabicFontSize, Math.max(21, Math.round(arabicFontSize * 0.72)));
+  const lineFontSize = `clamp(${minLineFont}px, 5.2vw, ${arabicFontSize}px)`;
   const lineHeight = script === 'indopak' ? 2.35 : 1.98;
 
   // Adaptive container width scaling proportionally with arabicFontSize
   const adaptiveMaxWidth = computeAdaptiveMushafMaxWidth(arabicFontSize);
-
-  const handleWordClick = (e: React.MouseEvent, ayah: AyahData, word: WordData) => {
-    e.stopPropagation();
-    const isSame =
-      activeSelection?.verseKey === ayah.verseKey &&
-      activeSelection?.word.position === word.position;
-
-    if (isSame) {
-      if (wordAudioOnTap && word.audioUrl) {
-        audioController.playWordAudio(word.audioUrl);
-      } else {
-        onSelectWord(null);
-      }
-      return;
-    }
-
-    onSelectWord({ verseKey: ayah.verseKey, word });
-    if (wordAudioOnTap && word.audioUrl) {
-      audioController.playWordAudio(word.audioUrl);
-    }
-  };
 
   const handleJumpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -522,14 +504,15 @@ export const MushafBookView: React.FC<MushafBookViewProps> = ({
             lineHeight={lineHeight}
             translationFontSize={translationFontSize}
             showTranslationInMushaf={showTranslationInMushaf}
+            showTransliteration={showTransliteration}
             wordAudioOnTap={wordAudioOnTap}
+            wordAudioEnabled={wordAudioEnabled}
             activeSelection={activeSelection}
             activeWordAudioUrl={activeWordAudioUrl}
             activePlayingVerseKey={activePlayingVerseKey}
             onSelectWord={onSelectWord}
             onStudyAyah={onStudyAyah}
             onOpenSajdah={onOpenSajdah}
-            onWordClick={handleWordClick}
           />
         ))}
       </div>
