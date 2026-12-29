@@ -138,6 +138,7 @@ jobs:
       - name: Build production web bundle
         env:
           VITE_FIREBASE_APP_ENV: production
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_APP_VERSION: ${{ needs.prepare.outputs.version }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
@@ -235,37 +236,21 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NIMAT_VERSION_CODE: ${{ github.run_number }}
+          NIMAT_VERSION_NAME: ${{ needs.prepare.outputs.version }}
           TAG: ${{ needs.prepare.outputs.tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           umask 077
-          trap 'rm -f android/app/google-services.json android/app/upload-keystore.jks android/key.properties' EXIT
+          trap 'rm -f android/app/google-services.json android/app/upload-keystore.jks android/key.properties /tmp/release-keytool.txt' EXIT
 
           printf '%s' "$GOOGLE_SERVICES_B64" | tr -d '\r\n ' | base64 -d > android/app/google-services.json
           printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
             "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
 
-          node -e "
-            const fs = require('fs');
-            const cfg = JSON.parse(fs.readFileSync('android/app/google-services.json', 'utf8'));
-            const clients = Array.isArray(cfg.client) ? cfg.client : [];
-            const pkgs = clients.map((c) => c?.client_info?.android_client_info?.package_name).filter(Boolean);
-            const hasProd = pkgs.includes('com.ibdalabs.nimat');
-            const hasDebug = pkgs.includes('com.ibdalabs.nimat.debug');
-            const hasWebClient = clients.some((c) =>
-              Array.isArray(c?.oauth_client) && c.oauth_client.some((o) => o && o.client_type === 3)
-            );
-            console.log('google-services.json check:', { hasProd, hasDebug, hasWebClient });
-            if (!hasProd || !hasDebug) {
-              console.error('::error::google-services.json is missing com.ibdalabs.nimat or com.ibdalabs.nimat.debug client entry.');
-              process.exit(1);
-            }
-            if (!hasWebClient) {
-              console.error('::error::google-services.json has no Web OAuth client (client_type: 3) required for Credential Manager default_web_client_id.');
-              process.exit(1);
-            }
-          "
+          keytool -list -v -keystore android/app/upload-keystore.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" > /tmp/release-keytool.txt
+          npx tsx scripts/verify-android-signing.ts android/app/google-services.json /tmp/release-keytool.txt com.ibdalabs.nimat
 
           chmod +x android/gradlew
           (cd android && ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon)
@@ -291,7 +276,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: noor.al.huda.app
+          packageName: com.ibdalabs.nimat
           releaseFiles: ${{ steps.build_aab.outputs.aab_path }}
           track: internal
           status: completed

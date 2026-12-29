@@ -119,6 +119,7 @@ service cloud.firestore {
         && isOptionalBoundedMap(prefs, 'perPrayerAlerts', 5)
         && isOptionalBoundedMap(prefs, 'fardDutiesAlerts', 6)
         && isOptionalBoundedMap(prefs, 'reminderCategories', 12)
+        && (!('membershipStatus' in prefs) || (prefs.membershipStatus is string && prefs.membershipStatus in ['free', 'trial', 'preview', 'plus']))
         && (!('personalProfile' in prefs) || isValidPersonalProfileMap(prefs.personalProfile));
     }
 
@@ -1474,7 +1475,23 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().id == existing().id
           && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time;
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceName',
+            'platformTier',
+            'appVersion',
+            'syncTransport',
+            'pairingMode',
+            'connectionState',
+            'capabilities',
+            'syncCategories',
+            'revoked',
+            'lastSyncedAt',
+            'updatedAt',
+            'hostDeviceId',
+            'scheduleId',
+            'channelId'
+          ]);
 
         allow delete: if isValidId(userId)
           && isValidId(deviceId)

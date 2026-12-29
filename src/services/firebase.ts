@@ -6,6 +6,7 @@ import {
   type AppCheck,
 } from 'firebase/app-check';
 import {
+  deleteUser,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
@@ -21,9 +22,12 @@ import {
   startDesktopGoogleOAuthPkce,
 } from './nativePlatform';
 import {
+  collection,
+  deleteDoc,
   doc,
   enableNetwork,
   getDocFromServer,
+  getDocs,
   initializeFirestore,
 } from 'firebase/firestore';
 import defaultFirebaseConfig from '../../firebase-applet-config.json';
@@ -676,4 +680,67 @@ export async function signOutUser() {
     });
   }
   return firebaseSignOut(auth);
+}
+
+const DELETABLE_USER_SUBCOLLECTIONS = [
+  'bookmarks',
+  'hifzCards',
+  'notes',
+  'dhikrStats',
+  'errorLogs',
+  'pushTokens',
+  'devices',
+] as const;
+
+export interface DeleteAccountResult {
+  ok: boolean;
+  requiresRecentLogin?: boolean;
+  errorMessage?: string;
+}
+
+/**
+ * Deletes the signed-in user's single-owner Firestore documents and Firebase Auth account.
+ * Note: `aiUsage` is intentionally retained per firestore.rules (no client delete).
+ */
+export async function deleteCurrentUserAccountData(): Promise<DeleteAccountResult> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    return { ok: false, errorMessage: 'No signed-in account found.' };
+  }
+
+  const uid = currentUser.uid;
+  try {
+    for (const sub of DELETABLE_USER_SUBCOLLECTIONS) {
+      const snap = await getDocs(collection(db, 'users', uid, sub));
+      await Promise.all(snap.docs.map((entry) => deleteDoc(entry.ref)));
+    }
+    await deleteDoc(doc(db, 'users', uid)).catch(() => {
+      // Profile doc may already be absent
+    });
+    await deleteUser(currentUser);
+    if (isNativeCapacitor()) {
+      await FirebaseAuthentication.signOut().catch(() => {});
+    }
+    return { ok: true };
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+    if (code === 'auth/requires-recent-login') {
+      return {
+        ok: false,
+        requiresRecentLogin: true,
+        errorMessage:
+          'For security, please sign out and sign back in with Google, then try deleting your account again.',
+      };
+    }
+    return {
+      ok: false,
+      errorMessage:
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete your account right now. Please try again later.',
+    };
+  }
 }

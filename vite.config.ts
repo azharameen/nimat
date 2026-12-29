@@ -99,7 +99,13 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp,wav}'],
           globIgnores: ['src/assets/**', 'og-card.jpg'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/firebase-messaging-sw\.js$/, /^\/api\//],
+          navigateFallbackDenylist: [
+            /^\/firebase-messaging-sw\.js$/,
+            /^\/api\//,
+            /^\/privacy\.html$/,
+            /^\/terms\.html$/,
+            /^\/delete-account\.html$/,
+          ],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

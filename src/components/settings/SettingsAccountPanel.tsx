@@ -2,17 +2,20 @@ import React, { useEffect, useState } from 'react';
 import {
   Bell,
   DeviceMobile,
+  FileText,
   Heartbeat,
   LinkSimple,
   PaintBrush,
   ShieldCheck,
   SignIn,
   Sparkle,
+  Trash,
   UserCircle,
 } from '@phosphor-icons/react';
 import { useApp } from '../../context/AppContext';
 import { getThemeDefinition } from '../../data/themes';
 import { useEntitlements } from '../../hooks/useEntitlements';
+import { deleteCurrentUserAccountData } from '../../services/firebase';
 import {
   loadLocalHealthVault,
   subscribeLocalHealthVault,
@@ -21,6 +24,7 @@ import { sanitizePersonalProfile } from '../../utils/syncStateSanitizers';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import {
   Avatar,
+  BottomSheet,
   Button,
   CopyButton,
   InteractiveRow,
@@ -80,11 +84,25 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
   const [healthProvider, setHealthProvider] = useState(
     () => loadLocalHealthVault().connectedProvider,
   );
+  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   useEffect(() => {
     return subscribeLocalHealthVault(() => {
       setHealthProvider(loadLocalHealthVault().connectedProvider);
     });
   }, []);
+
+  const handleConfirmDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    const result = await deleteCurrentUserAccountData();
+    setIsDeletingAccount(false);
+    if (result.ok) {
+      setDeleteSheetOpen(false);
+      showToast('Your cloud account and synced data have been permanently deleted.');
+    } else {
+      showToast(result.errorMessage || 'Could not delete account. Please try again.');
+    }
+  };
   const healthProviderLabel =
     healthProvider === 'health_connect'
       ? 'Health Connect'
@@ -299,8 +317,76 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
               showToast(nextOptOut ? 'Diagnostics turned off' : 'Diagnostics enabled');
             }}
           />
+          <a
+            href="/privacy.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-3 min-h-[44px] px-4 py-3 text-left text-sm text-ink hover:bg-subtle/60 transition-colors border-t border-hairline"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <FileText className="w-4 h-4 text-accent shrink-0" weight="duotone" />
+              <span className="font-medium truncate">Privacy Policy</span>
+            </span>
+            <span className="type-micro text-ink-muted shrink-0">View</span>
+          </a>
+          <a
+            href="/terms.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-3 min-h-[44px] px-4 py-3 text-left text-sm text-ink hover:bg-subtle/60 transition-colors border-t border-hairline"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <FileText className="w-4 h-4 text-accent shrink-0" weight="duotone" />
+              <span className="font-medium truncate">Terms of Service</span>
+            </span>
+            <span className="type-micro text-ink-muted shrink-0">View</span>
+          </a>
+          {user && (
+            <InteractiveRow
+              variant="flush"
+              leading={<Trash className="w-4 h-4 text-danger" weight="duotone" />}
+              title="Delete Account &amp; Cloud Data"
+              subtitle="Permanently delete your synced account from Firebase"
+              showChevron
+              onClick={() => setDeleteSheetOpen(true)}
+            />
+          )}
         </RowList>
       </div>
+
+      <BottomSheet
+        open={deleteSheetOpen}
+        onClose={() => {
+          if (!isDeletingAccount) setDeleteSheetOpen(false);
+        }}
+        title="Delete Account?"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end w-full">
+            <Button
+              variant="secondary"
+              size="md"
+              disabled={isDeletingAccount}
+              onClick={() => setDeleteSheetOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              disabled={isDeletingAccount}
+              onClick={() => void handleConfirmDeleteAccount()}
+            >
+              {isDeletingAccount ? 'Deleting…' : 'Permanently Delete'}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-ink-muted leading-relaxed">
+          This permanently deletes your Firebase Authentication account and synced cloud data
+          (profile, bookmarks, Hifz cards, notes, Dhikr logs, push tokens, and linked devices).
+          Your local offline library stays on this device unless you clear app storage.
+        </p>
+      </BottomSheet>
     </div>
   );
 };

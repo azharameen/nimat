@@ -8,7 +8,7 @@
 - **Server Timestamp Integrity**: `createdAt` (on create) and `updatedAt` (on create and update) must equal `request.time`. On updates, `createdAt`, `uid`, `id`, and `ownerId` are strictly immutable. `errorLogs` are append-only (`allow update: if false`).
 - **Document ID Sanitization**: All single-document `get`, `create`, `update`, `delete` rules validate path IDs with `^[a-zA-Z0-9_\-]+$` (length `1..128`), and `dhikrStats/{dateKey}` enforces `^[0-9]{4}-[0-9]{2}-[0-9]{2}$`.
 - **Master Gate on Subcollections**: Creating any subcollection document requires the parent `/users/{userId}` profile document to exist (or be created atomically in the same batch via `existsAfter`), and updates lock `existing().ownerId == request.auth.uid`.
-- **Query-Safe List Rules**: Collection `list` rules on `/users/{userId}` are denied (prevents user enumeration). Subcollection `list` rules verify `isOwner(userId) && resource.data.ownerId == request.auth.uid`.
+- **Query-Safe List Rules**: Collection `list` rules on `/users/{userId}` are denied (prevents user enumeration). Subcollection `list` rules verify `isOwner(userId)` (path-scoped ownership so list queries succeed without extra filter requirements).
 - **Strict `/users/{userId}/aiUsage` Isolation**: Even administrators cannot read another user's `/users/{userId}/aiUsage/{dateKey}` counters.
 
 ## 2. Adversarial Test Matrix ("Dirty Dozen" + Telemetry/Push Payloads)

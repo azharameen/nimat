@@ -2,6 +2,22 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-29 — Google Play, CI/CD, Legal Pages & Firestore Hardening
+- **Public Legal & Account Deletion Pages (`public/privacy.html`, `public/terms.html`, `public/delete-account.html`, `vite.config.ts`)**:
+  - Added static, accessible, ad-free Privacy Policy (with explicit Health Connect, microphone, location, Firebase, and Gemini disclosures), Terms of Service (with non-fatwa & non-medical disclaimers), and Account Deletion instructions.
+  - Added all three HTML routes to Workbox `navigateFallbackDenylist` in `vite.config.ts` so they load directly outside the SPA fallback.
+- **In-App Legal Links & Self-Service Account Deletion (`src/services/firebase.ts`, `src/components/settings/SettingsAccountPanel.tsx`)**:
+  - Added `deleteCurrentUserAccountData()` (deletes user subcollections, `/users/{uid}`, and Firebase Auth user with `auth/requires-recent-login` handling).
+  - Added Privacy Policy / Terms links and a `BottomSheet`-confirmed **Delete Account & Cloud Data** row in `SettingsAccountPanel`.
+- **CI/CD & Android Release Hardening (`.github/workflows/release-multiplatform.yml`, `android/app/build.gradle`, `android/app/proguard-rules.pro`, `android/app/AndroidManifest.xml`, `android/app/src/main/res/xml/backup_rules.xml`, `android/app/src/main/res/xml/data_extraction_rules.xml`, `android/app/src/main/assets/capacitor.config.json`)**:
+  - Fixed Google Play upload `packageName` from `noor.al.huda.app` to `com.ibdalabs.nimat`.
+  - Passed `NIMAT_VERSION_CODE` and `NIMAT_VERSION_NAME` into `./gradlew :app:bundleRelease :app:assembleRelease`.
+  - Added `VITE_FIREBASE_APP_ID` to `web-pwa-release` and `scripts/verify-android-signing.ts` verification to `android-release`.
+  - Added explicit `targetSdkVersion`, R8/ProGuard keep rules for Capacitor/Health Connect/Wear/Firebase, Android backup exclusion rules, and synced `skipNativeAuth: true` in Android Capacitor config asset.
+- **Firestore Rules, Indexes & Spec Parity (`firestore.rules`, `firestore.indexes.standard.json`, `security_spec.md`)**:
+  - Constrained `preferences.membershipStatus` to `['free', 'trial', 'preview', 'plus']` and added `affectedKeys().hasOnly(...)` on `/users/{userId}/devices/{deviceId}` updates.
+  - Added `tv_pairings.expireAt` and `tv_pairing_codes.expireAt` TTL `fieldOverrides` to `firestore.indexes.standard.json` and aligned `security_spec.md` list-rule wording with `firestore.rules`.
+
 ## 2026-12-28 — Firestore `/users/{uid}` Write Permission & Sync Parity Fix
 - **Trial Window Immutability & Sync Merge (`src/utils/syncMergeHelpers.ts`, `tests/syncMergeHelpers.test.ts`)**:
   - Updated `mergePreferencesWithCloud` to preserve authoritative cloud `membershipTrialStartedAt` / `membershipTrialEndsAt` timestamps whenever present instead of overwriting them via `Math.max(local, cloud)` (which triggered `Missing or insufficient permissions` against `isTrialWindowImmutable` in `firestore.rules`).

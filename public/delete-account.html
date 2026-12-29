@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delete Account &amp; Data — Nimat - Live with Islam</title>
+    <meta
+      name="description"
+      content="How to delete your Nimat - Live with Islam account and associated cloud data."
+    />
+    <style>
+      :root {
+        --bg: #f7efdb;
+        --surface: #fdf9ef;
+        --ink: #1e2421;
+        --ink-muted: #525d57;
+        --accent: #0f5c45;
+        --accent-soft: #e6f2ed;
+        --danger: #9f2d2d;
+        --danger-soft: #fdeeee;
+        --border: #dfd3b5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 2rem 1rem 4rem;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 2rem 1.5rem;
+      }
+      @media (min-width: 640px) {
+        main {
+          padding: 2.5rem 2.75rem;
+        }
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 1.25rem;
+        margin-bottom: 1.75rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.75rem;
+        color: var(--accent);
+      }
+      .meta {
+        margin: 0.45rem 0 0;
+        color: var(--ink-muted);
+        font-size: 0.9rem;
+      }
+      h2 {
+        margin: 1.75rem 0 0.6rem;
+        font-size: 1.15rem;
+      }
+      ol,
+      ul {
+        padding-left: 1.35rem;
+      }
+      li {
+        margin-bottom: 0.45rem;
+        font-size: 0.96rem;
+      }
+      .notice {
+        background: var(--danger-soft);
+        border-left: 4px solid var(--danger);
+        padding: 0.9rem 1.1rem;
+        border-radius: 8px;
+        margin: 1.25rem 0;
+        font-size: 0.94rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      footer {
+        margin-top: 2.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.88rem;
+        color: var(--ink-muted);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        justify-content: space-between;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Delete Account &amp; Data</h1>
+        <p class="meta">
+          <strong>Nimat - Live with Islam</strong> (<code>com.ibdalabs.nimat</code>) · Ibda Labs
+        </p>
+      </header>
+
+      <div class="notice">
+        <strong>Permanent Action:</strong> Deleting your account permanently removes your Firebase
+        Authentication account and your synced cloud data. You may still continue using Nimat
+        offline in Guest Mode at any time.
+      </div>
+
+      <h2>Option 1 — Delete Directly Inside the App (Instant)</h2>
+      <ol>
+        <li>Open <strong>Nimat - Live with Islam</strong> and sign in to your Google account.</li>
+        <li>Go to <strong>Account &amp; Settings</strong>.</li>
+        <li>Under <strong>Membership, System &amp; Privacy</strong>, tap <strong>Delete Account</strong>.</li>
+        <li>Confirm deletion. Your profile, synced bookmarks, Hifz cards, notes, Dhikr logs, push tokens, linked devices, and Firebase Auth account are deleted immediately.</li>
+      </ol>
+
+      <h2>Option 2 — Request Deletion via Email</h2>
+      <p>
+        If you no longer have access to the app or encounter a recent-login requirement, email
+        <a href="mailto:azharameen52@gmail.com?subject=Nimat%20Account%20Deletion%20Request">
+          azharameen52@gmail.com
+        </a>
+        with the subject line <strong>“Nimat Account Deletion Request”</strong> from the Google
+        email address linked to your account (include your Account ID if available). We process
+        verified requests within <strong>7 business days</strong>.
+      </p>
+
+      <h2>What Gets Deleted</h2>
+      <ul>
+        <li>Firebase Authentication profile (email, display name, photo URL, UID).</li>
+        <li>Cloud Firestore user profile and subcollections: <code>bookmarks</code>, <code>hifzCards</code>, <code>notes</code>, <code>dhikrStats</code>, <code>errorLogs</code>, <code>pushTokens</code>, and <code>devices</code>.</li>
+      </ul>
+
+      <h2>What May Be Retained Briefly</h2>
+      <ul>
+        <li>
+          Daily monotonic AI usage counters (<code>aiUsage</code>) may be retained temporarily in
+          non-identifying quota logs for abuse prevention and security integrity.
+        </li>
+        <li>
+          Local device data (including 100% local Health Connect data) is cleared by clearing app
+          storage or uninstalling the app from your device.
+        </li>
+      </ul>
+
+      <footer>
+        <span>© 2026 Ibda Labs · Nimat - Live with Islam</span>
+        <span>
+          <a href="/privacy.html">Privacy Policy</a> ·
+          <a href="/terms.html">Terms of Service</a> ·
+          <a href="/">Back to App</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,21 +1,32 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Nimat - Live with Islam ProGuard / R8 Keep Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve line numbers and source file names for Firebase Crashlytics stack traces
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Capacitor core & @CapacitorPlugin bridge classes (invoked via reflection)
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod public void *(com.getcapacitor.PluginCall);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Nimat custom native plugins & receivers
+-keep class com.ibdalabs.nimat.NimatWearBridgePlugin { *; }
+-keep class com.ibdalabs.nimat.NimatAlertBridgePlugin { *; }
+-keep class com.ibdalabs.nimat.NimatHealthBridgePlugin { *; }
+-keep class com.ibdalabs.nimat.MasjidQuietRestoreReceiver { *; }
+-keep class com.ibdalabs.nimat.PermissionsRationaleActivity { *; }
+
+# AndroidX Health Connect client SDK
+-keep class androidx.health.connect.client.** { *; }
+-dontwarn androidx.health.connect.client.**
+
+# Google Play Services Wearable & Auth
+-keep class com.google.android.gms.wearable.** { *; }
+-keep class com.google.android.gms.common.** { *; }
+
+# Firebase Auth / Crashlytics / Messaging
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
