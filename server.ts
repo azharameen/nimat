@@ -6,6 +6,7 @@ import { ACTIVE_FIREBASE_SERVER_CONFIG } from './server/entitlementGuard.ts';
 import {
   corsMiddleware,
   securityHeadersMiddleware,
+  spaFallbackRateLimiter,
 } from './server/middleware/security.ts';
 import { registerAiRecitationRoutes } from './server/routes/aiRecitation.ts';
 import { registerAiScholarRoutes } from './server/routes/aiScholar.ts';
@@ -113,7 +114,7 @@ async function createServer() {
         },
       }),
     );
-    app.use((req, res, next) => {
+    app.use(spaFallbackRateLimiter, (req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         next();
         return;

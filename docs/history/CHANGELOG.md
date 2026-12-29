@@ -2,6 +2,11 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-29 — CodeQL Security Fixes (PR #21)
+- **SSRF & Biased RNG (`server/tvPairing.ts`)**: Added `buildSafeFirestoreDocUrl()` allowlist/segment validation and `origin === 'https://firestore.googleapis.com'` check across `iamGetDoc`/`iamSetDoc`/`iamDeleteDoc` (resolving 3 critical SSRF alerts), and switched pairing code generation to `crypto.randomInt`.
+- **Rate Limiting (`server/middleware/security.ts`, `server.ts`, `server/routes/healthAndAdmin.ts`, `server/tvPairing.ts`)**: Adopted `express-rate-limit` (`scholarRateLimiter`, `adminApiRateLimiter`, `tvApiRateLimiter`, `spaFallbackRateLimiter`) across API and SPA fallback routes.
+- **Sanitization & Link Hardening (`src/services/quranTextParser.ts`, `src/components/ui/ControlPrimitives.tsx`, `src/services/masjidQuietService.ts`)**: Added iterative `stripHtmlTagsSafe()` helper across all 11 tag-stripping sites, rejected protocol-relative `//` URLs in `sanitizeSafeHref()`, and rounded locally stored masjid geofence coordinates to ~110m precision.
+
 ## 2026-12-29 — Google Play, CI/CD, Legal Pages & Firestore Hardening
 - **Public Legal & Account Deletion Pages (`public/privacy.html`, `public/terms.html`, `public/delete-account.html`, `vite.config.ts`)**:
   - Added static, accessible, ad-free Privacy Policy (with explicit Health Connect, microphone, location, Firebase, and Gemini disclosures), Terms of Service (with non-fatwa & non-medical disclaimers), and Account Deletion instructions.

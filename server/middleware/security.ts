@@ -1,37 +1,42 @@
+import { rateLimit } from 'express-rate-limit';
 import type { NextFunction, Request, Response } from 'express';
 
-// Lightweight sliding-window per-IP rate limiter for AI endpoints
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 20;
-const rateBuckets = new Map<string, number[]>();
+export const scholarRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many requests in a short period. Please pause a minute and try again.',
+  },
+});
 
-export function scholarRateLimiter(req: Request, res: Response, next: NextFunction): void {
-  const now = Date.now();
-  const key = req.ip || req.socket.remoteAddress || 'unknown';
-  const existing = rateBuckets.get(key) ?? [];
-  const fresh = existing.filter((ts) => now - ts < RATE_WINDOW_MS);
+export const adminApiRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many admin requests. Please wait a minute and try again.',
+  },
+});
 
-  if (fresh.length >= RATE_MAX_REQUESTS) {
-    res.status(429).json({
-      error: 'Too many research questions in a short period. Please pause a minute and try again.',
-    });
-    return;
-  }
+export const tvApiRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many TV pairing requests. Please wait a minute and try again.',
+  },
+});
 
-  fresh.push(now);
-  rateBuckets.set(key, fresh);
-
-  // Prevent unbounded map growth under heavy traffic
-  if (rateBuckets.size > 1000) {
-    for (const [ip, timestamps] of rateBuckets.entries()) {
-      if (timestamps.every((ts) => now - ts >= RATE_WINDOW_MS)) {
-        rateBuckets.delete(ip);
-      }
-    }
-  }
-
-  next();
-}
+export const spaFallbackRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
 
 export function securityHeadersMiddleware(_req: Request, res: Response, next: NextFunction): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');

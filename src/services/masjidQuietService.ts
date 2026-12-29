@@ -158,7 +158,12 @@ export function saveMasjidVault(next: MasjidQuietVault): void {
 export function updateLastKnownMasjidCoords(latitude: number, longitude: number): void {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
   const vault = loadMasjidVault();
-  vault.lastKnownCoords = { latitude, longitude, updatedAtMs: Date.now() };
+  // Round to ~110m precision so exact GPS coordinates are never persisted in localStorage
+  vault.lastKnownCoords = {
+    latitude: Math.round(latitude * 1000) / 1000,
+    longitude: Math.round(longitude * 1000) / 1000,
+    updatedAtMs: Date.now(),
+  };
   saveMasjidVault(vault);
 }
 

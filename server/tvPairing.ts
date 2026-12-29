@@ -5,6 +5,7 @@ import {
   ACTIVE_FIREBASE_SERVER_CONFIG,
   verifyFirebaseIdToken,
 } from './entitlementGuard.ts';
+import { tvApiRateLimiter } from './middleware/security.ts';
 import type {
   PublicSharedDisplaySchedule,
   SharedDisplaySchedule,
@@ -28,10 +29,9 @@ const UNAMBIGUOUS_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // ===============================================================
 
 export function generateUnambiguousPairingCode(length = 6): string {
-  const bytes = crypto.randomBytes(length);
   let out = '';
   for (let i = 0; i < length; i++) {
-    out += UNAMBIGUOUS_CODE_CHARS[bytes[i] % UNAMBIGUOUS_CODE_CHARS.length];
+    out += UNAMBIGUOUS_CODE_CHARS[crypto.randomInt(0, UNAMBIGUOUS_CODE_CHARS.length)];
   }
   return out;
 }
@@ -352,15 +352,43 @@ function decodeFsValue(val: FsVal | undefined): unknown {
   return undefined;
 }
 
+const ALLOWED_IAM_COLLECTIONS = new Set([
+  'tv_pairings',
+  'tv_pairing_codes',
+  'tv_channels',
+  'shared_schedules',
+  'users',
+]);
+const SAFE_PATH_SEGMENT_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function buildSafeFirestoreDocUrl(docPath: string): URL {
+  const segments = docPath.split('/');
+  if (
+    segments.length < 2 ||
+    segments.length % 2 !== 0 ||
+    !ALLOWED_IAM_COLLECTIONS.has(segments[0]) ||
+    !segments.every((seg) => SAFE_PATH_SEGMENT_RE.test(seg))
+  ) {
+    throw new Error('Invalid Firestore document path');
+  }
+  const encodedPath = segments.map((seg) => encodeURIComponent(seg)).join('/');
+  const url = new URL(`${FIRESTORE_BASE}/${encodedPath}`);
+  if (url.origin !== 'https://firestore.googleapis.com') {
+    throw new Error('Unexpected Firestore origin');
+  }
+  return url;
+}
+
 async function iamGetDoc<T>(docPath: string): Promise<T | null> {
   const token = await getServerIamAccessToken();
-  const resp = await fetch(`${FIRESTORE_BASE}/${docPath}`, {
+  const safeUrl = buildSafeFirestoreDocUrl(docPath);
+  const resp = await fetch(safeUrl, {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
   });
   if (resp.status === 404) return null;
   if (!resp.ok) {
-    throw new Error(`Firestore IAM GET ${docPath} failed (${resp.status})`);
+    throw new Error(`Firestore IAM GET failed (${resp.status})`);
   }
   const json = (await resp.json()) as { fields?: Record<string, FsVal> };
   const out: Record<string, unknown> = {};
@@ -372,11 +400,12 @@ async function iamGetDoc<T>(docPath: string): Promise<T | null> {
 
 async function iamSetDoc(docPath: string, data: Record<string, unknown>): Promise<void> {
   const token = await getServerIamAccessToken();
+  const safeUrl = buildSafeFirestoreDocUrl(docPath);
   const fields: Record<string, FsVal> = {};
   for (const [k, v] of Object.entries(data)) {
     if (v !== undefined) fields[k] = encodeFsValue(v);
   }
-  const resp = await fetch(`${FIRESTORE_BASE}/${docPath}`, {
+  const resp = await fetch(safeUrl, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -386,19 +415,20 @@ async function iamSetDoc(docPath: string, data: Record<string, unknown>): Promis
     signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
   });
   if (!resp.ok) {
-    throw new Error(`Firestore IAM PATCH ${docPath} failed (${resp.status})`);
+    throw new Error(`Firestore IAM PATCH failed (${resp.status})`);
   }
 }
 
 async function iamDeleteDoc(docPath: string): Promise<void> {
   const token = await getServerIamAccessToken();
-  const resp = await fetch(`${FIRESTORE_BASE}/${docPath}`, {
+  const safeUrl = buildSafeFirestoreDocUrl(docPath);
+  const resp = await fetch(safeUrl, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
   });
   if (!resp.ok && resp.status !== 404) {
-    throw new Error(`Firestore IAM DELETE ${docPath} failed (${resp.status})`);
+    throw new Error(`Firestore IAM DELETE failed (${resp.status})`);
   }
 }
 
@@ -495,7 +525,7 @@ export function registerTvPairingRoutes(app: Express): void {
   });
 
   // 2. Authenticated Primary App claims a TV pairing code
-  app.post('/api/tv/pair/claim', async (req: Request, res: Response) => {
+  app.post('/api/tv/pair/claim', tvApiRateLimiter, async (req: Request, res: Response) => {
     const ip = getClientIp(req);
     if (!pairClaimIpLimiter.check(ip)) {
       res.status(429).json({ error: 'Too many claim attempts. Please wait a minute.' });
@@ -836,7 +866,7 @@ export function registerTvPairingRoutes(app: Express): void {
   });
 
   // 5. Primary user revokes a TV channel and removes the linked TV device
-  app.post('/api/tv/channel/revoke', async (req: Request, res: Response) => {
+  app.post('/api/tv/channel/revoke', tvApiRateLimiter, async (req: Request, res: Response) => {
     const verified = await verifyFirebaseIdToken(req.headers.authorization);
     if (!verified || !verified.emailVerified) {
       res.status(401).json({ error: 'Verified Firebase account required.' });

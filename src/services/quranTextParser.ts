@@ -114,6 +114,19 @@ export function decodeHtmlEntities(input: string): string {
 }
 
 /**
+ * Iteratively strips HTML tags so nested/malformed sequences cannot re-form a tag.
+ */
+function stripHtmlTagsSafe(input: string): string {
+  let out = input;
+  let prev: string;
+  do {
+    prev = out;
+    out = out.replace(/<[^>]*>/g, '');
+  } while (out !== prev);
+  return out.replace(/[<>]/g, '');
+}
+
+/**
  * Safely parses Quran.com's `text_uthmani_tajweed` into React-renderable tokens
  * with zero dangerouslySetInnerHTML. Handles both quoted and unquoted class attributes.
  */
@@ -129,11 +142,11 @@ export function parseTajweedMarkup(raw: string): TajweedToken[] {
 
   while ((match = regex.exec(cleaned)) !== null) {
     if (match.index > lastIndex) {
-      const plain = decodeHtmlEntities(cleaned.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''));
+      const plain = decodeHtmlEntities(stripHtmlTagsSafe(cleaned.slice(lastIndex, match.index)));
       if (plain) tokens.push({ text: plain, category: null });
     }
     const cls = match[1].toLowerCase();
-    const inner = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, ''));
+    const inner = decodeHtmlEntities(stripHtmlTagsSafe(match[2]));
     const mapped = TAJWEED_CLASS_MAP[cls];
     if (inner) {
       tokens.push({
@@ -146,7 +159,7 @@ export function parseTajweedMarkup(raw: string): TajweedToken[] {
   }
 
   if (lastIndex < cleaned.length) {
-    const tail = decodeHtmlEntities(cleaned.slice(lastIndex).replace(/<[^>]+>/g, ''));
+    const tail = decodeHtmlEntities(stripHtmlTagsSafe(cleaned.slice(lastIndex)));
     if (tail) tokens.push({ text: tail, category: null });
   }
 
@@ -286,17 +299,17 @@ export function parseTranslationWithFootnotes(raw: string): TranslationSegment[]
 
   while ((match = regex.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      const text = decodeHtmlEntities(raw.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''));
+      const text = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex, match.index)));
       if (text) segments.push({ kind: 'text', text });
     }
     const id = match[1];
-    const marker = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, '')).trim() || '*';
+    const marker = decodeHtmlEntities(stripHtmlTagsSafe(match[2])).trim() || '*';
     segments.push({ kind: 'footnote', id, marker });
     lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < raw.length) {
-    const tail = decodeHtmlEntities(raw.slice(lastIndex).replace(/<[^>]+>/g, ''));
+    const tail = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex)));
     if (tail) segments.push({ kind: 'text', text: tail });
   }
 
@@ -306,10 +319,7 @@ export function parseTranslationWithFootnotes(raw: string): TranslationSegment[]
 export function stripHtmlToPlainText(raw: string): string {
   if (!raw) return '';
   return decodeHtmlEntities(
-    raw
-      .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/\s+/g, ' '),
+    stripHtmlTagsSafe(raw.replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')).replace(/\s+/g, ' '),
   ).trim();
 }
 
@@ -318,10 +328,11 @@ export function stripHtmlToPlainText(raw: string): string {
  */
 export function parseHtmlToParagraphs(raw: string): string[] {
   if (!raw) return [];
-  const withBreaks = raw
-    .replace(/<\/(p|h1|h2|h3|h4|div|li|br)>/gi, '\n\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '');
+  const withBreaks = stripHtmlTagsSafe(
+    raw
+      .replace(/<\/(p|h1|h2|h3|h4|div|li|br)>/gi, '\n\n')
+      .replace(/<br\s*\/?>/gi, '\n'),
+  );
 
   return decodeHtmlEntities(withBreaks)
     .split(/\n{2,}/)
@@ -346,16 +357,16 @@ export function parseSearchHighlights(raw: string): HighlightSegment[] {
 
   while ((match = regex.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      const plain = decodeHtmlEntities(raw.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''));
+      const plain = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex, match.index)));
       if (plain) out.push({ text: plain, highlighted: false });
     }
-    const hit = decodeHtmlEntities(match[1].replace(/<[^>]+>/g, ''));
+    const hit = decodeHtmlEntities(stripHtmlTagsSafe(match[1]));
     if (hit) out.push({ text: hit, highlighted: true });
     lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < raw.length) {
-    const tail = decodeHtmlEntities(raw.slice(lastIndex).replace(/<[^>]+>/g, ''));
+    const tail = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex)));
     if (tail) out.push({ text: tail, highlighted: false });
   }
 

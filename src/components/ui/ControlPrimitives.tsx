@@ -178,7 +178,9 @@ export interface LinkButtonProps
 function sanitizeSafeHref(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '#';
-  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed;
+  if ((trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('#')) {
+    return trimmed;
+  }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
