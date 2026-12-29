@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useLocalStorageState } from '../hooks/useReusableLogic';
-import { useApp } from './AppContext';
+import { useNavigation } from './AppContext';
 
 interface ChromeContextValue {
   /** True when mobile top bar & bottom nav are hidden (scroll-down in reader or Focus Mode) */
@@ -25,7 +25,7 @@ interface ChromeContextValue {
 const ChromeContext = createContext<ChromeContextValue | null>(null);
 
 export const ChromeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { activeTab } = useApp();
+  const { activeTab } = useNavigation();
   const [chromeHidden, setChromeHidden] = useState(false);
   const [focusMode, setFocusModeState] = useState(false);
   const [hasFloatingReaderBar, setHasFloatingReaderBar] = useState(false);

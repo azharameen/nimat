@@ -1,20 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BookOpen,
-  Brain,
-  Copy,
-  FolderSimple,
-  Microphone,
-  PushPin,
-  Repeat,
-  ShareNetwork,
-  SidebarSimple,
-  Sparkle,
-} from '@phosphor-icons/react';
+import { SidebarSimple } from '@phosphor-icons/react';
 import { getJuzForMushafPage, JUZ_METADATA, RECITERS, SURAHS } from '../data/surahs';
 import { useApp } from '../context/AppContext';
 import { useChrome } from '../context/ChromeContext';
 import { useRemoteConfig } from '../context/RemoteConfigContext';
+import { useEscapeKey } from '../hooks/useDialogA11y';
+import { useClipboard, useScrollDirection } from '../hooks/useReusableLogic';
 import { audioController, type AudioPlaybackState } from '../services/audioController';
 import { logAppEvent } from '../services/firebaseTelemetry';
 import {
@@ -36,8 +27,6 @@ import {
   Button,
   IconButton,
   IlluminatedSurahBanner,
-  ListContainer,
-  ListItem,
   MasterDetailLayout,
   SkeletonCard,
   SurfaceCard,
@@ -49,6 +38,7 @@ import { DisplaySettingsDrawer } from './quran/DisplaySettingsDrawer';
 import { type ActiveWordSelection } from './quran/InteractiveArabicText';
 import { MushafBookView } from './quran/MushafBookView';
 import { PinCompareDrawer } from './quran/PinCompareDrawer';
+import { QuranAyahActionSheet } from './quran/QuranAyahActionSheet';
 import { QuranMultiAxisIndex } from './quran/QuranMultiAxisIndex';
 import { QuranReaderToolbar } from './quran/QuranReaderToolbar';
 import { QuranVerseListView } from './quran/QuranVerseListView';
@@ -132,6 +122,7 @@ export const QuranReader: React.FC = () => {
     targetQuranBrowse.ayahNumber ?? null,
   );
   const [pendingScrollVerseKey, setPendingScrollVerseKey] = useState<string | null>(null);
+  const hotkeyScrollTimerRef = useRef<number | null>(null);
 
   // Drawers & Sheets
   const [indexSheetOpen, setIndexSheetOpen] = useState<boolean>(false);
@@ -170,7 +161,6 @@ export const QuranReader: React.FC = () => {
   const mountedRef = useRef(true);
   const lastRecordedKeyRef = useRef<string>('');
   const recordedPagesSessionRef = useRef<Set<number>>(new Set());
-  const lastScrollYRef = useRef(0);
 
   const selectedSurahNum =
     browseMode.kind === 'surah'
@@ -202,42 +192,19 @@ export const QuranReader: React.FC = () => {
   }, [recordReadingMinutes]);
 
   // Dismiss open word popover on outside click or Escape
+  useEscapeKey(Boolean(activeWordSelection), () => setActiveWordSelection(null));
   useEffect(() => {
     if (!activeWordSelection) return;
     const dismiss = () => setActiveWordSelection(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveWordSelection(null);
-    };
     window.addEventListener('click', dismiss);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('click', dismiss);
-      window.removeEventListener('keydown', onKey);
-    };
+    return () => window.removeEventListener('click', dismiss);
   }, [activeWordSelection]);
 
   // Scroll-direction auto-hiding chrome on mobile viewports
-  useEffect(() => {
-    const handleScroll = () => {
-      if (focusMode) return;
-      if (window.innerWidth >= 768) {
-        setChromeHidden(false);
-        return;
-      }
-      const currentY = window.scrollY;
-      const delta = currentY - lastScrollYRef.current;
-      if (currentY < 72) {
-        setChromeHidden(false);
-      } else if (delta > 16 && currentY > 110) {
-        setChromeHidden(true);
-      } else if (delta < -14) {
-        setChromeHidden(false);
-      }
-      lastScrollYRef.current = currentY;
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [focusMode, setChromeHidden]);
+  useScrollDirection({
+    enabled: !focusMode,
+    onChangeHidden: setChromeHidden,
+  });
 
   // Sync external deep-link navigation (Surah:Ayah, Juz, Page)
   useEffect(() => {
@@ -689,7 +656,11 @@ export const QuranReader: React.FC = () => {
           setPageIndex(Math.max(0, Math.floor(nextIdx / VERSES_PER_PAGE)));
         }
         const targetKey = surahContent.ayahs[nextIdx].verseKey;
-        window.setTimeout(() => {
+        if (hotkeyScrollTimerRef.current !== null) {
+          window.clearTimeout(hotkeyScrollTimerRef.current);
+        }
+        hotkeyScrollTimerRef.current = window.setTimeout(() => {
+          hotkeyScrollTimerRef.current = null;
           document
             .querySelector<HTMLElement>(`[data-verse-key="${targetKey}"]`)
             ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -697,7 +668,13 @@ export const QuranReader: React.FC = () => {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (hotkeyScrollTimerRef.current !== null) {
+        window.clearTimeout(hotkeyScrollTimerRef.current);
+        hotkeyScrollTimerRef.current = null;
+      }
+    };
   }, [
     actionSheetAyah,
     audioState.isPlaying,
@@ -786,17 +763,19 @@ export const QuranReader: React.FC = () => {
     [surahContent],
   );
 
+  const { copy: copyAyahText } = useClipboard({
+    onError: () => showToast('Unable to copy to clipboard on this browser.'),
+  });
+
   const handleCopyAyah = async (ayah: AyahData) => {
     const sNum = ayah.surahNumber ?? selectedSurahNum;
     const sName = SURAHS.find((s) => s.number === sNum)?.englishName ?? surahMeta.englishName;
     const arabicText =
       preferences.script === 'indopak' ? ayah.textIndopak || ayah.textUthmani : ayah.textUthmani;
     const text = `${arabicText}\n\n"${ayah.translation}"\n— Surah ${sName} (${ayah.verseKey})`;
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyAyahText(text);
+    if (ok) {
       showToast(`Copied ${sName} (${ayah.verseKey})`);
-    } catch {
-      showToast('Unable to copy to clipboard on this browser.');
     }
   };
 
@@ -866,7 +845,7 @@ export const QuranReader: React.FC = () => {
             <div className="flex items-center justify-between pb-2.5 shrink-0">
               <div>
                 <h2 className="font-display text-base font-semibold text-ink">Quran Index</h2>
-                <p className="text-[11px] text-ink-muted tabular-nums">
+                <p className="type-micro">
                   {cachedSurahs.length} Surahs offline
                 </p>
               </div>
@@ -966,7 +945,9 @@ export const QuranReader: React.FC = () => {
               arabicFontSize={effectiveArabicFontSize}
               translationFontSize={effectiveTranslationFontSize}
               showTranslationInMushaf={preferences.showTranslationInMushaf}
+              showTransliteration={preferences.showTransliteration}
               wordAudioOnTap={effectiveWordAudioOnTap}
+              wordAudioEnabled={remoteConfig.wordAudioEnabled}
               activeSelection={activeWordSelection}
               activeWordAudioUrl={audioState.activeWordUrl}
               activePlayingVerseKey={audioState.isPlaying ? audioState.activeKey : null}
@@ -1124,6 +1105,7 @@ export const QuranReader: React.FC = () => {
         }
         onClose={() => setStudyAyahIndex(null)}
         script={preferences.script}
+        wordAudioEnabled={remoteConfig.wordAudioEnabled}
         activeWordAudioUrl={audioState.activeWordUrl}
         onCopyAyah={(ayah) => void handleCopyAyah(ayah)}
         onOpenFolderPicker={handleOpenFolderPickerForAyah}
@@ -1154,189 +1136,107 @@ export const QuranReader: React.FC = () => {
       <PinCompareDrawer open={pinDrawerOpen} onClose={() => setPinDrawerOpen(false)} />
 
       {/* Mobile Ayah Overflow Action Sheet */}
-      <BottomSheet
-        open={Boolean(actionSheetAyah)}
+      <QuranAyahActionSheet
+        ayah={actionSheetAyah}
+        surahMeta={surahMeta}
+        selectedSurahNum={selectedSurahNum}
+        script={preferences.script}
+        isVersePinned={isVersePinned}
         onClose={() => setActionSheetAyah(null)}
-        title={actionSheetAyah ? `Ayah ${actionSheetAyah.verseKey}` : 'Ayah Actions'}
-        subtitle={actionSheetAyah ? surahMeta.englishName : undefined}
-        footer={
-          <Button variant="secondary" fullWidth onClick={() => setActionSheetAyah(null)}>
-            Close
-          </Button>
-        }
-      >
-        {actionSheetAyah && (
-          <ListContainer>
-            <ListItem
-              leading={<Microphone className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-              title="Practice Recitation (AI Teacher)"
-              subtitle="Check Tajweed, Makharij & get spoken voice coaching"
-              onClick={() => {
-                const target = actionSheetAyah;
-                const sNum = target.surahNumber ?? selectedSurahNum;
-                const meta = SURAHS.find((s) => s.number === sNum) ?? surahMeta;
-                setActionSheetAyah(null);
-                audioController.stop();
-                openRecitationCoach({
-                  kind: 'quran',
-                  referenceKey: target.verseKey,
-                  referenceLabel: `Surah ${meta.englishName} · Ayah ${target.numberInSurah}`,
-                  subtitle: `${meta.arabicName} · ${meta.translation}`,
-                  arabic:
-                    preferences.script === 'indopak' && target.textIndopak
-                      ? target.textIndopak
-                      : target.textUthmani,
-                  translation: target.translation,
-                  transliteration: target.transliteration,
-                  audioUrl: target.audioUrl,
-                });
-              }}
-            />
-            <ListItem
-              leading={<BookOpen className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-              title="Study Ayah (Tafsir & Words)"
-              subtitle="Multi-scholar tafsir, word audio & notes"
-              onClick={() => {
-                const target = actionSheetAyah;
-                setActionSheetAyah(null);
-                openStudyForAyah(target, 'tafsir');
-              }}
-            />
-            <ListItem
-              leading={
-                <PushPin
-                  className="w-[18px] h-[18px] text-accent"
-                  weight={isVersePinned(actionSheetAyah.verseKey) ? 'fill' : 'regular'}
-                />
-              }
-              title={
-                isVersePinned(actionSheetAyah.verseKey)
-                  ? 'Unpin Verse'
-                  : 'Pin Verse to Compare'
-              }
-              subtitle="Keep handy in the Pinned side-by-side tray"
-              onClick={() => {
-                const sNum = actionSheetAyah.surahNumber ?? selectedSurahNum;
-                const sName =
-                  SURAHS.find((s) => s.number === sNum)?.englishName ?? surahMeta.englishName;
-                togglePinVerse({
-                  verseKey: actionSheetAyah.verseKey,
-                  surahNumber: sNum,
-                  ayahNumber: actionSheetAyah.numberInSurah,
-                  surahName: sName,
-                  arabic: actionSheetAyah.textUthmani,
-                  translation: actionSheetAyah.translation,
-                });
-                setActionSheetAyah(null);
-              }}
-            />
-            <ListItem
-              leading={<FolderSimple className="w-[18px] h-[18px] text-gold" weight="duotone" />}
-              title="Organize into Bookmark Folder"
-              subtitle="Save and file under a custom collection"
-              onClick={() => {
-                const target = actionSheetAyah;
-                setActionSheetAyah(null);
-                handleOpenFolderPickerForAyah(target);
-              }}
-            />
-            <ListItem
-              leading={<Brain className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-              title="Add to Hifz Studio"
-              subtitle="Add to spaced-repetition memorization deck"
-              onClick={() => {
-                const sNum = actionSheetAyah.surahNumber ?? selectedSurahNum;
-                const sName =
-                  SURAHS.find((s) => s.number === sNum)?.englishName ?? surahMeta.englishName;
-                addToHifz({
-                  id: `quran_${actionSheetAyah.verseKey}`,
-                  type: 'quran',
-                  referenceKey: actionSheetAyah.verseKey,
-                  title: `${sName} · Ayah ${actionSheetAyah.numberInSurah}`,
-                  arabic: actionSheetAyah.textUthmani,
-                  textTajweed: actionSheetAyah.textTajweed,
-                  translation: actionSheetAyah.translation,
-                  audioUrl: actionSheetAyah.audioUrl,
-                  surahNumber: sNum,
-                  ayahNumber: actionSheetAyah.numberInSurah,
-                });
-                setActionSheetAyah(null);
-              }}
-            />
-            <ListItem
-              leading={<Repeat className="w-[18px] h-[18px] text-accent" />}
-              title="Loop From This Ayah"
-              subtitle="Configure verse-range repeat for Hifz"
-              onClick={() => {
-                const foundIdx = surahContent?.ayahs.findIndex(
-                  (a) => a.verseKey === actionSheetAyah.verseKey,
-                );
-                const startOneBased =
-                  foundIdx !== undefined && foundIdx >= 0
-                    ? foundIdx + 1
-                    : actionSheetAyah.numberInSurah;
-                setRangeConfig((prev) => ({
-                  ...prev,
-                  enabled: true,
-                  fromAyah: startOneBased,
-                  toAyah: Math.min(surahContent?.ayahs.length ?? startOneBased, startOneBased + 4),
-                }));
-                setActionSheetAyah(null);
-                setRepeatSheetOpen(true);
-              }}
-            />
-            <ListItem
-              leading={<Sparkle className="w-[18px] h-[18px] text-accent" weight="duotone" />}
-              title="Ask AI Scholar"
-              subtitle="Explore tafsir, Arabic roots & authentic Hadiths"
-              onClick={() => {
-                const target = actionSheetAyah;
-                const sNum = target.surahNumber ?? selectedSurahNum;
-                const sName =
-                  SURAHS.find((s) => s.number === sNum)?.englishName ?? surahMeta.englishName;
-                setActionSheetAyah(null);
-                askScholarWithContext(
-                  `Please share the classical tafsir, historical context, related authentic Hadiths, and practical reflection for Surah ${sName} (${target.verseKey}).`,
-                  `${target.verseKey} — ${target.textUthmani}\nTranslation: ${target.translation}`,
-                  `Surah ${sName} ${target.verseKey}`,
-                );
-              }}
-            />
-            <ListItem
-              leading={<ShareNetwork className="w-[18px] h-[18px] text-accent" />}
-              title="Share Reflection Card"
-              subtitle="Export calligraphy card image or text"
-              onClick={() => {
-                const target = actionSheetAyah;
-                const sNum = target.surahNumber ?? selectedSurahNum;
-                const sName =
-                  SURAHS.find((s) => s.number === sNum)?.englishName ?? surahMeta.englishName;
-                setActionSheetAyah(null);
-                openShareCard({
-                  kind: 'quran',
-                  arabic:
-                    preferences.script === 'indopak'
-                      ? target.textIndopak || target.textUthmani
-                      : target.textUthmani,
-                  translation: target.translation,
-                  citation: `Surah ${sName} (${target.verseKey})`,
-                  subtitle: `Juz ${target.juz ?? surahMeta.juzStart}`,
-                });
-              }}
-            />
-            <ListItem
-              leading={<Copy className="w-[18px] h-[18px] text-ink-muted" />}
-              title="Copy Verse & Translation"
-              subtitle="Copy formatted Arabic and English text"
-              onClick={() => {
-                const target = actionSheetAyah;
-                setActionSheetAyah(null);
-                void handleCopyAyah(target);
-              }}
-            />
-          </ListContainer>
-        )}
-      </BottomSheet>
+        onPracticeRecitation={(target, meta) => {
+          setActionSheetAyah(null);
+          audioController.stop();
+          openRecitationCoach({
+            kind: 'quran',
+            referenceKey: target.verseKey,
+            referenceLabel: `Surah ${meta.englishName} · Ayah ${target.numberInSurah}`,
+            subtitle: `${meta.arabicName} · ${meta.translation}`,
+            arabic:
+              preferences.script === 'indopak' && target.textIndopak
+                ? target.textIndopak
+                : target.textUthmani,
+            translation: target.translation,
+            transliteration: target.transliteration,
+            audioUrl: target.audioUrl,
+          });
+        }}
+        onStudyAyah={(target) => {
+          setActionSheetAyah(null);
+          openStudyForAyah(target, 'tafsir');
+        }}
+        onTogglePin={(target, sNum, sName) => {
+          togglePinVerse({
+            verseKey: target.verseKey,
+            surahNumber: sNum,
+            ayahNumber: target.numberInSurah,
+            surahName: sName,
+            arabic: target.textUthmani,
+            translation: target.translation,
+          });
+          setActionSheetAyah(null);
+        }}
+        onOpenFolderPicker={(target) => {
+          setActionSheetAyah(null);
+          handleOpenFolderPickerForAyah(target);
+        }}
+        onAddToHifz={(target, sNum, sName) => {
+          addToHifz({
+            id: `quran_${target.verseKey}`,
+            type: 'quran',
+            referenceKey: target.verseKey,
+            title: `${sName} · Ayah ${target.numberInSurah}`,
+            arabic: target.textUthmani,
+            textTajweed: target.textTajweed,
+            translation: target.translation,
+            audioUrl: target.audioUrl,
+            surahNumber: sNum,
+            ayahNumber: target.numberInSurah,
+          });
+          setActionSheetAyah(null);
+        }}
+        onLoopFromAyah={(target) => {
+          const foundIdx = surahContent?.ayahs.findIndex(
+            (a) => a.verseKey === target.verseKey,
+          );
+          const startOneBased =
+            foundIdx !== undefined && foundIdx >= 0
+              ? foundIdx + 1
+              : target.numberInSurah;
+          setRangeConfig((prev) => ({
+            ...prev,
+            enabled: true,
+            fromAyah: startOneBased,
+            toAyah: Math.min(surahContent?.ayahs.length ?? startOneBased, startOneBased + 4),
+          }));
+          setActionSheetAyah(null);
+          setRepeatSheetOpen(true);
+        }}
+        onAskScholar={(target, sName) => {
+          setActionSheetAyah(null);
+          askScholarWithContext(
+            `Please share the classical tafsir, historical context, related authentic Hadiths, and practical reflection for Surah ${sName} (${target.verseKey}).`,
+            `${target.verseKey} — ${target.textUthmani}\nTranslation: ${target.translation}`,
+            `Surah ${sName} ${target.verseKey}`,
+          );
+        }}
+        onShareCard={(target, sName) => {
+          setActionSheetAyah(null);
+          openShareCard({
+            kind: 'quran',
+            arabic:
+              preferences.script === 'indopak'
+                ? target.textIndopak || target.textUthmani
+                : target.textUthmani,
+            translation: target.translation,
+            citation: `Surah ${sName} (${target.verseKey})`,
+            subtitle: `Juz ${target.juz ?? surahMeta.juzStart}`,
+          });
+        }}
+        onCopyAyah={(target) => {
+          setActionSheetAyah(null);
+          void handleCopyAyah(target);
+        }}
+      />
 
       {/* Shared Bookmark Folder Picker Sheet */}
       <BookmarkFolderSheet

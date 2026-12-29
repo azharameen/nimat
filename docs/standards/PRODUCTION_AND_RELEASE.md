@@ -29,12 +29,17 @@ Canonical template: `.env.example` (never commit real secrets).
 See [ADR-0016](../decisions/0016-single-project-nimat-ai-dual-app-release.md).
 - **Development (AI Studio default)**: Uses `firebase-applet-config.json` (AI Studio dev web app `…a740fe`, Firestore DB `ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438`) and `firebase.json` + `firestore.indexes.json`.
 - **Production (`nimat-web` on Firebase App Hosting)**: Uses `apphosting.yaml` (`BUILD` scope for public `VITE_FIREBASE_*` vars including `nimat-web`'s `VITE_FIREBASE_APP_ID`; `RUNTIME` scope for `FIREBASE_PROJECT_ID=nimat-ai`, `FIREBASE_DATABASE_ID=(default)`, and `GEMINI_API_KEY` secret). Default domain is `https://<backend-id>--nimat-ai.<region>.hosted.app` (custom domain with free SSL can be connected in App Hosting).
-- **GitHub Branching & CI/CD (`.github/workflows/deploy-prod.yml`)**:
-  - **`develop` (default branch)**: Runs unit tests, TypeScript check, Firestore rules lint, and build verification only (no deploy).
-  - **`main` (protected production branch)**: Merging a PR from `develop` → `main` runs CI checks, deploys shared `firestore.rules` + `firestore.indexes.standard.json` to `nimat-ai` `(default)` via `FIREBASE_SERVICE_ACCOUNT_PROD` (GitHub Environment `production`), and triggers the connected Firebase App Hosting rollout.
+- **GitHub Branching & CI/CD (`ci-dev.yml` + `deploy-prod.yml` + `release-multiplatform.yml`)**:
+  - **`main` (default dev branch)**: Matches AI Studio GitHub sync; runs CI verification and publishes **\$0-cost** rolling **`dev-latest` GitHub Pre-release** builds (Web/PWA Dev archive, Android `.debug` APK via Firebase App Distribution + `dev-latest`, and Windows/macOS/Linux Tauri Dev installers) — never deploys Cloud Run on `main`.
+  - **`release` (protected production branch)**: Merging a PR from `main` → `release` runs CI checks, deploys shared `firestore.rules` + `firestore.indexes.standard.json` to `nimat-ai` `(default)` via `FIREBASE_SERVICE_ACCOUNT_PROD` (GitHub Environment `production`), tags `vX.Y.Z`, triggers Firebase App Hosting, and runs `release-multiplatform.yml`.
 - **Android Builds (Capacitor)**:
   - Debug (dev DB): `npm run build:mobile:debug`
   - Release (`(default)` prod DB): `VITE_FIREBASE_APP_ID=1:678270213339:web:<NIMAT_WEB_APP_ID> npm run build:mobile:release`
+- **Multi-Platform Release Links & Artifacts (`platformsCatalog.ts` + `release-multiplatform.yml`)**:
+  - **Web / PWA**: `https://nimat-678270213339.asia-southeast1.run.app` (plus `nimat-web-<tag>.tar.gz` + `.sha256` on GitHub Releases)
+  - **Android (`com.ibdalabs.nimat`)**: Signed `nimat-android-<tag>.apk` + `.aab` + `.sha256` at `https://github.com/azharameen/nimat/releases/latest` (and Google Play Internal Track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is set)
+  - **Desktop (Windows `.msi`/`.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`)**: Tauri v2 installers at `https://github.com/azharameen/nimat/releases/latest`
+  - **iOS, Watch & TV**: Kept `coming_soon` until App Store / TestFlight signing and Phase 4 Watch/TV builds are live
 
 ## 2. Production Runtime & Caching
 
@@ -64,8 +69,9 @@ Control live behavior without redeploying via Firestore documents managed in the
 - [ ] Verify signed-in AI flows handle `401`, `403`, `429`, `503`, and offline gracefully
 - [ ] Update `docs/history/CHANGELOG.md` and any affected guides/ADRs
 
-### Capacitor Mobile Builds (`noor.al.huda.app`)
-- [ ] Confirm `capacitor.config.json` `webDir` points to `dist`
+### Capacitor Mobile Builds (`com.ibdalabs.nimat`)
+- [ ] Confirm `capacitor.config.json` `appId` is `com.ibdalabs.nimat` and `webDir` points to `dist`
+- [ ] Configure `VITE_API_BASE_URL` (for native cross-origin `/api/*` calls) and `ALLOWED_ORIGINS` on the Express backend
 - [ ] Run `npm run build` followed by `npm run build:capacitor` / `npm run build:native`
 - [ ] Re-verify geolocation, microphone permissions, and Qibla compass behavior on real Android/iOS devices
 - [ ] Verify Firebase mobile configuration (`scripts/build-mobile-firebase.ts`) matches target environment
@@ -92,3 +98,8 @@ Control live behavior without redeploying via Firestore documents managed in the
 - Keep heavy tabs lazy-loaded and vendor chunks split in `vite.config.ts`.
 - Pre-index calendar and list lookups in `Map`/`Set` instead of scanning arrays per render cell.
 - Incrementally decompose 1,000+ line modules tracked in `docs/history/TECH_DEBT_AND_ROADMAP.md` before adding major new sub-features.
+
+
+## Firestore TTL Policy Setup (`tv_pairings` & `tv_pairing_codes`)
+- **Automated CLI**: Run `./scripts/setup-firestore-ttl.sh` (uses `gcloud firestore fields ttls update expireAt --collection-group=<col> --enable-ttl` across both `ai-studio-nimat-d4f7af00-2e1d-4d9e-b874-5650d2770438` and `(default)`).
+- **Firebase Console UI**: **Build → Firestore Database → Indexes tab → TTL (Time-to-live) sub-tab → Create policy** on `tv_pairings` (`expireAt`) and `tv_pairing_codes` (`expireAt`).

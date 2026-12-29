@@ -5,9 +5,9 @@
  *   - debug (default): connects to the dev Firestore database (safe for QA)
  *   - release:         connects to the production `(default)` Firestore database
  *
- * Usage:
+ * Usage (appId: com.ibdalabs.nimat):
  *   tsx scripts/build-mobile-firebase.ts --mode=debug
- *   VITE_FIREBASE_APP_ID=<nimat-web-app-id> tsx scripts/build-mobile-firebase.ts --mode=release
+ *   VITE_FIREBASE_APP_ID=<nimat-web-app-id> VITE_API_BASE_URL=https://api.nimat.app tsx scripts/build-mobile-firebase.ts --mode=release
  */
 
 import { execSync } from 'node:child_process';
@@ -62,20 +62,30 @@ const targetDatabaseId = isRelease
 
 const targetAppEnv = isRelease ? 'production' : 'development';
 const targetAppId = process.env.VITE_FIREBASE_APP_ID?.trim() || '';
+const targetApiBaseUrl = process.env.VITE_API_BASE_URL?.trim() || '';
+const targetAppVersion = process.env.VITE_APP_VERSION?.trim() || '';
 
 console.log('🕌 [Nimat Mobile Pipeline]: Starting build & Firebase App Distribution...');
 console.log(`   Mode:     ${mode.toUpperCase()} (${targetAppEnv})`);
 console.log(`   Project:  ${projectId}`);
-console.log(`   Database: ${targetDatabaseId}\n`);
+console.log(`   Database: ${targetDatabaseId}`);
+console.log(`   API Base: ${targetApiBaseUrl || '(relative / unset)'}`);
+console.log(`   Version:  ${targetAppVersion || '(package.json default)'}\n`);
 
 if (isRelease && !targetAppId) {
   console.error(
     '❌ Release build aborted: VITE_FIREBASE_APP_ID is required for release builds so production never reuses the AI Studio dev web app ID.',
   );
   console.error(
-    '   Example: VITE_FIREBASE_APP_ID=1:678270213339:web:<NIMAT_WEB_APP_ID> npm run build:mobile:release',
+    '   Example (com.ibdalabs.nimat): VITE_FIREBASE_APP_ID=1:678270213339:web:<NIMAT_WEB_APP_ID> npm run build:mobile:release',
   );
   process.exit(1);
+}
+
+if (!targetApiBaseUrl) {
+  console.warn(
+    '⚠️  Warning: VITE_API_BASE_URL is empty. Native mobile builds (com.ibdalabs.nimat) should set VITE_API_BASE_URL to reach /api/ai/* endpoints.\n',
+  );
 }
 
 const buildEnv: NodeJS.ProcessEnv = {
@@ -84,6 +94,8 @@ const buildEnv: NodeJS.ProcessEnv = {
   VITE_FIREBASE_PROJECT_ID: projectId,
   VITE_FIREBASE_DATABASE_ID: targetDatabaseId,
   ...(targetAppId ? { VITE_FIREBASE_APP_ID: targetAppId } : {}),
+  ...(targetApiBaseUrl ? { VITE_API_BASE_URL: targetApiBaseUrl } : {}),
+  ...(targetAppVersion ? { VITE_APP_VERSION: targetAppVersion } : {}),
 };
 
 try {

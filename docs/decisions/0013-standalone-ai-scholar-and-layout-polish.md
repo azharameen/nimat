@@ -1,6 +1,6 @@
 # ADR-0013: Standalone Full-Screen AI Scholar, Scroll Restoration & Edge-Aware Plain-English Tooltips
 
-- **Status**: Accepted (refines [ADR-0012](0012-standalone-quran-hadith-and-hub-overview.md))
+- **Status**: Superseded by [ADR-0017](0017-in-shell-account-settings-and-ai-scholar.md) (originally refined [ADR-0012](0012-standalone-quran-hadith-and-hub-overview.md))
 - **Date**: 2026-12-19
 - **Area**: Product / Architecture / UX
 

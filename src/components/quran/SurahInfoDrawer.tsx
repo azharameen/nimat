@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { REVELATION_ORDER, SURAHS } from '../../data/surahs';
 import { fetchSurahInfo } from '../../services/quranApi';
 import type { SurahInfoData } from '../../types/app';
-import { BottomSheet, Button } from '../ui';
+import { BottomSheet, Button, SkeletonLines, SurfaceCard } from '../ui';
 
 export const SurahInfoDrawer: React.FC<{
   surahNumber: number | null;
@@ -55,31 +55,27 @@ export const SurahInfoDrawer: React.FC<{
       {meta && (
         <div className="space-y-5">
           {/* Structured Metadata Grid (Single-Level Surface) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 border border-hairline rounded-[var(--ds-radius-card)] bg-surface overflow-hidden">
+          <SurfaceCard padding="none" className="grid grid-cols-2 sm:grid-cols-4 overflow-hidden">
             <div className="p-3.5 border-b sm:border-b-0 border-r border-hairline">
-              <p className="text-[11px] text-ink-muted">Revelation</p>
+              <p className="type-micro">Revelation</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{meta.revelationType}</p>
             </div>
             <div className="p-3.5 border-b sm:border-b-0 sm:border-r border-hairline">
-              <p className="text-[11px] text-ink-muted">Order Revealed</p>
+              <p className="type-micro">Order Revealed</p>
               <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">#{revOrder} of 114</p>
             </div>
             <div className="p-3.5 border-r border-hairline">
-              <p className="text-[11px] text-ink-muted">Verses</p>
+              <p className="type-micro">Verses</p>
               <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">{meta.ayahCount}</p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] text-ink-muted">Starts in</p>
+              <p className="type-micro">Starts in</p>
               <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">Juz {meta.juzStart}</p>
             </div>
-          </div>
+          </SurfaceCard>
 
           {loading ? (
-            <div className="space-y-3 py-2">
-              <div className="h-4 w-5/6 rounded bg-subtle animate-pulse" />
-              <div className="h-4 w-full rounded bg-subtle animate-pulse" />
-              <div className="h-4 w-4/5 rounded bg-subtle animate-pulse" />
-            </div>
+            <SkeletonLines lines={3} />
           ) : info ? (
             <div className="space-y-4">
               {info.shortText && (

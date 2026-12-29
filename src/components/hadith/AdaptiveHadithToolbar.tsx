@@ -12,7 +12,7 @@ import {
   Pause,
 } from '@phosphor-icons/react';
 import type { BookmarkFolder, HadithItem, ReflectionNote } from '../../types/app';
-import { AdaptiveActionToolbar, type ToolbarAction } from '../ui/AdaptiveActionToolbar';
+import { AdaptiveActionToolbar, type ToolbarAction } from '../ui';
 
 export interface AdaptiveHadithToolbarProps {
   hadith: HadithItem;

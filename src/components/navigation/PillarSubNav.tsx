@@ -16,6 +16,30 @@ export type HubPracticeTab = 'hifz' | 'tutor';
 const BACK_BUTTON_CLASS =
   'min-h-[40px] px-2.5 sm:px-3 rounded-[var(--ds-radius-control)] border border-hairline bg-canvas text-xs font-medium text-ink-muted hover:text-ink hover:border-hairline-strong flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]';
 
+const SUBNAV_BAR_CLASS =
+  'mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0';
+
+function handleTabListKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+  const buttons = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'),
+  );
+  if (buttons.length === 0) return;
+  const currentIdx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (currentIdx === -1) return;
+
+  let nextIdx: number | null = null;
+  if (event.key === 'ArrowRight') nextIdx = (currentIdx + 1) % buttons.length;
+  else if (event.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + buttons.length) % buttons.length;
+  else if (event.key === 'Home') nextIdx = 0;
+  else if (event.key === 'End') nextIdx = buttons.length - 1;
+
+  if (nextIdx !== null) {
+    event.preventDefault();
+    buttons[nextIdx].focus();
+    buttons[nextIdx].click();
+  }
+}
+
 export interface HubStudyBarProps {
   active: HubStudyTab;
   onBackToHub: () => void;
@@ -49,7 +73,7 @@ const STUDY_ITEMS: ReadonlyArray<{
   {
     id: 'scholar',
     label: 'AI Scholar',
-    tooltip: 'Open full-screen AI Scholar (Islamic Q&A)',
+    tooltip: 'Open AI Scholar (Islamic Q&A)',
     icon: Sparkle,
   },
 ];
@@ -62,7 +86,8 @@ export const HubStudyBar: React.FC<HubStudyBarProps> = ({
   <div
     role="tablist"
     aria-label="Hub Study sections"
-    className="mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0"
+    onKeyDown={handleTabListKeyDown}
+    className={SUBNAV_BAR_CLASS}
   >
     <Tooltip content="Back to Hub overview" side="bottom">
       <button
@@ -85,8 +110,9 @@ export const HubStudyBar: React.FC<HubStudyBarProps> = ({
             type="button"
             role="tab"
             aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => onSelect(item.id)}
-            className={`w-full min-h-[40px] px-2.5 sm:px-3.5 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] ${
+            className={`w-full min-h-[40px] px-2.5 sm:px-3.5 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
                 ? 'bg-accent text-accent-ink'
                 : 'text-ink-muted hover:bg-subtle hover:text-ink'
@@ -137,7 +163,8 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
   <div
     role="tablist"
     aria-label="Hub Practice sections"
-    className="mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0"
+    onKeyDown={handleTabListKeyDown}
+    className={SUBNAV_BAR_CLASS}
   >
     <Tooltip content="Back to Hub overview" side="bottom">
       <button
@@ -164,8 +191,9 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
             type="button"
             role="tab"
             aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => onSelect(item.id)}
-            className={`w-full min-h-[40px] px-3 sm:px-4 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] ${
+            className={`w-full min-h-[40px] px-3 sm:px-4 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
                 ? 'bg-accent text-accent-ink'
                 : 'text-ink-muted hover:bg-subtle hover:text-ink'
@@ -175,7 +203,7 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
             <span>{item.label}</span>
             {item.id === 'hifz' && dueHifzCount > 0 && (
               <span
-                className={`text-[10px] font-semibold tabular-nums ${
+                className={`type-micro text-inherit font-semibold tabular-nums ${
                   isActive ? 'text-accent-ink/90' : 'text-accent'
                 }`}
               >

@@ -44,7 +44,7 @@ export const SajdahGuidanceSheet: React.FC<SajdahGuidanceSheetProps> = ({
     >
       <div className="space-y-4">
         {/* Ruling & Context Card */}
-        <SurfaceCard padding="md" className="bg-subtle/40 border-hairline space-y-2">
+        <SurfaceCard tone="custom" padding="md" className="bg-subtle/40 border border-hairline space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-accent">{sajdah.ruling}</span>
             <span className="text-ink-muted tabular-nums">Verse {sajdah.verseKey}</span>
@@ -70,7 +70,7 @@ export const SajdahGuidanceSheet: React.FC<SajdahGuidanceSheetProps> = ({
         </div>
 
         {/* Prophetic Dua Card */}
-        <SurfaceCard padding="md" className="border-gold/30 bg-gold/5 space-y-3">
+        <SurfaceCard tone="custom" padding="md" className="border border-gold/30 bg-gold/5 space-y-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-gold">
             <Sparkle className="w-4 h-4" weight="fill" />
             <span>Recommended Prostration Supplication</span>

@@ -32,7 +32,7 @@ const SingleTranslationView: React.FC<{
   return (
     <div className="space-y-1.5">
       {showAttribution && (
-        <p className="text-[11px] font-medium text-ink-muted">
+        <p className="type-micro font-medium">
           {translation.name} · {translation.language}
         </p>
       )}
@@ -52,7 +52,7 @@ const SingleTranslationView: React.FC<{
                 type="button"
                 onClick={() => void handleToggleFootnote(seg.id)}
                 aria-expanded={openFootnoteId === seg.id}
-                className={`px-1 py-0.5 rounded text-[10px] font-semibold tabular-nums transition-colors ${
+                className={`px-1 py-0.5 rounded type-micro text-inherit font-semibold tabular-nums transition-colors ${
                   openFootnoteId === seg.id
                     ? 'bg-accent text-accent-ink'
                     : 'bg-subtle text-accent hover:bg-accent/15'
@@ -92,8 +92,19 @@ const SingleTranslationView: React.FC<{
 export const TranslationBlock: React.FC<{
   ayah: AyahData;
   fontSize: number;
+  showTranslation?: boolean;
   showTransliteration: boolean;
-}> = ({ ayah, fontSize, showTransliteration }) => {
+  compact?: boolean;
+}> = ({
+  ayah,
+  fontSize,
+  showTranslation = true,
+  showTransliteration,
+  compact = false,
+}) => {
+  const showPhonetic = Boolean(showTransliteration && ayah.transliteration);
+  if (!showTranslation && !showPhonetic) return null;
+
   const translations: VerseTranslation[] =
     ayah.translations && ayah.translations.length > 0
       ? ayah.translations
@@ -111,24 +122,25 @@ export const TranslationBlock: React.FC<{
   const showAttribution = translations.length > 1 || translations[0]?.resourceId !== 20;
 
   return (
-    <div className="mt-4 sm:mt-5 space-y-3.5">
-      {showTransliteration && ayah.transliteration && (
+    <div className={`${compact ? 'space-y-2.5' : 'mt-4 sm:mt-5 space-y-3.5'}`}>
+      {showPhonetic && (
         <p className="text-xs sm:text-[13px] italic text-accent/90 leading-relaxed max-w-[70ch]">
           {ayah.transliteration}
         </p>
       )}
-      {translations.map((t, idx) => (
-        <div
-          key={`${t.resourceId}-${idx}`}
-          className={idx > 0 ? 'pt-3 border-t border-hairline' : undefined}
-        >
-          <SingleTranslationView
-            translation={t}
-            fontSize={fontSize}
-            showAttribution={showAttribution}
-          />
-        </div>
-      ))}
+      {showTranslation &&
+        translations.map((t, idx) => (
+          <div
+            key={`${t.resourceId}-${idx}`}
+            className={idx > 0 ? 'pt-3 border-t border-hairline' : undefined}
+          >
+            <SingleTranslationView
+              translation={t}
+              fontSize={fontSize}
+              showAttribution={showAttribution}
+            />
+          </div>
+        ))}
     </div>
   );
 };

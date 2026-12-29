@@ -50,4 +50,15 @@ Key list bounds enforced in `firestore.rules`:
 - `preferences.customIslamicEvents <= 50`
 - `preferences.disabledEventReminders <= 50`
 - `preferences.prayerOffsets <= 6` maps
+- `preferences.perPrayerAlerts <= 5` boolean maps
+- `preferences.fardDutiesAlerts <= 6` boolean maps
+- `preferences.reminderCategories <= 12` boolean maps (`UserPreferences` max field cap `<= 60` keys)
+- **Native Notification & Masjid Permissions**: Android uses runtime `SCHEDULE_EXACT_ALARM` check (never auto-opening settings without explicit user action) and explicit `ACCESS_NOTIFICATION_POLICY` consent before invoking `NimatAlertBridge.applyMasjidAutoSilence()` (which snapshots prior `AudioManager` ringer/DND mode into `SharedPreferences`, schedules an `AlarmManager` restore via `MasjidQuietRestoreReceiver`, posts an ongoing `"Restore Sound"` notification, and reconciles on `BOOT_COMPLETED` / resume). iOS uses `com.apple.developer.usernotifications.time-sensitive` restricted strictly to Fard/Wajib `urgency === 'fard'` alerts when `fardDndBypassEnabled` is enabled, with `AppDelegate.swift` forwarding APNs device tokens to Capacitor.
+- **FCM Push Token Scoping & Sign-Out Isolation**: Cloud push registration (`/users/{uid}/pushTokens/{tokenDocId}`) requires `email_verified === true` and binds strictly to verified sign-in state via `syncActivePushSession()`. Signing out triggers `revokePushTokenOnSignOut(uid)` to delete only the cloud token doc and FCM registration while preserving offline local prayer notifications.
 - Always run `npx eslint firestore.rules` after any rules edit.
+
+
+## Multi-Device & TV Pairing Security Boundaries (Phases 1–3)
+- **Server-Only TV Collections**: `/tv_pairings/{sessionId}`, `/tv_pairing_codes/{code}`, and `/tv_channels/{channelId}` have `allow read, write: if false;` in `firestore.rules` and are accessed exclusively by Express `/api/tv/*` (`server/tvPairing.ts`) using IAM OAuth2 service credentials (Cloud Run Metadata ADC in prod or `GOOGLE_APPLICATION_CREDENTIALS` locally).
+- **Scoped Shared Schedules (`/shared_schedules/{scheduleId}`)**: `allow list: if false;` prevents enumeration; TVs read `PublicSharedDisplaySchedule` (`ownerUid` stripped) via `GET /api/tv/schedule` using `<channelId>.<secret>` bearer tokens (`tokenHash` SHA-256 verified with `crypto.timingSafeEqual`).
+- **Rate Limits & TTL**: 6-char pairing codes expire in 300s (`expireAt` Firestore TTL), lock after 5 failed attempts, and enforce per-IP (`init`/`claim`) and per-`(sessionId + ip)` (`poll`) sliding-window limits.

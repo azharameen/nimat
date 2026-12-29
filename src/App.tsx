@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { CityPickerModal } from './components/CityPickerModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -8,24 +8,47 @@ import { NavigationShell } from './components/Navigation';
 import { HubPracticeBar, HubStudyBar } from './components/navigation/PillarSubNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
+import { UpdatePromptBanner } from './components/UpdatePromptBanner';
 import { MembershipPlanSheet } from './components/recitation/MembershipPlanSheet';
 import { RecitationCoachSheet } from './components/recitation/RecitationCoachSheet';
 import { ShareCardSheet } from './components/ShareCardSheet';
 import { ShortcutsModal } from './components/ShortcutsModal';
-import { Button, ScrollToTopButton, ToastViewport } from './components/ui';
+import { Button, ScrollToTopButton, Shimmer, ToastViewport } from './components/ui';
 import { TAB_TITLES } from './components/navigation/navConfig';
 import { AppProvider, useApp, type LearnSubTab, type WorshipSubTab } from './context/AppContext';
 import { ChromeProvider, useChrome } from './context/ChromeContext';
 import { RemoteConfigProvider, useRemoteConfig } from './context/RemoteConfigContext';
-import { getNextTheme } from './data/themes';
+import { App as CapacitorApp } from '@capacitor/app';
+import { getNextTheme, isDarkTheme } from './data/themes';
 import { useHotkeys } from './hooks/useReusableLogic';
+import { getHijriDate } from './services/hijriCalendar';
 import { logScreenView, installGlobalErrorListeners } from './services/firebaseTelemetry';
+import {
+  syncBrowserTabCountdownTitle,
+  syncDesktopTrayCountdownSnapshot,
+} from './services/messagingService';
+import {
+  getRuntimePlatform,
+  isNativeCapacitor,
+  isTauriDesktop,
+  setScreenKeepAwake,
+  syncNativeStatusBar,
+} from './services/nativePlatform';
+import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './services/prayerService';
+import { parsePlatformVersionPolicy } from './services/remoteConfigService';
+import { pushPrayerScheduleToWatch, subscribeWatchTasbeehUpdates } from './services/watchBridge';
 import type { AppTab } from './types/app';
 import {
+  buildUrlForAppTab,
+  popNavigationHistory,
+  pushNavigationHistory,
   resolveLegacyRoute,
   setPendingHubTab,
+  setPendingTvPairTarget,
   setPendingWorshipTarget,
+  type HubSubTab,
 } from './utils/navigationRoutes';
+import { parseSalahPrayerKey } from './utils/notificationActionHelpers';
 
 const QuranReader = lazy(() =>
   import('./components/QuranReader').then((m) => ({ default: m.QuranReader })),
@@ -51,16 +74,21 @@ const AIScholarView = lazy(() =>
 const HubView = lazy(() =>
   import('./components/HubView').then((m) => ({ default: m.HubView })),
 );
+const AccountSettingsPage = lazy(() =>
+  import('./components/navigation/AccountSettingsPage').then((m) => ({
+    default: m.AccountSettingsPage,
+  })),
+);
 const SuperAdminView = lazy(() =>
   import('./components/SuperAdminView').then((m) => ({ default: m.SuperAdminView })),
 );
 
 const ViewLoadingFallback: React.FC = () => (
-  <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-4 animate-pulse" aria-busy="true">
-    <div className="h-7 w-44 rounded-[var(--ds-radius-control)] bg-subtle" />
-    <div className="h-4 w-72 rounded-[var(--ds-radius-inset)] bg-subtle/80" />
-    <div className="h-44 w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline" />
-    <div className="h-32 w-full rounded-[var(--ds-radius-card)] bg-surface border border-hairline" />
+  <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-4" aria-busy="true">
+    <Shimmer rounded="control" className="h-7 w-44" />
+    <Shimmer rounded="inset" className="h-4 w-72 max-w-full" />
+    <Shimmer rounded="card" className="h-44 w-full border border-hairline" />
+    <Shimmer rounded="card" className="h-32 w-full border border-hairline" />
   </div>
 );
 
@@ -78,6 +106,10 @@ const SanctuaryRouter: React.FC = () => {
     setShortcutsModalOpen,
     targetWorshipSection,
     targetLearnSection,
+    targetHubSection,
+    incrementDhikr,
+    todaySalah,
+    toggleSalahPrayer,
   } = useApp();
   const {
     chromeHidden,
@@ -91,10 +123,17 @@ const SanctuaryRouter: React.FC = () => {
   const [bypassMaintenance, setBypassMaintenance] = useState(false);
   const [worshipSubSection, setWorshipSubSection] = useState<WorshipSubTab>('prayer');
   const [learnSubSection, setLearnSubSection] = useState<LearnSubTab>('guides');
+  const [hubSubSection, setHubSubSection] = useState<HubSubTab>('overview');
   const [hubResetSignal, setHubResetSignal] = useState(0);
-  const [previousTab, setPreviousTab] = useState<AppTab>('home');
+  const [backTargetTab, setBackTargetTab] = useState<AppTab>('home');
+  const navHistoryRef = useRef<AppTab[]>(['home']);
+  const skipNextHistoryPushRef = useRef(false);
+  const isPopstateNavRef = useRef(false);
+  const didInitRouteRef = useRef(false);
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
+  const todaySalahRef = useRef(todaySalah);
+  todaySalahRef.current = todaySalah;
 
   // Prevent browser auto-restoring stale scroll offsets across views
   useEffect(() => {
@@ -103,12 +142,15 @@ const SanctuaryRouter: React.FC = () => {
     }
   }, []);
 
-  // Track the exact non-Scholar screen so AI Scholar's Smart Back returns cleanly
-  useEffect(() => {
-    if (activeTab !== 'scholar') {
-      setPreviousTab(activeTab);
-    }
-  }, [activeTab]);
+  const handleSmartBack = useCallback(() => {
+    const { targetTab, nextHistory } = popNavigationHistory(
+      navHistoryRef.current,
+      activeTabRef.current,
+    );
+    navHistoryRef.current = nextHistory;
+    skipNextHistoryPushRef.current = true;
+    setActiveTab(targetTab);
+  }, [setActiveTab]);
 
   const dueHifzCount = useMemo(() => {
     const now = Date.now();
@@ -119,37 +161,320 @@ const SanctuaryRouter: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
-    if (!resolved) return;
-
-    if (resolved.worshipTab) {
-      setPendingWorshipTarget({
-        tab: resolved.worshipTab,
-        prayerMode: resolved.prayerMode,
-        dhikrMode: resolved.dhikrMode,
-        fastingZakatMode: resolved.fastingZakatMode,
+    const pairCode = params.get('pairCode');
+    if (pairCode && pairCode.trim()) {
+      setPendingTvPairTarget({
+        code: pairCode,
+        sessionId: params.get('sessionId') ?? undefined,
+        env: params.get('env') ?? undefined,
       });
     }
-    if (resolved.legacyWorshipSection) {
-      setWorshipSubSection(resolved.legacyWorshipSection);
+    const markPrayer = parseSalahPrayerKey(params.get('markPrayed'));
+    if (markPrayer) {
+      if (!todaySalahRef.current.prayers[markPrayer]) {
+        toggleSalahPrayer(markPrayer);
+      }
+      showToast({ title: `${markPrayer.toUpperCase()} marked completed`, variant: 'success' });
     }
-    if (resolved.legacyLearnSection) {
-      setLearnSubSection(resolved.legacyLearnSection);
+    const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
+    if (resolved) {
+      if (resolved.worshipTab) {
+        setPendingWorshipTarget({
+          tab: resolved.worshipTab,
+          prayerMode: resolved.prayerMode,
+          dhikrMode: resolved.dhikrMode,
+          fastingZakatMode: resolved.fastingZakatMode,
+        });
+      }
+      if (resolved.legacyWorshipSection) {
+        setWorshipSubSection(resolved.legacyWorshipSection);
+      }
+      if (resolved.legacyLearnSection) {
+        setLearnSubSection(resolved.legacyLearnSection);
+      }
+      if (resolved.hubTab) {
+        setHubSubSection(resolved.hubTab);
+        setPendingHubTab(resolved.hubTab);
+      }
+      navHistoryRef.current = resolved.tab === 'home' ? ['home'] : ['home', resolved.tab];
+      setBackTargetTab('home');
+      skipNextHistoryPushRef.current = true;
+      setActiveTab(resolved.tab);
     }
-    if (resolved.hubTab) {
-      setPendingHubTab(resolved.hubTab);
-    }
-    setActiveTab(resolved.tab);
 
-    if (window.history?.replaceState) {
-      const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-      window.history.replaceState({}, document.title, cleanUrl);
+    if ((resolved || markPrayer || pairCode) && window.history?.replaceState) {
+      const rawSection = params.get('section');
+      const activeSection =
+        resolved?.hubTab && resolved.hubTab !== 'overview'
+          ? resolved.hubTab
+          : resolved?.tab === 'settings' && rawSection && rawSection !== 'overview'
+            ? rawSection
+            : undefined;
+      const cleanUrl = buildUrlForAppTab(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash,
+        resolved ? resolved.tab : activeTabRef.current,
+        activeSection,
+      );
+      window.history.replaceState(
+        { tab: resolved ? resolved.tab : activeTabRef.current, section: activeSection },
+        document.title,
+        cleanUrl,
+      );
     }
+
+    didInitRouteRef.current = true;
+  }, [setActiveTab, showToast, toggleSalahPrayer]);
+
+  // Synchronize active tab to browser History & handle browser Back/Forward (popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !didInitRouteRef.current) return;
+
+    if (!skipNextHistoryPushRef.current) {
+      navHistoryRef.current = pushNavigationHistory(navHistoryRef.current, activeTab);
+    }
+    skipNextHistoryPushRef.current = false;
+
+    const { targetTab } = popNavigationHistory(navHistoryRef.current, activeTab);
+    setBackTargetTab(targetTab);
+
+    const canSyncBrowserUrl =
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
+      !isNativeCapacitor() &&
+      Boolean(window.history?.pushState);
+
+    if (!isPopstateNavRef.current && canSyncBrowserUrl) {
+      const currentSettingsSection =
+        activeTab === 'settings'
+          ? new URLSearchParams(window.location.search).get('section') || undefined
+          : undefined;
+      const activeSection =
+        activeTab === 'hub' && hubSubSection !== 'overview'
+          ? hubSubSection
+          : currentSettingsSection;
+      const nextUrl = buildUrlForAppTab(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash,
+        activeTab,
+        activeSection,
+      );
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(
+          { tab: activeTab, section: activeSection },
+          document.title,
+          nextUrl,
+        );
+      }
+    }
+    isPopstateNavRef.current = false;
+  }, [activeTab, hubSubSection]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
+      const nextTab: AppTab = resolved ? resolved.tab : 'home';
+
+      if (resolved) {
+        if (resolved.worshipTab) {
+          setPendingWorshipTarget({
+            tab: resolved.worshipTab,
+            prayerMode: resolved.prayerMode,
+            dhikrMode: resolved.dhikrMode,
+            fastingZakatMode: resolved.fastingZakatMode,
+          });
+        }
+        if (resolved.legacyWorshipSection) setWorshipSubSection(resolved.legacyWorshipSection);
+        if (resolved.legacyLearnSection) setLearnSubSection(resolved.legacyLearnSection);
+        if (resolved.hubTab) {
+          setHubSubSection(resolved.hubTab);
+          setPendingHubTab(resolved.hubTab);
+          setHubResetSignal((n) => n + 1);
+        }
+      }
+
+      const history = navHistoryRef.current;
+      if (history.length > 1 && history[history.length - 2] === nextTab) {
+        navHistoryRef.current = history.slice(0, -1);
+      } else {
+        navHistoryRef.current = pushNavigationHistory(history, nextTab);
+      }
+
+      skipNextHistoryPushRef.current = true;
+      isPopstateNavRef.current = true;
+      setActiveTab(nextTab);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, [setActiveTab]);
+
+  // Handle native Capacitor StatusBar theme sync, Keep-Awake during Quran/Hifz/Recitation, deep links, & back button
+  useEffect(() => {
+    void syncNativeStatusBar(isDarkTheme(state.preferences.theme));
+  }, [state.preferences.theme]);
+
+  useEffect(() => {
+    const shouldKeepAwake =
+      activeTab === 'quran' ||
+      activeTab === 'read' ||
+      activeTab === 'hifz' ||
+      activeTab === 'recitation';
+    void setScreenKeepAwake(shouldKeepAwake);
+    return () => {
+      if (shouldKeepAwake) {
+        void setScreenKeepAwake(false);
+      }
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    let urlHandle: { remove: () => Promise<void> } | null = null;
+    let backHandle: { remove: () => Promise<void> } | null = null;
+
+    void CapacitorApp.addListener('appUrlOpen', (event) => {
+      try {
+        const parsed = new URL(event.url);
+        const pairCode = parsed.searchParams.get('pairCode') || parsed.searchParams.get('code');
+        const isPairTvPath =
+          parsed.hostname === 'pair-tv' || parsed.pathname.includes('pair-tv');
+        if (isPairTvPath && pairCode) {
+          setPendingTvPairTarget({
+            code: pairCode,
+            sessionId: parsed.searchParams.get('sessionId') ?? undefined,
+            env: parsed.searchParams.get('env') ?? undefined,
+          });
+          setPendingHubTab('devices');
+          setActiveTab('hub');
+          return;
+        }
+        const markPrayer = parseSalahPrayerKey(parsed.searchParams.get('markPrayed'));
+        if (markPrayer) {
+          if (!todaySalahRef.current.prayers[markPrayer]) {
+            toggleSalahPrayer(markPrayer);
+          }
+          showToast({ title: `${markPrayer.toUpperCase()} marked completed`, variant: 'success' });
+        }
+        const resolved = resolveLegacyRoute(
+          parsed.searchParams.get('tab'),
+          parsed.searchParams.get('section'),
+        );
+        if (!resolved) return;
+        if (resolved.worshipTab) {
+          setPendingWorshipTarget({
+            tab: resolved.worshipTab,
+            prayerMode: resolved.prayerMode,
+            dhikrMode: resolved.dhikrMode,
+            fastingZakatMode: resolved.fastingZakatMode,
+          });
+        }
+        if (resolved.legacyWorshipSection) setWorshipSubSection(resolved.legacyWorshipSection);
+        if (resolved.legacyLearnSection) setLearnSubSection(resolved.legacyLearnSection);
+        if (resolved.hubTab) setPendingHubTab(resolved.hubTab);
+        setActiveTab(resolved.tab);
+      } catch {
+        // Ignore malformed deep link URLs
+      }
+    }).then((handle) => {
+      urlHandle = handle;
+    });
+
+    void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if (activeTabRef.current === 'scholar' || activeTabRef.current === 'settings') {
+        handleSmartBack();
+      } else if (activeTabRef.current !== 'home') {
+        setActiveTab('home');
+      } else if (canGoBack) {
+        window.history.back();
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    }).then((handle) => {
+      backHandle = handle;
+    });
+
+    return () => {
+      void urlHandle?.remove();
+      void backHandle?.remove();
+    };
+  }, [handleSmartBack, setActiveTab]);
 
   useEffect(() => {
     return installGlobalErrorListeners(() => activeTabRef.current);
   }, []);
+
+  // Native Watch Bridge: push active prayer schedule & receive Tasbeeh deltas on Capacitor
+  useEffect(() => {
+    if (!isNativeCapacitor()) return;
+    let cancelled = false;
+    let unsubscribe: () => void = () => undefined;
+
+    const now = new Date();
+    const tz = resolveLocationTimeZone(state.preferences.location);
+    const schedule = computeDailyPrayerSchedule(state.preferences, now);
+    const hijri = getHijriDate(now, tz, state.preferences.hijriOffsetDays);
+    const sunriseItem = schedule.items.find((p) => p.key === 'sunrise');
+    const obligatoryItems = schedule.items.filter(
+      (p): p is typeof p & { key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' } =>
+        p.key !== 'sunrise',
+    );
+    const nextItem =
+      obligatoryItems.find((p) => p.time.getTime() > now.getTime()) ?? obligatoryItems[0];
+
+    void pushPrayerScheduleToWatch({
+      schemaVersion: 2,
+      dateKey: hijri.dateKey,
+      cityName: state.preferences.location.name,
+      hijriDate: hijri.formatted,
+      calculationMethod: state.preferences.prayerMethod,
+      asrMadhab: state.preferences.asrMadhab,
+      sunrise: sunriseItem?.formattedTime ?? '',
+      prayers: obligatoryItems.map((p) => ({
+        id: p.key,
+        name: p.label,
+        arabicName: p.arabicLabel,
+        time: p.formattedTime,
+        isNext: p.key === nextItem?.key,
+      })),
+      nextPrayerName: nextItem?.label ?? 'Fajr',
+      nextPrayerTime: nextItem?.formattedTime ?? '',
+      qiblaBearing: schedule.qiblaDegrees,
+      latitude: state.preferences.location.latitude,
+      longitude: state.preferences.location.longitude,
+      updatedAtMs: Date.now(),
+    });
+
+    void subscribeWatchTasbeehUpdates((payload) => {
+      if (!cancelled && payload.delta > 0) {
+        incrementDhikr(payload.phraseId, payload.delta);
+      }
+    }).then((unsub) => {
+      if (cancelled) {
+        unsub();
+      } else {
+        unsubscribe = unsub;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [incrementDhikr, state.preferences]);
+
+  // Keep Desktop Tauri tray tooltip and Web/PWA tab countdown synced when preferences change
+  // (periodic 60s countdown updates run in startLocalReminderScheduler with Masjid Quiet awareness)
+  useEffect(() => {
+    if (isTauriDesktop()) {
+      syncDesktopTrayCountdownSnapshot(state.preferences);
+    } else if (!isNativeCapacitor()) {
+      syncBrowserTabCountdownTitle(state.preferences);
+    }
+  }, [state.preferences]);
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;
@@ -197,6 +522,14 @@ const SanctuaryRouter: React.FC = () => {
     }
     setLearnSubSection(targetLearnSection.section);
   }, [targetLearnSection, setActiveTab]);
+
+  useEffect(() => {
+    if (targetHubSection) {
+      setHubSubSection(targetHubSection.section);
+      setPendingHubTab(targetHubSection.section);
+      setHubResetSignal((n) => n + 1);
+    }
+  }, [targetHubSection]);
 
   const hotkeys = useMemo(
     () => [
@@ -401,11 +734,17 @@ const SanctuaryRouter: React.FC = () => {
       case 'learn':
       case 'hifz':
       case 'recitation':
+      case 'settings':
         return 'max-w-[1120px]';
       default:
         return 'max-w-[1280px]';
     }
   })();
+
+  const platformUpdatePolicy = useMemo(
+    () => parsePlatformVersionPolicy(config.platformVersionPolicyJson, getRuntimePlatform()),
+    [config.platformVersionPolicyJson],
+  );
 
   const globalOverlays = (
     <>
@@ -416,33 +755,28 @@ const SanctuaryRouter: React.FC = () => {
       <MembershipPlanSheet />
       <CityPickerModal />
       <OfflineIndicator />
+      <UpdatePromptBanner policy={platformUpdatePolicy} />
       <PWAUpdatePrompt />
       <ToastViewport
         toasts={toasts}
         onDismiss={dismissToast}
-        bottomClass={isFullHeightView ? 'bottom-[88px] md:bottom-[92px]' : bottomChromeClass}
+        bottomClass={
+          isFullHeightView ? 'bottom-[calc(env(safe-area-inset-bottom)+88px)] md:bottom-[92px]' : bottomChromeClass
+        }
       />
     </>
   );
 
-  // Dedicated standalone full-screen AI Scholar chat workspace (detached from Hub)
-  if (isFullHeightView) {
-    return (
-      <>
-        <Suspense fallback={<ViewLoadingFallback />}>
-          <AIScholarView
-            backLabel={TAB_TITLES[previousTab]}
-            onBack={() => setActiveTab(previousTab)}
-          />
-        </Suspense>
-        {globalOverlays}
-      </>
-    );
-  }
-
   return (
-    <NavigationShell maxWidthClass={pageMaxWidthClass}>
-      <div key={activeTab}>
+    <NavigationShell
+      fullHeight={isFullHeightView}
+      hideMobileNav={isFullHeightView}
+      maxWidthClass={pageMaxWidthClass}
+    >
+      <div
+        key={activeTab}
+        className={isFullHeightView ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : undefined}
+      >
         {showHubPracticeBar && (
           <HubPracticeBar
             active={activeTab === 'recitation' ? 'tutor' : 'hifz'}
@@ -482,29 +816,51 @@ const SanctuaryRouter: React.FC = () => {
           {activeTab === 'recitation' && <RecitationTutorView />}
           {activeTab === 'worship' && <WorshipView initialSection={worshipSubSection} />}
           {activeTab === 'learn' && <DailyLearningView initialSection={learnSubSection} />}
-          {activeTab === 'hub' && <HubView resetSignal={hubResetSignal} />}
+          {activeTab === 'scholar' && (
+            <AIScholarView
+              backLabel={TAB_TITLES[backTargetTab]}
+              onBack={handleSmartBack}
+            />
+          )}
+          {activeTab === 'hub' && (
+            <HubView
+              initialSection={hubSubSection}
+              resetSignal={hubResetSignal}
+              onSectionChange={(newSection) => {
+                setHubSubSection(newSection);
+              }}
+            />
+          )}
+          {activeTab === 'settings' && (
+            <AccountSettingsPage
+              backLabel={TAB_TITLES[backTargetTab]}
+              onBack={handleSmartBack}
+            />
+          )}
           {activeTab === 'admin' && <SuperAdminView />}
         </Suspense>
       </div>
 
       {globalOverlays}
-      <ScrollToTopButton bottomOffsetClass={bottomChromeClass} />
+      {!isFullHeightView && <ScrollToTopButton bottomOffsetClass={bottomChromeClass} />}
     </NavigationShell>
   );
 };
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-        <RemoteConfigProvider>
-          <AppProvider>
-            <ChromeProvider>
-              <SanctuaryRouter />
-            </ChromeProvider>
-          </AppProvider>
-        </RemoteConfigProvider>
-      </ErrorBoundary>
-    </MotionConfig>
+    <LazyMotion features={domMax}>
+      <MotionConfig reducedMotion="user">
+        <ErrorBoundary>
+          <RemoteConfigProvider>
+            <AppProvider>
+              <ChromeProvider>
+                <SanctuaryRouter />
+              </ChromeProvider>
+            </AppProvider>
+          </RemoteConfigProvider>
+        </ErrorBoundary>
+      </MotionConfig>
+    </LazyMotion>
   );
 }

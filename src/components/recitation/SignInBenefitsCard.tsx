@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Check, SignIn } from '@phosphor-icons/react';
 import type { SubscriptionCatalog } from '../../types/app';
-import { Button } from '../ui';
+import { Button, SurfaceCard } from '../ui';
 
 export interface SignInBenefitsCardProps {
   catalog: SubscriptionCatalog;
@@ -42,7 +42,7 @@ export const SignInBenefitsCard: React.FC<SignInBenefitsCardProps> = ({
         <div className="space-y-0.5">
           <p className="text-xs font-semibold text-ink">{catalog.signInBenefitsTitle}</p>
           {catalog.signInBenefitsSubtitle && (
-            <p className="text-[11px] text-ink-muted leading-relaxed">
+            <p className="type-micro leading-relaxed">
               {catalog.signInBenefitsSubtitle}
             </p>
           )}
@@ -55,7 +55,7 @@ export const SignInBenefitsCard: React.FC<SignInBenefitsCardProps> = ({
               <div className="min-w-0">
                 <span className="font-medium text-ink">{benefit.title}</span>
                 {showDescriptions && benefit.description && (
-                  <p className="text-[11px] text-ink-muted leading-relaxed">
+                  <p className="type-micro leading-relaxed">
                     {benefit.description}
                   </p>
                 )}
@@ -80,15 +80,16 @@ export const SignInBenefitsCard: React.FC<SignInBenefitsCardProps> = ({
   }
 
   return (
-    <div
-      className={`p-4 sm:p-5 rounded-[var(--ds-radius-card)] bg-surface border border-hairline space-y-4 ${className}`}
+    <SurfaceCard
+      padding="none"
+      className={`p-4 sm:p-5 space-y-4 ${className}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5 max-w-2xl">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-semibold text-ink">{catalog.signInBenefitsTitle}</h3>
             {isSignedIn && !isAdminPreview && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-accent">
+              <span className="inline-flex items-center gap-1 type-micro font-medium text-accent">
                 <span aria-hidden="true">·</span>
                 <Check className="w-3 h-3" weight="bold" />
                 <span>Active on your account</span>
@@ -131,7 +132,7 @@ export const SignInBenefitsCard: React.FC<SignInBenefitsCardProps> = ({
             <div className="min-w-0 space-y-0.5">
               <p className="font-semibold text-ink">{benefit.title}</p>
               {benefit.description && (
-                <p className="text-[11px] text-ink-muted leading-relaxed">
+                <p className="type-micro leading-relaxed">
                   {benefit.description}
                 </p>
               )}
@@ -139,6 +140,6 @@ export const SignInBenefitsCard: React.FC<SignInBenefitsCardProps> = ({
           </li>
         ))}
       </ul>
-    </div>
+    </SurfaceCard>
   );
 };

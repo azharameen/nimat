@@ -29,6 +29,7 @@ import {
   SUPER_ADMIN_EMAIL,
   VALID_ADDON_IDS,
 } from './subscriptionCatalogService';
+import { getApiUrl } from '../utils/apiUrl';
 import type {
   AddonId,
   AiDailyUsageRecord,
@@ -136,7 +137,7 @@ export async function notifyServerPolicyRefresh(): Promise<void> {
     const currentUser = auth.currentUser;
     if (!currentUser || !isVerifiedSuperAdminUser(currentUser)) return;
     const idToken = await currentUser.getIdToken();
-    await fetch('/api/admin/refresh-policy', {
+    await fetch(getApiUrl('/api/admin/refresh-policy'), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${idToken}`,

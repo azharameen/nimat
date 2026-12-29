@@ -3,7 +3,7 @@ import { Check, DotsSixVertical } from '@phosphor-icons/react';
 import { Reorder, useDragControls } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import type { BookmarkFolder } from '../types/app';
-import { BottomSheet, Button } from './ui';
+import { BottomSheet, Button, Input } from './ui';
 
 const SortableFolderAssignRow: React.FC<{
   folder: BookmarkFolder;
@@ -91,13 +91,14 @@ export const BookmarkFolderSheet: React.FC<{
             }}
             className="flex items-center gap-2"
           >
-            <input
+            <Input
               type="text"
               value={newFolderDraft}
               onChange={(e) => setNewFolderDraft(e.target.value)}
               placeholder="New folder (e.g. Duas, Patience, Hadith)…"
               maxLength={48}
-              className="flex-1 min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3 text-xs text-ink focus:outline-none focus:border-accent"
+              aria-label="New bookmark folder name"
+              className="flex-1"
             />
             <Button type="submit" variant="primary" size="md" disabled={!newFolderDraft.trim()}>
               Create

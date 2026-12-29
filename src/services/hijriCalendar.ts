@@ -135,8 +135,12 @@ export function buildHijriInfoFromGregorian(
   const weekdayShort = WEEKDAY_SHORT[weekdayIndex];
 
   const isFriday = weekdayIndex === 5;
-  const isMonThu = weekdayIndex === 1 || weekdayIndex === 4;
-  const isWhiteDay = hijri.day >= 13 && hijri.day <= 15;
+  const isProhibitedFasting =
+    (hijri.month === 10 && hijri.day === 1) ||
+    (hijri.month === 12 && hijri.day >= 10 && hijri.day <= 13);
+  const isMonThu = (weekdayIndex === 1 || weekdayIndex === 4) && !isProhibitedFasting;
+  const isWhiteDay =
+    hijri.day >= 13 && hijri.day <= 15 && !(hijri.month === 12 && hijri.day === 13);
   const isRamadan = hijri.month === 9;
   const isAshura = hijri.month === 1 && (hijri.day === 9 || hijri.day === 10);
   const isArafah = hijri.month === 12 && hijri.day === 9;
@@ -157,6 +161,9 @@ export function buildHijriInfoFromGregorian(
     specialEvents.push('Odd Night (Laylatul Qadr)');
   }
   if (eidName) specialEvents.push(eidName);
+  if (hijri.month === 12 && hijri.day >= 11 && hijri.day <= 13) {
+    specialEvents.push('Days of Tashreeq (Fasting Prohibited)');
+  }
   if (hijri.month === 12 && hijri.day >= 1 && hijri.day <= 8) {
     specialEvents.push('Best 10 Days of Dhu al-Hijjah');
   }

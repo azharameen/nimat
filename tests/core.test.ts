@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  SlidingWindowRateLimiter,
+  generateUnambiguousPairingCode,
+  parseTvChannelBearerToken,
+  sanitizeSharedDisplayScheduleInput,
+  toPublicSharedDisplaySchedule,
+} from '../server/tvPairing.ts';
+import {
+  formatStructuredLog,
+  redactServerLogText,
+} from '../server/logger.ts';
+import {
+  extractSha1FromKeytoolOutput,
+  formatSha1Display,
+  normalizeSha1Hex,
+  verifyAndroidSigningParity,
+} from '../src/utils/androidSigningCheck.ts';
+import { shouldRewriteWebPopupError } from '../src/services/firebase.ts';
+import { extractQuranCitations } from '../src/components/scholar/scholarCitations.ts';
+import {
+  formatDesktopTrayTooltip,
+  getDislikedPrayerWindow,
+  getRamadanSanctuaryInfo,
+} from '../src/utils/companionModes.ts';
+import {
+  mergeDhikrDeviceStats,
+  mergeHifzCardDeterministic,
+  mergeReflectionNoteDeterministic,
+} from '../src/utils/syncConflictMerge.ts';
+import {
   DEFAULT_THEME_ID,
   THEME_DEFINITIONS,
   getNextTheme,
@@ -39,6 +68,22 @@ import {
   calculateZakat,
 } from '../src/services/zakatCalculator.ts';
 import {
+  PLATFORMS_CATALOG,
+  getPlatformsByCategory,
+} from '../src/data/platformsCatalog.ts';
+import {
+  compareSemver,
+  evaluateUpdateStatus,
+  isDevVersion,
+} from '../src/utils/appVersion.ts';
+import { resolveApiUrl } from '../src/utils/apiUrl.ts';
+import {
+  adaptWatchTasbeehMessage,
+  getDefaultSyncCategoriesForTier,
+  normalizeWatchPhraseId,
+  normalizeWatchTimestampMs,
+} from '../src/utils/watchSyncAdapter.ts';
+import {
   checkFeatureAccessServer,
   verifyFirebaseIdToken,
   type ServerCatalogPolicy,
@@ -61,9 +106,12 @@ import {
 } from '../src/utils/islamicContentHelpers.ts';
 import type { IslamicEventItem } from '../src/data/islamicEvents.ts';
 import {
+  buildUrlForAppTab,
   getHubGroupForSubTab,
   getPillarForAppTab,
   pillarToDefaultAppTab,
+  popNavigationHistory,
+  pushNavigationHistory,
   resolveLegacyRoute,
 } from '../src/utils/navigationRoutes.ts';
 import { searchUnifiedLocalContent } from '../src/utils/unifiedSearchIndex.ts';
@@ -674,11 +722,13 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
   assert.equal(getPillarForAppTab('learn'), 'hub');
   assert.equal(getPillarForAppTab('scholar'), 'hub');
   assert.equal(getPillarForAppTab('hub'), 'hub');
+  assert.equal(getPillarForAppTab('settings'), 'settings');
   assert.equal(getPillarForAppTab('admin'), 'admin');
 
   assert.equal(pillarToDefaultAppTab('quran'), 'quran');
   assert.equal(pillarToDefaultAppTab('hadith'), 'hadith');
   assert.equal(pillarToDefaultAppTab('hub'), 'hub');
+  assert.equal(pillarToDefaultAppTab('settings'), 'settings');
 
   // Hub 4-group mapping
   assert.equal(getHubGroupForSubTab('overview'), 'overview');
@@ -728,6 +778,8 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
     hubGroup: 'study',
     hubTab: 'scholar',
   });
+  assert.deepEqual(resolveLegacyRoute('settings'), { tab: 'settings', pillar: 'settings' });
+  assert.deepEqual(resolveLegacyRoute('account'), { tab: 'settings', pillar: 'settings' });
   assert.equal(resolveLegacyRoute('worship', 'qibla')?.prayerMode, 'qibla');
   assert.equal(resolveLegacyRoute('worship', 'tasbeeh')?.worshipTab, 'dhikr');
   assert.equal(resolveLegacyRoute('worship', 'zakat')?.fastingZakatMode, 'zakat');
@@ -735,7 +787,7 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
   assert.equal(resolveLegacyRoute('learn', 'names')?.worshipTab, 'dhikr');
   assert.equal(resolveLegacyRoute('learn', 'names')?.dhikrMode, 'names');
   assert.equal(resolveLegacyRoute('learn', 'guides')?.tab, 'learn');
-  assert.equal(resolveLegacyRoute('learn', 'guides')?.hubGroup, 'study');
+  assert.deepEqual(resolveLegacyRoute('learn', 'guides')?.hubGroup, 'study');
   assert.equal(resolveLegacyRoute('learn', 'lessons')?.hubTab, 'lessons');
   assert.equal(resolveLegacyRoute('learn', 'topics')?.hubTab, 'topics');
   assert.equal(resolveLegacyRoute('learn', 'scholar')?.tab, 'scholar');
@@ -751,7 +803,28 @@ test('navigationRoutes: standalone Quran/Hadith pillars, Hub groups, and zero-lo
   assert.equal(resolveLegacyRoute('hub', 'library')?.hubTab, 'saved');
   assert.equal(resolveLegacyRoute('hub', 'alerts')?.hubTab, 'reminders');
   assert.equal(resolveLegacyRoute('hub', 'reminders')?.hubTab, 'reminders');
+  assert.equal(resolveLegacyRoute('reminders')?.hubTab, 'reminders');
+  assert.equal(resolveLegacyRoute('alerts')?.hubTab, 'reminders');
+  assert.equal(resolveLegacyRoute('devices')?.hubTab, 'devices');
   assert.equal(resolveLegacyRoute('invalid-tab'), null);
+
+  // Navigation history stack & URL normalization
+  let stack = pushNavigationHistory(['home'], 'quran');
+  stack = pushNavigationHistory(stack, 'quran'); // duplicate suppressed
+  stack = pushNavigationHistory(stack, 'scholar');
+  stack = pushNavigationHistory(stack, 'settings');
+  assert.deepEqual(stack, ['home', 'quran', 'scholar', 'settings']);
+  const firstPop = popNavigationHistory(stack, 'settings');
+  assert.equal(firstPop.targetTab, 'scholar');
+  const secondPop = popNavigationHistory(firstPop.nextHistory, 'scholar');
+  assert.equal(secondPop.targetTab, 'quran');
+  assert.equal(
+    buildUrlForAppTab('/', '?tab=scholar&section=study&markPrayed=fajr', '', 'settings'),
+    '/?tab=settings',
+  );
+  assert.equal(buildUrlForAppTab('/', '?tab=settings&env=dev', '#top', 'home'), '/?env=dev#top');
+  assert.equal(buildUrlForAppTab('/', '', '', 'hub', 'reminders'), '/?tab=hub&section=reminders');
+  assert.equal(buildUrlForAppTab('/', '', '', 'hub', 'devices'), '/?tab=hub&section=devices');
 });
 
 test('unifiedSearchIndex: indexes guides, duas, adhkar, topics, lessons, and events offline', () => {
@@ -854,4 +927,491 @@ test('unifiedSearchIndex: indexes guides, duas, adhkar, topics, lessons, and eve
     }).length,
     0,
   );
+});
+
+test('apiUrl: resolves relative same-origin and absolute cross-origin URLs', () => {
+  assert.equal(resolveApiUrl('', '/api/ai/scholar'), '/api/ai/scholar');
+  assert.equal(resolveApiUrl('', 'api/ai/scholar'), '/api/ai/scholar');
+  assert.equal(resolveApiUrl('https://nimat-ai.web.app/', '/api/ai/recitation'), 'https://nimat-ai.web.app/api/ai/recitation');
+  assert.equal(resolveApiUrl('https://nimat-ai.web.app///', 'api/admin/refresh-policy'), 'https://nimat-ai.web.app/api/admin/refresh-policy');
+});
+
+test('appVersion: compareSemver, isDevVersion, and offline-safe evaluateUpdateStatus', () => {
+  assert.equal(compareSemver('2.4.0', '2.4.0'), 0);
+  assert.equal(compareSemver('v2.4.0', '2.4.1'), -1);
+  assert.equal(compareSemver('2.5.0', '2.4.9'), 1);
+  assert.equal(compareSemver('2.4.1-dev.1', '2.4.1'), -1);
+  assert.equal(compareSemver('2.4.1-dev.2', '2.4.1-dev.10'), -1);
+  assert.equal(compareSemver('2.4.1', '2.4.1-dev.99'), 1);
+
+  assert.equal(isDevVersion('2.4.0-dev.local'), true);
+  assert.equal(isDevVersion('2.4.0-dev.14'), true);
+  assert.equal(isDevVersion('2.4.0'), false);
+
+  const policy = {
+    latestVersion: '2.5.0',
+    minRequiredVersion: '2.3.0',
+    updateUrl: 'https://nimat-ai.web.app',
+  };
+  assert.equal(evaluateUpdateStatus('2.5.0', policy, true), 'none');
+  assert.equal(evaluateUpdateStatus('2.4.0', policy, true), 'soft');
+  assert.equal(evaluateUpdateStatus('2.2.9', policy, true), 'force');
+  // Offline sacred core must never be locked out
+  assert.equal(evaluateUpdateStatus('2.0.0', policy, false), 'none');
+  assert.equal(evaluateUpdateStatus('2.0.0', null, true), 'none');
+});
+
+test('platformsCatalog: covers all categories with valid HTTPS links or empty placeholders', () => {
+  assert.ok(PLATFORMS_CATALOG.length >= 10);
+  assert.equal(getPlatformsByCategory('web').length, 1);
+  assert.equal(getPlatformsByCategory('mobile').length, 2);
+  assert.equal(getPlatformsByCategory('desktop').length, 3);
+  assert.equal(getPlatformsByCategory('watch').length, 2);
+  assert.equal(getPlatformsByCategory('tv').length, 2);
+
+  for (const item of PLATFORMS_CATALOG) {
+    if (item.downloadUrl.trim().length > 0) {
+      const parsed = new URL(item.downloadUrl);
+      assert.equal(
+        parsed.protocol,
+        'https:',
+        `Invalid downloadUrl for ${item.id}: ${item.downloadUrl}`,
+      );
+    }
+  }
+});
+
+test('watchSyncAdapter: normalizes Wear OS / watchOS phrases, epoch seconds, and v1/v2 deltas idempotently', () => {
+  assert.equal(normalizeWatchPhraseId('Allahu Akbar'), 'allahuakbar');
+  assert.equal(normalizeWatchPhraseId('allahu_akbar'), 'allahuakbar');
+  assert.equal(normalizeWatchPhraseId('SubhanAllah'), 'subhanallah');
+  assert.equal(normalizeWatchTimestampMs(1_760_000_000), 1_760_000_000_000);
+  assert.equal(normalizeWatchTimestampMs(1_760_000_000_123), 1_760_000_000_123);
+
+  // First watchOS message (epoch seconds)
+  const r1 = adaptWatchTasbeehMessage(
+    {
+      deviceId: 'watch_ios_1',
+      phraseRaw: 'Allahu Akbar',
+      count: 10,
+      timestampRaw: 1_760_000_000,
+      dateKey: '2026-12-22',
+    },
+    undefined,
+  );
+  assert.equal(r1.payload?.phraseId, 'allahuakbar');
+  assert.equal(r1.payload?.delta, 10);
+  assert.equal(r1.payload?.updatedAtMs, 1_760_000_000_000);
+
+  // Duplicate snapshot is idempotent (returns null payload)
+  const dup = adaptWatchTasbeehMessage(
+    {
+      deviceId: 'watch_ios_1',
+      phraseRaw: 'Allahu Akbar',
+      count: 10,
+      timestampRaw: 1_760_000_000,
+      dateKey: '2026-12-22',
+    },
+    r1.nextCursor,
+  );
+  assert.equal(dup.payload, null);
+
+  // v1 wrap after 33 increments resetEpoch
+  const r2 = adaptWatchTasbeehMessage(
+    {
+      deviceId: 'watch_ios_1',
+      phraseRaw: 'allahu_akbar',
+      count: 2,
+      timestampRaw: 1_760_000_050_000,
+      dateKey: '2026-12-22',
+    },
+    r1.nextCursor,
+  );
+  assert.equal(r2.payload?.delta, 2);
+  assert.equal(r2.payload?.resetEpoch, 1);
+
+  // TV default sync categories lock personal logs off
+  const tvCats = getDefaultSyncCategoriesForTier('android_tv');
+  assert.equal(tvCats.prayerSchedule, true);
+  assert.equal(tvCats.salahAndFastingLogs, false);
+  assert.equal(tvCats.hifzAndBookmarks, false);
+
+  // Route adapter resolves Hub -> Devices
+  const route = resolveLegacyRoute('hub', 'devices');
+  assert.equal(route?.tab, 'hub');
+  assert.equal(route?.hubTab, 'devices');
+});
+
+test('server/tvPairing: unambiguous codes, channel token parsing, ownerUid stripping, notice bounds, and rate limiter', () => {
+  const code = generateUnambiguousPairingCode(6);
+  assert.equal(code.length, 6);
+  assert.match(code, /^[A-Z2-9]{6}$/);
+  assert.doesNotMatch(code, /[01OIL]/);
+
+  assert.equal(parseTvChannelBearerToken('Bearer invalid'), null);
+  const parsed = parseTvChannelBearerToken('Bearer tvc_12345678.secretTokenValue1234567890');
+  assert.deepEqual(parsed, {
+    channelId: 'tvc_12345678',
+    secret: 'secretTokenValue1234567890',
+  });
+
+  const schedule = sanitizeSharedDisplayScheduleInput(
+    {
+      displayMode: 'masjid',
+      displayTitle: '<b>Masjid Al-Noor</b>',
+      masjidNotice: '<script>alert(1)</script> Jumuah at 1:15 PM   ',
+      hijriOffsetDays: 9,
+      iqamahOffsetsMinutes: { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 },
+    },
+    'owner_uid_secret',
+    'sched_1',
+    2,
+  );
+  assert.equal(schedule.hijriOffsetDays, 2);
+  assert.equal(schedule.displayTitle, 'bMasjid Al-Noor/b');
+  assert.doesNotMatch(schedule.masjidNotice ?? '', /[<>]/);
+
+  const pub = toPublicSharedDisplaySchedule(schedule);
+  assert.equal('ownerUid' in pub, false);
+  assert.equal(pub.channelRevokedVersion, 2);
+
+  const limiter = new SlidingWindowRateLimiter(2, 1000);
+  assert.equal(limiter.check('ip1', 100), true);
+  assert.equal(limiter.check('ip1', 200), true);
+  assert.equal(limiter.check('ip1', 300), false);
+  assert.equal(limiter.check('ip1', 1200), true);
+});
+
+test('syncConflictMerge: per-device dhikr Pn-Counter merge, 8-device legacy folding, Hifz dominance, and Note LWW', () => {
+  const merged = mergeDhikrDeviceStats(
+    {
+      dateKey: '2026-12-22',
+      totalCount: 33,
+      countsByPreset: { subhanallah: 33 },
+      completedAdhkarIds: ['morning_1'],
+      countsByDeviceAndPreset: {
+        dev_phone: { subhanallah: 33 },
+      },
+    },
+    {
+      dateKey: '2026-12-22',
+      totalCount: 15,
+      countsByPreset: { subhanallah: 10, alhamdulillah: 5 },
+      completedAdhkarIds: ['evening_1'],
+      countsByDeviceAndPreset: {
+        dev_watch: { subhanallah: 10, alhamdulillah: 5 },
+      },
+    },
+    'dev_phone',
+  );
+  assert.equal(merged?.totalCount, 48);
+  assert.equal(merged?.countsByPreset.subhanallah, 43);
+  assert.equal(merged?.countsByPreset.alhamdulillah, 5);
+  assert.deepEqual(merged?.completedAdhkarIds.sort(), ['evening_1', 'morning_1']);
+
+  // 8-device limit folding preserves totalCount via 'legacy' bucket
+  const manyDevices: Record<string, Record<string, number>> = {};
+  for (let i = 1; i <= 10; i++) {
+    manyDevices[`dev_${i}`] = { subhanallah: 1 };
+  }
+  const folded = mergeDhikrDeviceStats(
+    {
+      dateKey: '2026-12-22',
+      totalCount: 10,
+      countsByPreset: { subhanallah: 10 },
+      completedAdhkarIds: [],
+      countsByDeviceAndPreset: manyDevices,
+    },
+    {
+      dateKey: '2026-12-22',
+      totalCount: 0,
+      countsByPreset: {},
+      completedAdhkarIds: [],
+      countsByDeviceAndPreset: { dev_1: { subhanallah: 1 } },
+    },
+    'dev_10',
+  );
+  assert.ok(Object.keys(folded?.countsByDeviceAndPreset ?? {}).length <= 8);
+  assert.equal(folded?.totalCount, 10);
+
+  // Hifz (lastReviewedAt, repetitions) dominance
+  const localCard = {
+    ...createInitialHifzCard({
+      id: 'c1',
+      type: 'quran',
+      referenceKey: '1:1',
+      title: 'Al-Fatihah 1',
+      arabic: 'بِسْمِ اللَّهِ',
+      translation: 'In the name of Allah',
+    }),
+    repetitions: 2,
+    lastReviewedAt: 2000,
+  };
+  const cloudCard = { ...localCard, repetitions: 3, lastReviewedAt: 1000 };
+  const hifzWin = mergeHifzCardDeterministic(localCard, cloudCard);
+  assert.equal(hifzWin.winner?.lastReviewedAt, 2000);
+  assert.equal(hifzWin.shouldWriteBackToCloud, true);
+
+  // Note updatedAt LWW
+  const noteWin = mergeReflectionNoteDeterministic(
+    { id: 'n1', referenceKey: '1:1', title: 'T', content: 'Local newer', createdAt: 100, updatedAt: 500 },
+    { id: 'n1', referenceKey: '1:1', title: 'T', content: 'Cloud older', createdAt: 100, updatedAt: 300 },
+  );
+  assert.equal(noteWin.winner?.content, 'Local newer');
+  assert.equal(noteWin.shouldWriteBackToCloud, true);
+});
+
+test('hijriCalendar & isWhiteDay: suppresses White Day and Mon/Thu on Eid al-Fitr and 10-13 Dhul Hijjah', () => {
+  assert.equal(isWhiteDay(13, 1), true);
+  assert.equal(isWhiteDay(13, 12), false); // 13 Dhul Hijjah is a Day of Tashreeq
+
+  const dhulHijjah = getHijriMonthCalendar(1447, 12, 0).days;
+  const day13 = dhulHijjah.find((d) => d.day === 13);
+  assert.ok(day13);
+  assert.equal(day13.isWhiteDay, false);
+  assert.equal(day13.isMonThu, false);
+  assert.ok(day13.specialEvents.includes('Days of Tashreeq (Fasting Prohibited)'));
+
+  const shawwal = getHijriMonthCalendar(1447, 10, 0).days;
+  const eidFitr = shawwal.find((d) => d.day === 1);
+  assert.ok(eidFitr);
+  assert.equal(eidFitr.isMonThu, false);
+  assert.equal(eidFitr.eidName, 'Eid al-Fitr');
+});
+
+test('companionModes: Ramadan Suhoor/Iftar countdown, disliked voluntary prayer windows, and tray tooltip', () => {
+  const prefs = makePrefs();
+  const baseDate = new Date('2026-03-15T12:00:00Z');
+  const schedule = computeDailyPrayerSchedule(prefs, baseDate);
+
+  // Desktop tray tooltip
+  const asr = schedule.items.find((p) => p.key === 'asr');
+  assert.ok(asr);
+  const tooltip = formatDesktopTrayTooltip('Asr', asr.formattedTime, asr.time.getTime(), asr.time.getTime() - 24 * 60_000);
+  assert.equal(tooltip, `Nimat · Asr in 24m (${asr.formattedTime})`);
+
+  // Zawal (5m before Dhuhr)
+  const dhuhr = schedule.items.find((p) => p.key === 'dhuhr');
+  assert.ok(dhuhr);
+  const zawal = getDislikedPrayerWindow(schedule, new Date(dhuhr.time.getTime() - 5 * 60_000));
+  assert.equal(zawal.active, true);
+  assert.equal(zawal.windowId, 'zawal');
+
+  // Ramadan Sanctuary info
+  const ramadanDay23 = {
+    ...getHijriMonthCalendar(1447, 9, 0).days[22],
+  };
+  const rInfo = getRamadanSanctuaryInfo(
+    ramadanDay23,
+    schedule,
+    23,
+    new Date(dhuhr.time.getTime()),
+  );
+  assert.ok(rInfo);
+  assert.equal(rInfo.isLastTenNights, true);
+  assert.equal(rInfo.isOddNight, true);
+  assert.equal(rInfo.nextMilestoneLabel, 'Iftar (Maghrib)');
+  assert.match(rInfo.khatamStatusLabel, /23\/30 Juz complete/);
+});
+
+test('formatFirebaseAuthError: diagnoses reauth [16], cancellation, Developer Error 10, desktop PKCE errors, missing credentials, and native diagnostics', async () => {
+  const { formatFirebaseAuthError } = await import('../src/services/firebase.ts');
+
+  // 1. Credential Manager [16] Account reauth failed must NOT be treated as cancellation
+  const reauthRes = formatFirebaseAuthError(new Error('[16] Account reauth failed.'));
+  assert.equal(reauthRes.cancelled, false);
+  assert.equal(reauthRes.code, 'auth/reauth-failed');
+  assert.match(reauthRes.description, /com\.ibdalabs\.nimat\.debug/);
+  assert.match(reauthRes.description, /google-services\.json/);
+
+  // 2. Explicit user cancellations (mobile & desktop browser)
+  const cancelledRes = formatFirebaseAuthError({
+    code: 'auth/popup-closed-by-user',
+    message: 'Google Sign-In was cancelled.',
+  });
+  assert.equal(cancelledRes.cancelled, true);
+
+  const desktopCancelledRes = formatFirebaseAuthError(
+    new Error('OAUTH_CANCELLED: Google Sign-In was cancelled in the browser.'),
+  );
+  assert.equal(desktopCancelledRes.cancelled, true);
+
+  // 3. Developer Error 10 mentions both debug and release packages
+  const dev10Res = formatFirebaseAuthError(new Error('ApiException: 10:'));
+  assert.equal(dev10Res.cancelled, false);
+  assert.equal(dev10Res.code, 'auth/native-config-error');
+  assert.equal(dev10Res.title, 'Android Google Sign-In configuration mismatch');
+  assert.match(dev10Res.description, /Developer Error 10/);
+  assert.match(dev10Res.description, /com\.ibdalabs\.nimat\.debug/);
+
+  // 4. Desktop OAuth config missing & client_secret quirk & timeout
+  const desktopCfgRes = formatFirebaseAuthError(
+    new Error('OAUTH_CONFIG_MISSING: VITE_DESKTOP_GOOGLE_CLIENT_ID is not configured.'),
+  );
+  assert.equal(desktopCfgRes.cancelled, false);
+  assert.equal(desktopCfgRes.code, 'auth/desktop-config-missing');
+  assert.match(desktopCfgRes.description, /VITE_DESKTOP_GOOGLE_CLIENT_ID/);
+
+  const desktopSecretRes = formatFirebaseAuthError(
+    new Error('OAUTH_CLIENT_SECRET_MISSING: client_secret is missing'),
+  );
+  assert.equal(desktopSecretRes.cancelled, false);
+  assert.equal(desktopSecretRes.code, 'auth/desktop-config-missing');
+  assert.match(desktopSecretRes.description, /NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET/);
+
+  const desktopTimeoutRes = formatFirebaseAuthError(
+    new Error('OAUTH_TIMEOUT: Google Sign-In timed out waiting for the browser callback.'),
+  );
+  assert.equal(desktopTimeoutRes.cancelled, false);
+  assert.equal(desktopTimeoutRes.code, 'auth/desktop-timeout');
+
+  // 5. No credentials on device
+  const noCredRes = formatFirebaseAuthError({
+    code: 'auth/no-credentials',
+    message: 'No matching Google account was found',
+  });
+  assert.equal(noCredRes.cancelled, false);
+  assert.equal(noCredRes.title, 'Google Account not found');
+  assert.match(noCredRes.description, /device Settings/);
+
+  // 6. Native auth failure extracts clean message without [object Object]
+  const nativeErrRes = formatFirebaseAuthError({
+    code: 'auth/native-signin-failed',
+    message: 'Native Google Sign-In: 7: Network error',
+  });
+  assert.equal(nativeErrRes.cancelled, false);
+  assert.equal(nativeErrRes.title, 'Google Sign-In could not be completed');
+  assert.match(nativeErrRes.description, /^7: Network error\./);
+  assert.doesNotMatch(nativeErrRes.description, /\[object Object\]/);
+});
+
+test('androidSigningCheck normalizes SHA-1, parses keytool output, and detects google-services.json mismatches', () => {
+  const sampleSha1 = 'AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD';
+  const normalized = normalizeSha1Hex(sampleSha1);
+  assert.equal(normalized, 'aabbccddeeff00112233445566778899aabbccdd');
+  assert.equal(formatSha1Display(normalized), sampleSha1);
+  assert.equal(normalizeSha1Hex('too-short'), '');
+
+  const keytoolOutput = `
+    Alias name: androiddebugkey
+    Certificate fingerprints:
+         SHA1: ${sampleSha1}
+         SHA256: 00:11:22
+  `;
+  assert.equal(extractSha1FromKeytoolOutput(keytoolOutput), normalized);
+
+  const matchingConfig = {
+    client: [
+      {
+        client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat' } },
+        oauth_client: [
+          {
+            client_type: 1,
+            android_info: {
+              package_name: 'com.ibdalabs.nimat',
+              certificate_hash: '1111111111111111111111111111111111111111',
+            },
+          },
+          { client_type: 3 },
+        ],
+      },
+      {
+        client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat.debug' } },
+        oauth_client: [
+          {
+            client_type: 1,
+            android_info: {
+              package_name: 'com.ibdalabs.nimat.debug',
+              certificate_hash: normalized,
+            },
+          },
+          { client_type: 3 },
+        ],
+      },
+    ],
+  };
+
+  const okRes = verifyAndroidSigningParity(matchingConfig, keytoolOutput, 'com.ibdalabs.nimat.debug');
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.hasProdPackage, true);
+  assert.equal(okRes.hasDebugPackage, true);
+  assert.equal(okRes.hasWebOAuthClient, true);
+  assert.equal(okRes.errors.length, 0);
+
+  const mismatchRes = verifyAndroidSigningParity(
+    matchingConfig,
+    '9999999999999999999999999999999999999999',
+    'com.ibdalabs.nimat.debug',
+  );
+  assert.equal(mismatchRes.ok, false);
+  assert.match(mismatchRes.errors[0] ?? '', /does not match any SHA-1 registered/);
+
+  const missingWebRes = verifyAndroidSigningParity(
+    {
+      client: [
+        { client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat' } }, oauth_client: [] },
+        {
+          client_info: { android_client_info: { package_name: 'com.ibdalabs.nimat.debug' } },
+          oauth_client: [
+            {
+              client_type: 1,
+              android_info: { package_name: 'com.ibdalabs.nimat.debug', certificate_hash: normalized },
+            },
+          ],
+        },
+      ],
+    },
+    normalized,
+    'com.ibdalabs.nimat.debug',
+  );
+  assert.equal(missingWebRes.ok, false);
+  assert.equal(missingWebRes.hasWebOAuthClient, false);
+});
+
+test('shouldRewriteWebPopupError only rewrites genuine popup-blocked or unsupported errors', () => {
+  assert.equal(shouldRewriteWebPopupError('auth/popup-blocked'), true);
+  assert.equal(shouldRewriteWebPopupError('auth/operation-not-supported-in-this-environment'), true);
+  assert.equal(shouldRewriteWebPopupError('auth/network-request-failed'), false);
+  assert.equal(shouldRewriteWebPopupError('auth/unauthorized-domain'), false);
+  assert.equal(shouldRewriteWebPopupError('auth/popup-closed-by-user'), false);
+  assert.equal(shouldRewriteWebPopupError('auth/internal-error'), false);
+});
+
+test('server logger redacts emails, bearer tokens, and Google API keys in structured JSON entries', () => {
+  const scrubbed = redactServerLogText(
+    'Auth failed for user@example.com with Bearer abc.def.ghi and key AIzaSyD12345678901234567890123',
+  );
+  assert.doesNotMatch(scrubbed, /user@example\.com/);
+  assert.doesNotMatch(scrubbed, /abc\.def\.ghi/);
+  assert.doesNotMatch(scrubbed, /AIzaSyD/);
+  assert.match(scrubbed, /\[redacted-email\]/);
+  assert.match(scrubbed, /Bearer \[redacted\]/);
+  assert.match(scrubbed, /\[redacted-key\]/);
+
+  const entry = formatStructuredLog('ERROR', 'ai_scholar', 'Upstream failure for user@example.com', {
+    method: 'POST',
+    route: '/api/ai/scholar',
+    statusCode: 503,
+    durationMs: 412.6,
+  });
+  assert.equal(entry.severity, 'ERROR');
+  assert.equal(entry.scope, 'ai_scholar');
+  assert.equal(entry.method, 'POST');
+  assert.equal(entry.route, '/api/ai/scholar');
+  assert.equal(entry.statusCode, 503);
+  assert.equal(entry.durationMs, 413);
+  assert.doesNotMatch(entry.message, /user@example\.com/);
+});
+
+test('extractQuranCitations returns unique ordered Surah:Ayah references and handles empty text', () => {
+  assert.deepEqual(extractQuranCitations(''), []);
+  assert.deepEqual(extractQuranCitations('No verse references in this note.'), []);
+  const extracted = extractQuranCitations(
+    'Reflect on Quran 2:255 (Ayat al-Kursi), then revisit Surah 2:255 and Quran 3:185 for balance.',
+  );
+  assert.equal(extracted.length, 2);
+  assert.equal(extracted[0].id, '2:255');
+  assert.equal(extracted[1].id, '3:185');
+  assert.equal(extracted[0].label, '2:255');
+  assert.ok(extracted[0].sublabel.length > 0);
 });

@@ -141,7 +141,7 @@ export const QuranReaderToolbar: React.FC<QuranReaderToolbarProps> = ({
     <>
       {/* Focus Mode Floating Exit Strip */}
       {focusMode && (
-        <div className="sticky top-3 z-20 flex items-center justify-between gap-2 px-[var(--ds-card-pad-sm)] py-2 rounded-[var(--ds-radius-card)] bg-surface/94 backdrop-blur-md shadow-md">
+        <div className="sticky top-3 z-[var(--ds-z-bar)] flex items-center justify-between gap-2 px-[var(--ds-card-pad-sm)] py-2 rounded-[var(--ds-radius-card)] bg-surface/94 backdrop-blur-md shadow-md">
           <button
             type="button"
             onClick={onOpenIndexSheet}
@@ -154,7 +154,7 @@ export const QuranReaderToolbar: React.FC<QuranReaderToolbarProps> = ({
                   ? `Juz ${browseMode.juzNumber}`
                   : `Page ${browseMode.pageNumber}`}
             </p>
-            <p className="text-[11px] text-ink-muted truncate tabular-nums">
+            <p className="type-micro truncate tabular-nums">
               {scriptLabel} · {arabicFontSize}px
             </p>
           </button>
@@ -283,12 +283,13 @@ export const QuranReaderToolbar: React.FC<QuranReaderToolbarProps> = ({
 
       {/* Single-Row Editorial Reader Toolbar (Desktop & Tablet) */}
       {!focusMode && (
-        <div className="hidden md:flex items-center justify-between gap-3 py-2 border-b border-hairline">
+        <div className="hidden md:flex flex-wrap items-center justify-between gap-2.5 py-2 border-b border-hairline">
           <SegmentedTabs
             ariaLabel="Quran reading layout"
             options={availableLayoutOptions}
             value={layout}
             onChange={onChangeLayout}
+            className="shrink-0"
           />
 
           <div className="flex items-center gap-2 shrink-0">
@@ -330,7 +331,11 @@ export const QuranReaderToolbar: React.FC<QuranReaderToolbarProps> = ({
               >
                 <SlidersHorizontal className="w-4 h-4 text-accent" weight="duotone" />
                 <span className="font-medium text-ink">Display &amp; Audio</span>
-                <span className="hidden xl:inline text-ink-muted tabular-nums">
+                <span
+                  className={`${
+                    desktopPaneOpen ? 'hidden 2xl:inline' : 'hidden xl:inline'
+                  } text-ink-muted tabular-nums`}
+                >
                   · {scriptLabel} · {translationCount} tr · {activeReciterShort}
                 </span>
               </button>

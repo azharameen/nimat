@@ -128,19 +128,19 @@ export function resolveFirebaseClientConfig(
   const hasAppIdOverride = Boolean(overrideAppId) && overrideAppId !== defaultAppId;
   const hasDatabaseOverride =
     Boolean(overrideDatabaseId) && overrideDatabaseId !== defaultDatabaseId;
-  const targetsProduction = overrideEnv === 'production' || overrideDatabaseId === '(default)';
+  const isExplicitProduction = overrideEnv === 'production';
   const hasSameProjectOverride =
-    targetsProduction ||
+    isExplicitProduction ||
     hasAppIdOverride ||
     hasDatabaseOverride ||
     Boolean(overrideApiKey) ||
     Boolean(overrideAuthDomain);
 
   if (hasSameProjectOverride) {
-    // Prevent production web/DB builds from silently reusing the AI Studio dev web app ID
-    if (targetsProduction && !overrideAppId) {
+    // Explicit production builds (e.g. App Hosting / mobile release) MUST provide nimat-web's App ID
+    if (isExplicitProduction && !overrideAppId) {
       throw new Error(
-        `Incomplete Firebase production override for project "${defaultProjectId}". Set VITE_FIREBASE_APP_ID (your nimat-web Web App ID) when targeting production or the "(default)" database.`,
+        `Incomplete Firebase production override for project "${defaultProjectId}". Set VITE_FIREBASE_APP_ID (your nimat-web Web App ID) when VITE_FIREBASE_APP_ENV is "production".`,
       );
     }
 

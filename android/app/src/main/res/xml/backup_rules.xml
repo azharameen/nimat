@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude sensitive WebView / Firebase auth tokens and local diagnostics from Drive backup -->
+    <exclude domain="sharedpref" path="com.google.firebase.auth.api.Store.*" />
+    <exclude domain="database" path="google_app_measurement_local.db" />
+    <exclude domain="file" path="app_webview/Default/Local Storage" />
+</full-backup-content>

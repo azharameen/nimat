@@ -6,9 +6,19 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const ROOT_DIR = import.meta.dirname;
+const pkgJson = JSON.parse(
+  fs.readFileSync(path.resolve(ROOT_DIR, 'package.json'), 'utf-8'),
+) as { version?: string };
+const pkgVersion =
+  typeof pkgJson.version === 'string' && pkgJson.version.trim()
+    ? pkgJson.version.trim()
+    : '2.4.0';
 
 export default defineConfig(() => {
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(pkgVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -20,6 +30,7 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'sounds/nimat_chime.wav',
         ],
         manifest: {
           id: '/',
@@ -85,10 +96,16 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp,wav}'],
           globIgnores: ['src/assets/**', 'og-card.jpg'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/firebase-messaging-sw\.js$/, /^\/api\//],
+          navigateFallbackDenylist: [
+            /^\/firebase-messaging-sw\.js$/,
+            /^\/api\//,
+            /^\/privacy\.html$/,
+            /^\/terms\.html$/,
+            /^\/delete-account\.html$/,
+          ],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -162,7 +179,7 @@ export default defineConfig(() => {
             if (id.includes('/motion/') || id.includes('/framer-motion/')) {
               return 'motion-vendor';
             }
-            if (id.includes('/@phosphor-icons/') || id.includes('/lucide-react/')) {
+            if (id.includes('/@phosphor-icons/')) {
               return 'icons-vendor';
             }
             if (id.includes('/adhan/')) {

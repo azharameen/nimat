@@ -6,17 +6,28 @@ import {
   type AppCheck,
 } from 'firebase/app-check';
 import {
+  deleteUser,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
+  isNativeCapacitor,
+  isTauriDesktop,
+  startDesktopGoogleOAuthPkce,
+} from './nativePlatform';
+import {
+  collection,
+  deleteDoc,
   doc,
   enableNetwork,
   getDocFromServer,
+  getDocs,
   initializeFirestore,
 } from 'firebase/firestore';
 import defaultFirebaseConfig from '../../firebase-applet-config.json';
@@ -32,7 +43,8 @@ const {
   isOverride: isFirebaseEnvOverride,
 } = resolveFirebaseClientConfig(
   defaultFirebaseConfig as FirebaseClientConfig,
-  import.meta.env as Readonly<Record<string, string | undefined>>,
+  ((typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string | undefined> }).env) ||
+    (typeof process !== 'undefined' ? process.env : {})) as Readonly<Record<string, string | undefined>>,
 );
 
 export const activeFirebaseConfig = {
@@ -232,23 +244,139 @@ export interface AuthErrorSummary {
   description: string;
 }
 
+export function getDesktopGoogleClientId(): string {
+  const envRecord = ((typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: Record<string, string | undefined> }).env) ||
+    (typeof process !== 'undefined' ? process.env : {})) as Readonly<
+    Record<string, string | undefined>
+  >;
+  return (envRecord.VITE_DESKTOP_GOOGLE_CLIENT_ID || '').trim();
+}
+
 export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code ?? '')
       : '';
-  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  const rawMessage =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message?: unknown }).message ?? '')
+        : String(error ?? '');
+  const lowerMsg = rawMessage.toLowerCase();
+
+  // Check Credential Manager [16] Account reauth failed BEFORE cancellation matching!
+  // Play Services wraps SHA-1 / OAuth client mismatches under code 16 as a cancellation-class error.
+  if (
+    code === 'auth/reauth-failed' ||
+    rawMessage.includes('[16]') ||
+    lowerMsg.includes('account reauth failed') ||
+    lowerMsg.includes('reauth failed')
+  ) {
+    return {
+      cancelled: false,
+      code: code || 'auth/reauth-failed',
+      title: 'Android Google Sign-In verification failed',
+      description:
+        'Play Services returned [16] Account reauth failed. Confirm the APK signing SHA-1 matches the com.ibdalabs.nimat.debug (or com.ibdalabs.nimat) entry and Web Client ID in google-services.json.',
+    };
+  }
 
   if (
     code === 'auth/popup-closed-by-user' ||
     code === 'auth/cancelled-popup-request' ||
-    rawMessage.includes('popup-closed-by-user')
+    code === 'SIGN_IN_CANCELED' ||
+    rawMessage.includes('popup-closed-by-user') ||
+    rawMessage.includes('12501') ||
+    rawMessage.includes('OAUTH_CANCELLED') ||
+    lowerMsg.includes('access_denied') ||
+    lowerMsg.includes('sign_in_canceled') ||
+    lowerMsg.includes('sign_in_cancelled') ||
+    lowerMsg.includes('cancelled by user') ||
+    lowerMsg.includes('canceled by user') ||
+    lowerMsg.includes('activity is cancelled') ||
+    lowerMsg.includes('google sign-in was cancelled')
   ) {
     return {
       cancelled: true,
       code: code || 'auth/popup-closed-by-user',
       title: 'Sign-in cancelled',
       description: '',
+    };
+  }
+
+  if (
+    code === 'auth/desktop-config-missing' ||
+    rawMessage.includes('OAUTH_CONFIG_MISSING') ||
+    rawMessage.includes('OAUTH_CLIENT_SECRET_MISSING') ||
+    lowerMsg.includes('client_secret is missing')
+  ) {
+    const needsSecret =
+      rawMessage.includes('OAUTH_CLIENT_SECRET_MISSING') ||
+      lowerMsg.includes('client_secret is missing');
+    return {
+      cancelled: false,
+      code: 'auth/desktop-config-missing',
+      title: 'Desktop Google Sign-In needs OAuth setup',
+      description: needsSecret
+        ? 'Google requested client_secret for this Desktop OAuth client. Set NIMAT_DESKTOP_GOOGLE_CLIENT_SECRET at build time or use a PKCE-compatible Desktop App OAuth client.'
+        : 'Set VITE_DESKTOP_GOOGLE_CLIENT_ID to your Google Cloud Desktop App OAuth Client ID and rebuild the desktop app.',
+    };
+  }
+
+  if (code === 'auth/desktop-timeout' || rawMessage.includes('OAUTH_TIMEOUT')) {
+    return {
+      cancelled: false,
+      code: 'auth/desktop-timeout',
+      title: 'Browser sign-in timed out',
+      description:
+        'No callback was received from your browser within 3 minutes. Please try signing in again.',
+    };
+  }
+
+  if (
+    code === 'auth/missing-id-token' ||
+    code === 'auth/native-config-error' ||
+    rawMessage.includes('10:') ||
+    rawMessage.includes('Developer Error 10') ||
+    lowerMsg.includes('developer_error') ||
+    lowerMsg.includes('developer error') ||
+    lowerMsg.includes('sha-1')
+  ) {
+    return {
+      cancelled: false,
+      code: code || 'auth/native-config-error',
+      title: 'Android Google Sign-In configuration mismatch',
+      description:
+        'Developer Error 10: Verify the APK signing SHA-1 matches com.ibdalabs.nimat.debug (debug) or com.ibdalabs.nimat (release) and the Web Client ID generated from google-services.json.',
+    };
+  }
+
+  if (
+    code === 'auth/no-credentials' ||
+    lowerMsg.includes('no matching google account') ||
+    lowerMsg.includes('no credential available') ||
+    lowerMsg.includes('credential_not_available')
+  ) {
+    return {
+      cancelled: false,
+      code: code || 'auth/no-credentials',
+      title: 'Google Account not found',
+      description:
+        'No matching Google account was found on this device. Sign in to a Google account in device Settings and try again.',
+    };
+  }
+
+  if (code === 'auth/native-signin-failed') {
+    const cleanMsg = rawMessage.replace(/^(Native Google Sign-In:\s*|Error:\s*)/i, '').trim();
+    return {
+      cancelled: false,
+      code,
+      title: 'Google Sign-In could not be completed',
+      description: cleanMsg
+        ? `${cleanMsg}. Your offline library remains saved on this device.`
+        : 'Native Google Sign-In failed on this device. Please verify Google Play Services or continue offline.',
     };
   }
 
@@ -319,13 +447,16 @@ export function formatFirebaseAuthError(error: unknown): AuthErrorSummary {
     };
   }
 
+  const cleanFallback = rawMessage.replace(/^(Error:\s*|Native Google Sign-In:\s*)/i, '').trim();
   return {
     cancelled: false,
     code: code || 'auth/unknown',
     title: 'Google Sign-In could not be completed',
-    description: code
-      ? `Firebase Auth returned ${code}. Your offline library remains saved on this device.`
-      : 'Please check Firebase Auth settings or continue using offline mode.',
+    description: cleanFallback
+      ? `${cleanFallback}`
+      : code
+        ? `Firebase Auth returned ${code}. Your offline library remains saved on this device.`
+        : 'Please check Firebase Auth settings or continue using offline mode.',
   };
 }
 
@@ -352,6 +483,166 @@ export async function consumeAuthRedirectResult() {
 
 export async function signInWithGoogle() {
   ensureAppCheckInitialized();
+
+  // Native Android / iOS: embedded WebViews block OAuth popups, so use native Google Sign-In.
+  // Single session owner: skipNativeAuth: true returns the Google ID token directly to the
+  // Firebase Web/JS SDK so Firestore sync, AI Scholar Bearer tokens, and push tokens share one session.
+  if (isNativeCapacitor()) {
+    try {
+      const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      const resObj = result as {
+        credential?: { idToken?: string };
+        idToken?: string;
+      };
+      const idToken = resObj.credential?.idToken || resObj.idToken;
+      if (!idToken) {
+        const err = new Error(
+          'Native Google Sign-In did not return an ID token. Verify google-services.json includes this package and a Web OAuth client.',
+        );
+        (err as { code?: string }).code = 'auth/missing-id-token';
+        throw err;
+      }
+
+      const credential = GoogleAuthProvider.credential(idToken);
+      return await signInWithCredential(auth, credential);
+    } catch (nativeErr) {
+      console.error('[Native Google Sign-In failed]:', nativeErr);
+      const errObj =
+        typeof nativeErr === 'object' && nativeErr !== null
+          ? (nativeErr as { message?: unknown; code?: unknown })
+          : null;
+      const rawMsg =
+        nativeErr instanceof Error
+          ? nativeErr.message
+          : typeof errObj?.message === 'string'
+            ? errObj.message
+            : String(nativeErr ?? '');
+      const lowerMsg = rawMsg.toLowerCase();
+      const code = typeof errObj?.code === 'string' ? errObj.code : '';
+
+      // Check [16] Account reauth failed BEFORE user cancellation!
+      if (
+        code === 'auth/reauth-failed' ||
+        rawMsg.includes('[16]') ||
+        lowerMsg.includes('account reauth failed') ||
+        lowerMsg.includes('reauth failed')
+      ) {
+        const reauthErr = new Error(
+          rawMsg ||
+            'Play Services returned [16] Account reauth failed. Confirm APK SHA-1 and google-services.json match com.ibdalabs.nimat.debug / com.ibdalabs.nimat.',
+        );
+        (reauthErr as { code?: string }).code = 'auth/reauth-failed';
+        throw reauthErr;
+      }
+
+      if (
+        code === 'SIGN_IN_CANCELED' ||
+        rawMsg.includes('SIGN_IN_CANCELED') ||
+        rawMsg.includes('12501') ||
+        lowerMsg.includes('cancelled by user') ||
+        lowerMsg.includes('canceled by user') ||
+        lowerMsg.includes('activity is cancelled')
+      ) {
+        const cancelErr = new Error('Google Sign-In was cancelled.');
+        (cancelErr as { code?: string }).code = 'auth/popup-closed-by-user';
+        throw cancelErr;
+      }
+
+      if (
+        rawMsg.includes('10:') ||
+        rawMsg.includes('DEVELOPER_ERROR') ||
+        rawMsg.includes('ApiException: 10') ||
+        lowerMsg.includes('developer error')
+      ) {
+        const configErr = new Error(
+          'Developer Error 10: Confirm the APK signing SHA-1 matches com.ibdalabs.nimat.debug (debug) or com.ibdalabs.nimat (release) in google-services.json.',
+        );
+        (configErr as { code?: string }).code = 'auth/native-config-error';
+        throw configErr;
+      }
+
+      if (
+        code === 'CREDENTIAL_NOT_AVAILABLE' ||
+        rawMsg.includes('CREDENTIAL_NOT_AVAILABLE') ||
+        lowerMsg.includes('no credential available') ||
+        lowerMsg.includes('cannot find a matching credential')
+      ) {
+        const noCredErr = new Error(
+          'No matching Google Account found on this device. Sign in to a Google account in Android device Settings and try again.',
+        );
+        (noCredErr as { code?: string }).code = 'auth/no-credentials';
+        throw noCredErr;
+      }
+
+      // Do NOT fall through to web popup or redirect on native Capacitor.
+      const formattedErr = new Error(
+        rawMsg ? `Native Google Sign-In: ${rawMsg}` : 'Native Google Sign-In failed on this device.',
+      );
+      (formattedErr as { code?: string }).code = code || 'auth/native-signin-failed';
+      throw formattedErr;
+    }
+  }
+
+  // Desktop (Tauri): open the user's system browser using RFC 8252 loopback OAuth 2.0 + PKCE (S256).
+  if (isTauriDesktop()) {
+    const clientId = getDesktopGoogleClientId();
+    if (!clientId) {
+      const cfgErr = new Error(
+        'OAUTH_CONFIG_MISSING: VITE_DESKTOP_GOOGLE_CLIENT_ID is not configured for this desktop build.',
+      );
+      (cfgErr as { code?: string }).code = 'auth/desktop-config-missing';
+      throw cfgErr;
+    }
+
+    try {
+      const idToken = await startDesktopGoogleOAuthPkce(clientId);
+      const credential = GoogleAuthProvider.credential(idToken);
+      return await signInWithCredential(auth, credential);
+    } catch (desktopErr) {
+      console.error('[Desktop Google Sign-In failed]:', desktopErr);
+      const errObj =
+        typeof desktopErr === 'object' && desktopErr !== null
+          ? (desktopErr as { message?: unknown; code?: unknown })
+          : null;
+      const rawMsg =
+        desktopErr instanceof Error
+          ? desktopErr.message
+          : typeof errObj?.message === 'string'
+            ? errObj.message
+            : String(desktopErr ?? '');
+      const lowerMsg = rawMsg.toLowerCase();
+
+      if (rawMsg.includes('OAUTH_CANCELLED') || lowerMsg.includes('access_denied')) {
+        const cancelErr = new Error('Google Sign-In was cancelled.');
+        (cancelErr as { code?: string }).code = 'auth/popup-closed-by-user';
+        throw cancelErr;
+      }
+
+      if (rawMsg.includes('OAUTH_TIMEOUT')) {
+        const timeoutErr = new Error(rawMsg);
+        (timeoutErr as { code?: string }).code = 'auth/desktop-timeout';
+        throw timeoutErr;
+      }
+
+      if (
+        rawMsg.includes('OAUTH_CONFIG_MISSING') ||
+        rawMsg.includes('OAUTH_CLIENT_SECRET_MISSING') ||
+        lowerMsg.includes('client_secret is missing')
+      ) {
+        const cfgErr = new Error(rawMsg);
+        (cfgErr as { code?: string }).code = 'auth/desktop-config-missing';
+        throw cfgErr;
+      }
+
+      const code = typeof errObj?.code === 'string' ? errObj.code : '';
+      const formattedErr = new Error(
+        rawMsg ? `Desktop Google Sign-In: ${rawMsg}` : 'Desktop Google Sign-In failed.',
+      );
+      (formattedErr as { code?: string }).code = code || 'auth/native-signin-failed';
+      throw formattedErr;
+    }
+  }
+
   try {
     return await signInWithPopup(auth, googleProvider);
   } catch (err) {
@@ -359,15 +650,97 @@ export async function signInWithGoogle() {
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: unknown }).code ?? '')
         : '';
-    // In installed standalone PWAs (iOS/Android), fall back cleanly to redirect if popup is blocked
-    if (code === 'auth/popup-blocked' && isStandalonePwaContext()) {
-      await signInWithRedirect(auth, googleProvider);
-      return null;
+
+    if (shouldRewriteWebPopupError(code)) {
+      const standalone = isStandalonePwaContext();
+      const customErr = new Error(
+        standalone
+          ? 'Google Sign-In popup was blocked or is unsupported in this installed app window. Please allow popups or open Nimat in your standard web browser.'
+          : 'Google Sign-In popup was blocked or is unsupported in this browser. Please allow popups and try again.',
+      );
+      (customErr as { code?: string }).code = code || 'auth/popup-blocked';
+      throw customErr;
     }
+
     throw err;
   }
 }
 
+export function shouldRewriteWebPopupError(code: string): boolean {
+  return (
+    code === 'auth/popup-blocked' ||
+    code === 'auth/operation-not-supported-in-this-environment'
+  );
+}
+
 export async function signOutUser() {
+  if (isNativeCapacitor()) {
+    await FirebaseAuthentication.signOut().catch(() => {
+      // Continue clearing JS auth session even if native sign-out is a no-op
+    });
+  }
   return firebaseSignOut(auth);
+}
+
+const DELETABLE_USER_SUBCOLLECTIONS = [
+  'bookmarks',
+  'hifzCards',
+  'notes',
+  'dhikrStats',
+  'errorLogs',
+  'pushTokens',
+  'devices',
+] as const;
+
+export interface DeleteAccountResult {
+  ok: boolean;
+  requiresRecentLogin?: boolean;
+  errorMessage?: string;
+}
+
+/**
+ * Deletes the signed-in user's single-owner Firestore documents and Firebase Auth account.
+ * Note: `aiUsage` is intentionally retained per firestore.rules (no client delete).
+ */
+export async function deleteCurrentUserAccountData(): Promise<DeleteAccountResult> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    return { ok: false, errorMessage: 'No signed-in account found.' };
+  }
+
+  const uid = currentUser.uid;
+  try {
+    for (const sub of DELETABLE_USER_SUBCOLLECTIONS) {
+      const snap = await getDocs(collection(db, 'users', uid, sub));
+      await Promise.all(snap.docs.map((entry) => deleteDoc(entry.ref)));
+    }
+    await deleteDoc(doc(db, 'users', uid)).catch(() => {
+      // Profile doc may already be absent
+    });
+    await deleteUser(currentUser);
+    if (isNativeCapacitor()) {
+      await FirebaseAuthentication.signOut().catch(() => {});
+    }
+    return { ok: true };
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+    if (code === 'auth/requires-recent-login') {
+      return {
+        ok: false,
+        requiresRecentLogin: true,
+        errorMessage:
+          'For security, please sign out and sign back in with Google, then try deleting your account again.',
+      };
+    }
+    return {
+      ok: false,
+      errorMessage:
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete your account right now. Please try again later.',
+    };
+  }
 }

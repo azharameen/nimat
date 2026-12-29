@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Desktop, DownloadSimple, Export } from '@phosphor-icons/react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { BottomSheet } from './ui/BottomSheet';
-import { Button } from './ui/Primitives';
+import { BottomSheet, Button } from './ui';
 
 export interface PWAInstallButtonProps {
   compact?: boolean;

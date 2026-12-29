@@ -16,9 +16,10 @@ import { SURAHS, TAFSIR_EDITIONS } from '../../data/surahs';
 import { useApp } from '../../context/AppContext';
 import { audioController } from '../../services/audioController';
 import { fetchAyahTafsir } from '../../services/quranApi';
+import { alignTajweedTokensToWords } from '../../services/quranTextParser';
 import type { AyahData, ReadingScript } from '../../types/app';
-import { BottomSheet, Button, SegmentedTabs } from '../ui';
-import { TajweedText } from './TajweedText';
+import { BottomSheet, Button, FormField, SegmentedTabs, Select, SkeletonLines, SurfaceCard, Textarea } from '../ui';
+import { TajweedText, TajweedWordTokens } from './TajweedText';
 
 export type StudyDrawerTab = 'tafsir' | 'words' | 'notes' | 'ai';
 
@@ -38,6 +39,7 @@ export const AyahStudyDrawer: React.FC<{
   onNext: () => void;
   onClose: () => void;
   script: ReadingScript;
+  wordAudioEnabled?: boolean;
   activeWordAudioUrl: string | null;
   onCopyAyah?: (ayah: AyahData) => void;
   onOpenFolderPicker?: (ayah: AyahData) => void;
@@ -50,6 +52,7 @@ export const AyahStudyDrawer: React.FC<{
   onNext,
   onClose,
   script,
+  wordAudioEnabled = true,
   activeWordAudioUrl,
   onCopyAyah,
   onOpenFolderPicker,
@@ -202,7 +205,7 @@ export const AyahStudyDrawer: React.FC<{
       {ayah && (
         <div className="space-y-4">
           {/* Compact Verse Context Header — Flat Tonal Surface */}
-          <div className="p-[var(--ds-card-pad-sm)] rounded-[var(--ds-radius-card)] bg-subtle/45 border border-hairline space-y-2.5">
+          <SurfaceCard tone="custom" padding="sm" className="bg-subtle/45 border border-hairline space-y-2.5">
             <p dir="rtl" className={`${arabicFontClass} elder-arabic text-right text-2xl text-ink leading-[2.05]`}>
               {script === 'tajweed' && ayah.textTajweed ? (
                 <TajweedText tajweedHtml={ayah.textTajweed} fallbackText={ayah.textUthmani} />
@@ -243,7 +246,7 @@ export const AyahStudyDrawer: React.FC<{
                 )}
               </div>
             )}
-          </div>
+          </SurfaceCard>
 
           {/* 4-Tab Study Switcher */}
           <SegmentedTabs
@@ -257,30 +260,22 @@ export const AyahStudyDrawer: React.FC<{
           {/* TAB 1: MULTI-SCHOLAR TAFSIR */}
           {tab === 'tafsir' && (
             <div className="space-y-4">
-              <div>
-                <label htmlFor="study-tafsir-select" className="block text-xs font-medium text-ink-muted mb-1.5">
-                  Classical &amp; Scholarly Commentary
-                </label>
-                <select
+              <FormField label="Classical & Scholarly Commentary" htmlFor="study-tafsir-select">
+                <Select
                   id="study-tafsir-select"
-                  value={selectedTafsirId}
-                  onChange={(e) => updatePreferences({ preferredTafsirId: Number(e.target.value) })}
-                  className="w-full min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink"
-                >
-                  {TAFSIR_EDITIONS.map((ed) => (
-                    <option key={ed.id} value={ed.id}>
-                      {ed.name} — {ed.author} ({ed.language})
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  sheetTitle="Tafsir Commentary"
+                  value={String(selectedTafsirId)}
+                  onValueChange={(val) => updatePreferences({ preferredTafsirId: Number(val) })}
+                  options={TAFSIR_EDITIONS.map((ed) => ({
+                    value: String(ed.id),
+                    label: ed.name,
+                    description: `${ed.author} · ${ed.language}`,
+                  }))}
+                />
+              </FormField>
 
               {loadingTafsir ? (
-                <div className="space-y-2.5 py-2">
-                  <div className="h-4 w-3/4 rounded bg-subtle animate-pulse" />
-                  <div className="h-4 w-full rounded bg-subtle animate-pulse" />
-                  <div className="h-4 w-5/6 rounded bg-subtle animate-pulse" />
-                </div>
+                <SkeletonLines lines={3} />
               ) : (
                 <div
                   dir={activeTafsirMeta.direction}
@@ -318,51 +313,69 @@ export const AyahStudyDrawer: React.FC<{
                   <span>Arabic Roots &amp; Balagah</span>
                 </button>
               </div>
-              {ayah.words && ayah.words.length > 0 ? (
-                <div dir="rtl" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {ayah.words.map((w) => {
-                    const speaking = Boolean(w.audioUrl && activeWordAudioUrl === w.audioUrl);
-                    return (
-                      <button
-                        key={w.position}
-                        type="button"
-                        onClick={() => w.audioUrl && audioController.playWordAudio(w.audioUrl)}
-                        className={`p-3 rounded-[var(--ds-radius-control)] border text-center transition-colors ${
-                          speaking
-                            ? 'bg-accent/12 border-accent text-accent'
-                            : 'bg-surface border-hairline hover:border-accent/40'
-                        }`}
-                      >
-                        <p className={`${arabicFontClass} text-2xl leading-[1.85] text-ink`}>
-                          {script === 'indopak'
-                            ? w.arabicIndopak || w.arabicUthmani
-                            : w.arabicUthmani}
-                        </p>
-                        {w.transliteration && (
-                          <p dir="ltr" className="mt-1 text-[11px] font-semibold text-accent">
-                            {w.transliteration}
+              {ayah.words && ayah.words.length > 0 ? (() => {
+                const tajweedWords =
+                  script === 'tajweed' && ayah.textTajweed
+                    ? alignTajweedTokensToWords(ayah.textTajweed, ayah.words)
+                    : null;
+
+                return (
+                  <div dir="rtl" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {ayah.words.map((w, idx) => {
+                      const speaking = Boolean(
+                        wordAudioEnabled && w.audioUrl && activeWordAudioUrl === w.audioUrl,
+                      );
+                      const tokens = tajweedWords?.[idx];
+                      return (
+                        <button
+                          key={w.position}
+                          type="button"
+                          onClick={() =>
+                            wordAudioEnabled &&
+                            w.audioUrl &&
+                            audioController.playWordAudio(w.audioUrl)
+                          }
+                          className={`p-3 rounded-[var(--ds-radius-control)] border text-center transition-colors ${
+                            speaking
+                              ? 'bg-accent/12 border-accent text-accent'
+                              : 'bg-surface border-hairline hover:border-accent/40'
+                          }`}
+                        >
+                          <p className={`${arabicFontClass} text-2xl leading-[1.95] text-ink`}>
+                            {script === 'tajweed' && tokens && tokens.length > 0 ? (
+                              <TajweedWordTokens tokens={tokens} interactiveTooltips />
+                            ) : script === 'indopak' ? (
+                              w.arabicIndopak || w.arabicUthmani
+                            ) : (
+                              w.arabicUthmani
+                            )}
                           </p>
-                        )}
-                        <p dir="ltr" className="mt-0.5 text-xs text-ink-muted leading-snug">
-                          {w.translation}
-                        </p>
-                        {w.audioUrl && (
-                          <span
-                            dir="ltr"
-                            className="mt-2 inline-flex items-center gap-1 text-[10px] font-medium text-ink-muted"
-                          >
-                            <SpeakerHigh
-                              className={`w-3 h-3 ${speaking ? 'text-accent' : ''}`}
-                              weight={speaking ? 'fill' : 'regular'}
-                            />
-                            <span>{speaking ? 'Playing' : 'Listen'}</span>
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
+                          {w.transliteration && (
+                            <p dir="ltr" className="mt-1 type-micro font-semibold text-accent">
+                              {w.transliteration}
+                            </p>
+                          )}
+                          <p dir="ltr" className="mt-0.5 text-xs text-ink-muted leading-snug">
+                            {w.translation}
+                          </p>
+                          {wordAudioEnabled && w.audioUrl && (
+                            <span
+                              dir="ltr"
+                              className="mt-2 inline-flex items-center gap-1 type-micro font-medium"
+                            >
+                              <SpeakerHigh
+                                className={`w-3 h-3 ${speaking ? 'text-accent' : ''}`}
+                                weight={speaking ? 'fill' : 'regular'}
+                              />
+                              <span>{speaking ? 'Playing' : 'Listen'}</span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })() : (
                 <p className="text-sm text-ink-muted py-4">
                   Word-by-word data loads automatically when connected online.
                 </p>
@@ -373,17 +386,16 @@ export const AyahStudyDrawer: React.FC<{
           {/* TAB 3: PERSONAL TADABBUR NOTES */}
           {tab === 'notes' && (
             <div className="space-y-3">
-              <label htmlFor="study-note-area" className="block text-xs font-medium text-ink-muted">
-                Reflection Note ({ayah.verseKey})
-              </label>
-              <textarea
-                id="study-note-area"
-                rows={6}
-                value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="Write your reflections, lessons learned, or prayers inspired by this Ayah…"
-                className="w-full rounded-[var(--ds-radius-control)] bg-surface border border-hairline-strong p-3.5 text-sm text-ink leading-relaxed focus:outline-none focus:border-accent"
-              />
+              <FormField label={`Reflection Note (${ayah.verseKey})`} htmlFor="study-note-area">
+                <Textarea
+                  id="study-note-area"
+                  rows={6}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder="Write your reflections, lessons learned, or prayers inspired by this Ayah…"
+                  className="leading-relaxed"
+                />
+              </FormField>
               <div className="flex items-center justify-between gap-2">
                 {savedNote ? (
                   <Button

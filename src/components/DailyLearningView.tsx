@@ -7,9 +7,9 @@ import {
 } from '../data/islamicKnowledge';
 import { type LearnSubTab, useApp } from '../context/AppContext';
 import { useFilteredList } from '../hooks/useReusableLogic';
-import { setPendingHubTab, setPendingWorshipTarget } from '../utils/navigationRoutes';
 import { PracticeGuidesHub } from './worship/PracticeGuidesHub';
-import { PageHeader, ScrollArea, SearchBar, SurfaceCard } from './ui';
+import { setPendingWorshipTarget } from '../utils/navigationRoutes';
+import { FilterChip, PageHeader, ScrollArea, SearchBar, SurfaceCard } from './ui';
 
 type LearnStudyTab = 'guides' | 'lessons' | 'topics';
 
@@ -66,32 +66,8 @@ export const DailyLearningView: React.FC<{
 
   useEffect(() => {
     if (!targetLearnSection) return;
-    if (targetLearnSection.section === 'names') {
-      setPendingWorshipTarget({
-        tab: 'dhikr',
-        dhikrMode: 'names',
-        query: targetLearnSection.nameQuery ?? '',
-      });
-      setActiveTab('worship');
-      return;
-    }
-    if (targetLearnSection.section === 'khatam') {
-      setPendingHubTab('goals');
-      setActiveTab('hub');
-      return;
-    }
-    if (targetLearnSection.section === 'insights') {
-      setPendingHubTab('stats');
-      setActiveTab('hub');
-      return;
-    }
-    if (targetLearnSection.section === 'bookmarks') {
-      setPendingHubTab('saved');
-      setActiveTab('hub');
-      return;
-    }
     setSection(toStudyTab(targetLearnSection.section));
-  }, [targetLearnSection, setActiveTab]);
+  }, [targetLearnSection]);
 
   const filteredLessons = useMemo(() => {
     if (lessonFilter === 'All') return DAILY_LEARNING_LESSONS;
@@ -123,18 +99,14 @@ export const DailyLearningView: React.FC<{
           <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="pb-1">
             <div className="flex items-center gap-1.5">
               {(['All', 'Tajweed', 'Arabic Root', 'Seerah', 'Tadabbur'] as const).map((cat) => (
-                <button
+                <FilterChip
                   key={cat}
-                  type="button"
+                  active={lessonFilter === cat}
                   onClick={() => setLessonFilter(cat)}
-                  className={`min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium border whitespace-nowrap shrink-0 transition-colors active:scale-[0.97] ${
-                    lessonFilter === cat
-                      ? 'bg-accent text-accent-ink border-transparent'
-                      : 'bg-surface border-hairline-strong text-ink-muted hover:text-ink'
-                  }`}
+                  className="min-h-[44px] sm:min-h-[38px]"
                 >
                   {cat}
-                </button>
+                </FilterChip>
               ))}
             </div>
           </ScrollArea>
@@ -148,7 +120,7 @@ export const DailyLearningView: React.FC<{
                 className="flex flex-col justify-between space-y-3.5"
               >
                 <div>
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="type-micro">
                     {lesson.category} · {lesson.source}
                   </p>
                   <div className="mt-1.5 flex items-baseline justify-between gap-3">
@@ -165,7 +137,7 @@ export const DailyLearningView: React.FC<{
                 </div>
 
                 <div className="pt-3 border-t border-hairline">
-                  <p className="text-[11px] font-semibold text-accent">Today’s Practice</p>
+                  <p className="type-micro font-semibold text-accent">Today’s Practice</p>
                   <p className="mt-0.5 text-xs text-ink-muted leading-relaxed max-w-[65ch]">
                     {lesson.actionStep}
                   </p>
@@ -220,7 +192,7 @@ export const DailyLearningView: React.FC<{
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-accent">
+                        <p className="type-micro font-medium text-accent">
                           Quran · Hadith · Names of Allah
                         </p>
                         <h3 className="mt-0.5 type-heading font-semibold text-ink">
@@ -237,7 +209,7 @@ export const DailyLearningView: React.FC<{
 
                     {/* Linked Quran Verses */}
                     <div className="pt-2 border-t border-hairline space-y-1.5">
-                      <p className="text-[11px] font-semibold text-ink-muted">
+                      <p className="type-micro font-semibold">
                         Quranic References
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -264,7 +236,7 @@ export const DailyLearningView: React.FC<{
                     {/* Linked Hadiths & 99 Names */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-hairline text-xs">
                       <div className="space-y-1">
-                        <p className="text-[11px] font-semibold text-ink-muted">
+                        <p className="type-micro font-semibold">
                           Authentic Hadith Themes
                         </p>
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -272,8 +244,8 @@ export const DailyLearningView: React.FC<{
                             <button
                               key={kw}
                               type="button"
-                              onClick={() => openHadithBook('bukhari')}
-                              className="min-h-[36px] sm:min-h-0 inline-flex items-center text-left text-xs font-medium text-ink hover:text-accent hover:underline capitalize"
+                              onClick={() => openHadithBook('bukhari', kw)}
+                              className="min-h-[44px] sm:min-h-0 inline-flex items-center text-left text-xs font-medium text-ink hover:text-accent hover:underline capitalize"
                             >
                               {kw}
                             </button>
@@ -283,7 +255,7 @@ export const DailyLearningView: React.FC<{
 
                       {linkedNames.length > 0 && (
                         <div className="space-y-1">
-                          <p className="text-[11px] font-semibold text-ink-muted">
+                          <p className="type-micro font-semibold">
                             Names of Allah
                           </p>
                           <div className="flex flex-wrap gap-2">
@@ -299,7 +271,7 @@ export const DailyLearningView: React.FC<{
                                   });
                                   setActiveTab('worship');
                                 }}
-                                className="min-h-[36px] sm:min-h-0 inline-flex items-center text-xs font-medium text-gold hover:underline"
+                                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-gold hover:underline"
                               >
                                 {n.transliteration} ({n.meaning})
                               </button>

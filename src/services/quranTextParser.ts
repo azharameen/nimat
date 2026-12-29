@@ -114,6 +114,19 @@ export function decodeHtmlEntities(input: string): string {
 }
 
 /**
+ * Iteratively strips HTML tags so nested/malformed sequences cannot re-form a tag.
+ */
+function stripHtmlTagsSafe(input: string): string {
+  let out = input;
+  let prev: string;
+  do {
+    prev = out;
+    out = out.replace(/<[^>]*>/g, '');
+  } while (out !== prev);
+  return out.replace(/[<>]/g, '');
+}
+
+/**
  * Safely parses Quran.com's `text_uthmani_tajweed` into React-renderable tokens
  * with zero dangerouslySetInnerHTML. Handles both quoted and unquoted class attributes.
  */
@@ -129,11 +142,11 @@ export function parseTajweedMarkup(raw: string): TajweedToken[] {
 
   while ((match = regex.exec(cleaned)) !== null) {
     if (match.index > lastIndex) {
-      const plain = decodeHtmlEntities(cleaned.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''));
+      const plain = decodeHtmlEntities(stripHtmlTagsSafe(cleaned.slice(lastIndex, match.index)));
       if (plain) tokens.push({ text: plain, category: null });
     }
     const cls = match[1].toLowerCase();
-    const inner = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, ''));
+    const inner = decodeHtmlEntities(stripHtmlTagsSafe(match[2]));
     const mapped = TAJWEED_CLASS_MAP[cls];
     if (inner) {
       tokens.push({
@@ -146,7 +159,7 @@ export function parseTajweedMarkup(raw: string): TajweedToken[] {
   }
 
   if (lastIndex < cleaned.length) {
-    const tail = decodeHtmlEntities(cleaned.slice(lastIndex).replace(/<[^>]+>/g, ''));
+    const tail = decodeHtmlEntities(stripHtmlTagsSafe(cleaned.slice(lastIndex)));
     if (tail) tokens.push({ text: tail, category: null });
   }
 
@@ -189,6 +202,86 @@ export function splitTajweedTokensByWord(raw: string): TajweedToken[][] {
   return words;
 }
 
+const QURAN_ORNAMENT_OR_PAUSE_RE = /^[\u06D6-\u06ED\u06DE\u06E9۞۩]+$/;
+
+function coalesceCharTokens(
+  chars: ReadonlyArray<{ ch: string; category: TajweedCategory | null; ruleLabel?: string }>,
+): TajweedToken[] {
+  const out: TajweedToken[] = [];
+  for (const item of chars) {
+    const prev = out[out.length - 1];
+    if (prev && prev.category === item.category && prev.ruleLabel === item.ruleLabel) {
+      prev.text += item.ch;
+    } else {
+      out.push({
+        text: item.ch,
+        category: item.category,
+        ruleLabel: item.ruleLabel,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Aligns parsed Tajweed tokens to verse `words` across all reading layouts
+ * (Mushaf, Verse-by-Verse, Word-by-Word, and AyahStudyDrawer).
+ * Handles whitespace/pause-mark tokenization differences before falling back to null.
+ */
+export function alignTajweedTokensToWords(
+  tajweedHtml: string | undefined,
+  words: ReadonlyArray<{ arabicUthmani: string }> | undefined,
+): TajweedToken[][] | null {
+  if (!tajweedHtml || !words || words.length === 0) return null;
+
+  const split = splitTajweedTokensByWord(tajweedHtml);
+  if (split.length === words.length) {
+    return split;
+  }
+
+  // Strip standalone ornament/pause-only tokens (e.g. ۞ or ۩) if words array omits them
+  const withoutStandaloneOrnaments = split.filter(
+    (wordTokens) => !QURAN_ORNAMENT_OR_PAUSE_RE.test(wordTokens.map((t) => t.text).join('')),
+  );
+  if (withoutStandaloneOrnaments.length === words.length) {
+    return withoutStandaloneOrnaments;
+  }
+
+  // Character-stream alignment handles waqf/pause marks attached without spaces in tajweed HTML
+  const parsed = parseTajweedMarkup(tajweedHtml);
+  const stream: Array<{ ch: string; category: TajweedCategory | null; ruleLabel?: string }> = [];
+  for (const tok of parsed) {
+    for (const ch of tok.text) {
+      if (!/\s/.test(ch)) {
+        stream.push({ ch, category: tok.category, ruleLabel: tok.ruleLabel });
+      }
+    }
+  }
+
+  const wordStrings = words.map((w) => w.arabicUthmani.replace(/\s+/g, ''));
+  const expectedNoSpace = wordStrings.join('');
+  const streamNoSpace = stream.map((c) => c.ch).join('');
+
+  let alignedStream = stream;
+  if (streamNoSpace !== expectedNoSpace) {
+    const strippedStream = stream.filter((c) => c.ch !== '۞' && c.ch !== '۩');
+    if (strippedStream.map((c) => c.ch).join('') !== expectedNoSpace) {
+      return null;
+    }
+    alignedStream = strippedStream;
+  }
+
+  const alignedWords: TajweedToken[][] = [];
+  let cursor = 0;
+  for (const wText of wordStrings) {
+    const slice = alignedStream.slice(cursor, cursor + wText.length);
+    alignedWords.push(coalesceCharTokens(slice));
+    cursor += wText.length;
+  }
+
+  return alignedWords.length === words.length ? alignedWords : null;
+}
+
 export type TranslationSegment =
   | { kind: 'text'; text: string }
   | { kind: 'footnote'; id: string; marker: string };
@@ -206,17 +299,17 @@ export function parseTranslationWithFootnotes(raw: string): TranslationSegment[]
 
   while ((match = regex.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      const text = decodeHtmlEntities(raw.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''));
+      const text = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex, match.index)));
       if (text) segments.push({ kind: 'text', text });
     }
     const id = match[1];
-    const marker = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, '')).trim() || '*';
+    const marker = decodeHtmlEntities(stripHtmlTagsSafe(match[2])).trim() || '*';
     segments.push({ kind: 'footnote', id, marker });
     lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < raw.length) {
-    const tail = decodeHtmlEntities(raw.slice(lastIndex).replace(/<[^>]+>/g, ''));
+    const tail = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex)));
     if (tail) segments.push({ kind: 'text', text: tail });
   }
 
@@ -226,10 +319,7 @@ export function parseTranslationWithFootnotes(raw: string): TranslationSegment[]
 export function stripHtmlToPlainText(raw: string): string {
   if (!raw) return '';
   return decodeHtmlEntities(
-    raw
-      .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/\s+/g, ' '),
+    stripHtmlTagsSafe(raw.replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '')).replace(/\s+/g, ' '),
   ).trim();
 }
 
@@ -238,10 +328,11 @@ export function stripHtmlToPlainText(raw: string): string {
  */
 export function parseHtmlToParagraphs(raw: string): string[] {
   if (!raw) return [];
-  const withBreaks = raw
-    .replace(/<\/(p|h1|h2|h3|h4|div|li|br)>/gi, '\n\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '');
+  const withBreaks = stripHtmlTagsSafe(
+    raw
+      .replace(/<\/(p|h1|h2|h3|h4|div|li|br)>/gi, '\n\n')
+      .replace(/<br\s*\/?>/gi, '\n'),
+  );
 
   return decodeHtmlEntities(withBreaks)
     .split(/\n{2,}/)
@@ -266,16 +357,16 @@ export function parseSearchHighlights(raw: string): HighlightSegment[] {
 
   while ((match = regex.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      const plain = decodeHtmlEntities(raw.slice(lastIndex, match.index).replace(/<[^>]+>/g, ''));
+      const plain = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex, match.index)));
       if (plain) out.push({ text: plain, highlighted: false });
     }
-    const hit = decodeHtmlEntities(match[1].replace(/<[^>]+>/g, ''));
+    const hit = decodeHtmlEntities(stripHtmlTagsSafe(match[1]));
     if (hit) out.push({ text: hit, highlighted: true });
     lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < raw.length) {
-    const tail = decodeHtmlEntities(raw.slice(lastIndex).replace(/<[^>]+>/g, ''));
+    const tail = decodeHtmlEntities(stripHtmlTagsSafe(raw.slice(lastIndex)));
     if (tail) out.push({ text: tail, highlighted: false });
   }
 

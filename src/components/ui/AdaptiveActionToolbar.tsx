@@ -287,13 +287,13 @@ export const AdaptiveActionToolbar: React.FC<AdaptiveActionToolbarProps> = ({
               role="menu"
               aria-label={popoverTitle ?? ariaLabel}
               onClick={(e) => e.stopPropagation()}
-              className="absolute right-0 top-full mt-1.5 z-40 w-56 sm:w-64 max-w-[calc(100vw-32px)] rounded-[var(--ds-radius-card)] bg-elevated/95 backdrop-blur-md shadow-xl p-1.5 animate-scale-in text-left divide-y divide-hairline/60"
+              className="absolute right-0 top-full mt-1.5 z-[var(--ds-z-overlay)] w-56 sm:w-64 max-w-[calc(100vw-32px)] rounded-[var(--ds-radius-card)] bg-elevated/95 backdrop-blur-md shadow-xl p-1.5 animate-scale-in text-left divide-y divide-hairline/60"
             >
               {(popoverTitle || popoverSubtitle) && (
-                <div className="px-2.5 py-1.5 text-[11px] font-semibold text-ink-muted flex items-center justify-between">
+                <div className="px-2.5 py-1.5 type-micro font-semibold flex items-center justify-between">
                   <span className="truncate">{popoverTitle ?? 'More Options'}</span>
                   {popoverSubtitle && (
-                    <span className="text-[10px] text-accent tabular-nums shrink-0 ml-1.5">
+                    <span className="type-micro text-accent shrink-0 ml-1.5">
                       {popoverSubtitle}
                     </span>
                   )}
@@ -309,7 +309,7 @@ export const AdaptiveActionToolbar: React.FC<AdaptiveActionToolbarProps> = ({
                       action.onClick();
                       handleClose();
                     }}
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-2 rounded-[var(--ds-radius-inset)] text-left flex items-center justify-between gap-2.5 text-xs font-medium text-ink hover:bg-subtle active:bg-subtle/80 transition-colors cursor-pointer group"
+                    className="w-full min-h-[var(--ds-row-h)] px-2.5 py-[var(--ds-row-py)] rounded-[var(--ds-radius-inset)] text-left flex items-center justify-between gap-2.5 text-xs font-medium text-ink hover:bg-subtle active:bg-subtle/80 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="shrink-0 transition-transform group-hover:scale-110">
@@ -318,14 +318,14 @@ export const AdaptiveActionToolbar: React.FC<AdaptiveActionToolbarProps> = ({
                       <div className="min-w-0">
                         <span className="block truncate">{action.label}</span>
                         {action.subtitle && (
-                          <span className="block text-[10px] text-ink-muted truncate">
+                          <span className="block type-micro truncate">
                             {action.subtitle}
                           </span>
                         )}
                       </div>
                     </div>
                     {action.badge && (
-                      <span className="text-[10px] font-semibold text-accent shrink-0 px-1.5 py-0.5 rounded bg-accent/10 border border-accent/20 truncate max-w-[100px]">
+                      <span className="type-micro font-semibold text-accent shrink-0 px-1.5 py-0.5 rounded bg-accent/10 border border-accent/20 truncate max-w-[100px]">
                         {action.badge}
                       </span>
                     )}

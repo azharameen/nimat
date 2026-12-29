@@ -1,10 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useChrome } from '../context/ChromeContext';
 import { useEntitlements } from '../hooks/useEntitlements';
 import { isDarkTheme } from '../data/themes';
 import { useScrollThreshold } from '../hooks/useReusableLogic';
-import { AccountSettingsSheet } from './navigation/AccountSettingsSheet';
 import { AppTopBar } from './navigation/AppTopBar';
 import { DesktopSidebar } from './navigation/DesktopSidebar';
 import { MobileBottomNav } from './navigation/MobileBottomNav';
@@ -13,6 +12,8 @@ import { TabletNavRail } from './navigation/TabletNavRail';
 export interface NavigationShellProps {
   /** Viewport-locked full-height flex workspace mode */
   fullHeight?: boolean;
+  /** Hide mobile bottom tab bar on focused full-height workspaces such as AI Scholar chat */
+  hideMobileNav?: boolean;
   /** Tailored balanced editorial max-width class per active view */
   maxWidthClass?: string;
   children: React.ReactNode;
@@ -20,6 +21,7 @@ export interface NavigationShellProps {
 
 export const NavigationShell: React.FC<NavigationShellProps> = ({
   fullHeight = false,
+  hideMobileNav = false,
   maxWidthClass = 'max-w-[var(--ds-page-max)]',
   children,
 }) => {
@@ -42,7 +44,6 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({
   const { chromeHidden, focusMode, sidebarCollapsed, toggleSidebarCollapsed } = useChrome();
   const { membership } = useEntitlements();
   const isScrolled = useScrollThreshold(12);
-  const [profileOpen, setProfileOpen] = useState(false);
 
   const currentTheme = effectiveTheme;
   const isDarkPolarity = isDarkTheme(effectiveTheme);
@@ -138,13 +139,13 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({
           onToggleSidebar={toggleSidebarCollapsed}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenScholar={() => setActiveTab('scholar')}
-          onOpenProfile={() => setProfileOpen(true)}
+          onOpenProfile={() => setActiveTab('settings')}
         />
 
         <main
           className={`flex-1 min-w-0 w-full mx-auto px-[var(--ds-gutter-x)] ${
             fullHeight
-              ? 'max-w-[1180px] min-h-0 flex flex-col pt-3 sm:pt-4 pb-2.5 md:pb-4 overflow-hidden'
+              ? 'max-w-[1180px] min-h-0 flex flex-col pt-2.5 sm:pt-3.5 pb-1.5 md:pb-3 overflow-hidden'
               : focusMode
                 ? 'max-w-[920px] pt-[var(--ds-space-4)] pb-14 md:pb-[var(--ds-space-8)]'
                 : `${maxWidthClass} pt-[var(--ds-space-4)] pb-24 md:pb-[var(--ds-space-8)]`
@@ -154,18 +155,14 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({
         </main>
       </div>
 
-      <MobileBottomNav
-        activeTab={activeTab}
-        chromeHidden={chromeHidden}
-        dueHifzCount={dueHifzCount}
-        onSelectTab={setActiveTab}
-      />
-
-      <AccountSettingsSheet
-        open={profileOpen}
-        syncLabel={syncLabel}
-        onClose={() => setProfileOpen(false)}
-      />
+      {!hideMobileNav && (
+        <MobileBottomNav
+          activeTab={activeTab}
+          chromeHidden={chromeHidden}
+          dueHifzCount={dueHifzCount}
+          onSelectTab={setActiveTab}
+        />
+      )}
     </div>
   );
 };

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { useApp } from '../context/AppContext';
+import { useAppActions } from '../context/AppContext';
 
 export const PWAUpdatePrompt: React.FC = () => {
-  const { showToast } = useApp();
+  const { showToast } = useAppActions();
   const promptedRef = useRef(false);
+  const checkIntervalRef = useRef<number | null>(null);
 
   const {
     needRefresh: [needRefresh],
@@ -12,8 +13,11 @@ export const PWAUpdatePrompt: React.FC = () => {
   } = useRegisterSW({
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
+      if (checkIntervalRef.current !== null) {
+        window.clearInterval(checkIntervalRef.current);
+      }
       // Check gently for updated app builds every hour while open
-      window.setInterval(() => {
+      checkIntervalRef.current = window.setInterval(() => {
         void registration.update().catch(() => {});
       }, 60 * 60 * 1000);
     },
@@ -21,6 +25,15 @@ export const PWAUpdatePrompt: React.FC = () => {
       console.warn('[PWA SW Registration Warning]:', error);
     },
   });
+
+  useEffect(() => {
+    return () => {
+      if (checkIntervalRef.current !== null) {
+        window.clearInterval(checkIntervalRef.current);
+        checkIntervalRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!needRefresh || promptedRef.current) return;

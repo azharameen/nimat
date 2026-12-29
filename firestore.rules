@@ -73,15 +73,54 @@ service cloud.firestore {
       return !(field in data) || (data[field] is map && data[field].keys().size() <= maxKeys);
     }
 
+    function isValidTimeOfDayHHMM(val) {
+      return val is string
+        && val.size() == 5
+        && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidPersonalProfileMap(profile) {
+      return profile is map
+        && profile.keys().hasOnly([
+          'preferredName',
+          'wakeTime',
+          'sleepTime',
+          'heightCm',
+          'weightKg',
+          'age',
+          'gender',
+          'activityLevel',
+          'setupCompletedAt',
+          'welcomeDismissedAt',
+          'updatedAt'
+        ])
+        && isOptionalString(profile, 'preferredName', 60)
+        && (!('wakeTime' in profile) || isValidTimeOfDayHHMM(profile.wakeTime))
+        && (!('sleepTime' in profile) || isValidTimeOfDayHHMM(profile.sleepTime))
+        && (!('heightCm' in profile) || (profile.heightCm is number && profile.heightCm >= 50 && profile.heightCm <= 250))
+        && (!('weightKg' in profile) || (profile.weightKg is number && profile.weightKg >= 20 && profile.weightKg <= 300))
+        && (!('age' in profile) || (profile.age is number && profile.age >= 5 && profile.age <= 120))
+        && (!('gender' in profile) || (profile.gender is string && profile.gender in ['male', 'female', 'unspecified']))
+        && (!('activityLevel' in profile) || (profile.activityLevel is string && profile.activityLevel in ['sedentary', 'light', 'moderate', 'active']))
+        && isOptionalNumber(profile, 'setupCompletedAt')
+        && isOptionalNumber(profile, 'welcomeDismissedAt')
+        && isOptionalNumber(profile, 'updatedAt');
+    }
+
     function isValidUserPreferencesMap(prefs) {
       return prefs is map
-        && prefs.keys().size() <= 60
+        && prefs.keys().size() <= 70
         && isOptionalBoundedList(prefs, 'translationIds', 3)
         && isOptionalBoundedList(prefs, 'bookmarkFolders', 16)
         && isOptionalBoundedList(prefs, 'pinnedVerses', 12)
         && isOptionalBoundedList(prefs, 'customIslamicEvents', 50)
         && isOptionalBoundedList(prefs, 'disabledEventReminders', 50)
-        && isOptionalBoundedMap(prefs, 'prayerOffsets', 6);
+        && isOptionalBoundedMap(prefs, 'prayerOffsets', 6)
+        && isOptionalBoundedMap(prefs, 'perPrayerAlerts', 5)
+        && isOptionalBoundedMap(prefs, 'fardDutiesAlerts', 6)
+        && isOptionalBoundedMap(prefs, 'reminderCategories', 12)
+        && (!('membershipStatus' in prefs) || (prefs.membershipStatus is string && prefs.membershipStatus in ['free', 'trial', 'preview', 'plus']))
+        && (!('personalProfile' in prefs) || isValidPersonalProfileMap(prefs.personalProfile));
     }
 
     function isValidUserProgressMap(prog) {
@@ -119,7 +158,9 @@ service cloud.firestore {
         && (!('email' in data) || (
           data.email is string
           && data.email.size() <= 200
-          && data.email == request.auth.token.email
+          && 'email' in request.auth.token
+          && request.auth.token.email is string
+          && data.email.lower() == request.auth.token.email.lower()
         ))
         && isOptionalString(data, 'photoURL', 500)
         && isValidUserPreferencesMap(data.preferences)
@@ -369,6 +410,7 @@ service cloud.firestore {
           'repetitions',
           'nextReviewAt',
           'masteryPercent',
+          'lastReviewedAt',
           'createdAt',
           'updatedAt'
         ])
@@ -404,6 +446,7 @@ service cloud.firestore {
         && data.masteryPercent is number
         && data.masteryPercent >= 0
         && data.masteryPercent <= 100
+        && (!('lastReviewedAt' in data) || (data.lastReviewedAt is number && data.lastReviewedAt >= 0))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -459,6 +502,8 @@ service cloud.firestore {
           'ownerId',
           'totalCount',
           'countsByPreset',
+          'countsByDeviceAndPreset',
+          'resetEpochs',
           'completedAdhkarIds',
           'updatedAt'
         ])
@@ -472,6 +517,8 @@ service cloud.firestore {
         && data.totalCount <= 1000000
         && data.countsByPreset is map
         && data.countsByPreset.keys().size() <= 30
+        && isOptionalBoundedMap(data, 'countsByDeviceAndPreset', 8)
+        && isOptionalBoundedMap(data, 'resetEpochs', 8)
         && data.completedAdhkarIds is list
         && data.completedAdhkarIds.size() <= 100
         && data.updatedAt is timestamp;
@@ -545,12 +592,107 @@ service cloud.firestore {
         && data.token is string
         && data.token.size() >= 20
         && data.token.size() <= 512
-        && data.platform in ['web', 'pwa']
+        && data.platform in ['web', 'pwa', 'android', 'ios', 'desktop']
         && data.prayerReminderMinutes is number
         && data.prayerReminderMinutes in [0, 10, 15]
         && data.hifzReminderEnabled is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidLinkedDevice(data, userId, deviceId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'deviceName',
+          'platformTier',
+          'appVersion',
+          'syncTransport',
+          'pairingMode',
+          'connectionState',
+          'capabilities',
+          'syncCategories',
+          'revoked',
+          'lastSyncedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'deviceName',
+          'platformTier',
+          'appVersion',
+          'syncTransport',
+          'pairingMode',
+          'connectionState',
+          'capabilities',
+          'syncCategories',
+          'revoked',
+          'lastSyncedAt',
+          'createdAt',
+          'updatedAt',
+          'hostDeviceId',
+          'scheduleId',
+          'channelId'
+        ])
+        && data.id is string
+        && data.id == deviceId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.deviceName is string
+        && data.deviceName.size() >= 1
+        && data.deviceName.size() <= 60
+        && data.platformTier in [
+          'web_pwa',
+          'android',
+          'ios',
+          'desktop_win',
+          'desktop_mac',
+          'desktop_linux',
+          'wear_os',
+          'apple_watch',
+          'android_tv',
+          'apple_tv'
+        ]
+        && data.appVersion is string
+        && data.appVersion.size() <= 32
+        && data.syncTransport in [
+          'cloud_firestore',
+          'wear_data_layer',
+          'watch_connectivity',
+          'tv_paired_channel'
+        ]
+        && data.pairingMode in [
+          'account',
+          'tethered',
+          'household_tv',
+          'masjid_tv'
+        ]
+        && data.connectionState in [
+          'connected_live',
+          'synced_cached',
+          'syncing',
+          'standalone_offline',
+          'pairing_pending',
+          'stale_offline',
+          'degraded_firestore',
+          'auth_required',
+          'revoked'
+        ]
+        && data.capabilities is list
+        && data.capabilities.size() <= 12
+        && data.syncCategories is map
+        && data.syncCategories.keys().size() <= 8
+        && data.revoked is bool
+        && data.lastSyncedAt is int
+        && data.lastSyncedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isOptionalString(data, 'hostDeviceId', 64)
+        && isOptionalString(data, 'scheduleId', 64)
+        && isOptionalString(data, 'channelId', 64);
     }
 
     function isValidUserAddonGrant(item) {
@@ -646,6 +788,76 @@ service cloud.firestore {
         && data.scholarCount >= 0
         && data.scholarCount <= 10000
         && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedDisplaySchedule(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'displayMode',
+          'displayTitle',
+          'location',
+          'prayerMethod',
+          'asrMadhab',
+          'prayerOffsets',
+          'hijriOffsetDays',
+          'themeMode',
+          'autoNightMode',
+          'elderComfort',
+          'channelRevokedVersion',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'displayMode',
+          'displayTitle',
+          'location',
+          'prayerMethod',
+          'asrMadhab',
+          'prayerOffsets',
+          'hijriOffsetDays',
+          'iqamahOffsetsMinutes',
+          'jumuahTime',
+          'masjidNotice',
+          'themeMode',
+          'autoNightMode',
+          'elderComfort',
+          'channelRevokedVersion',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.displayMode is string
+        && data.displayMode in ['household', 'masjid']
+        && data.displayTitle is string
+        && data.displayTitle.size() >= 1
+        && data.displayTitle.size() <= 80
+        && data.location is map
+        && data.location.keys().size() <= 8
+        && data.prayerMethod is string
+        && data.prayerMethod.size() >= 1
+        && data.prayerMethod.size() <= 64
+        && data.asrMadhab is string
+        && data.asrMadhab in ['shafi', 'hanafi']
+        && data.prayerOffsets is map
+        && data.prayerOffsets.keys().size() <= 6
+        && data.hijriOffsetDays is int
+        && data.hijriOffsetDays >= -2
+        && data.hijriOffsetDays <= 2
+        && isOptionalBoundedMap(data, 'iqamahOffsetsMinutes', 5)
+        && isOptionalString(data, 'jumuahTime', 16)
+        && isOptionalString(data, 'masjidNotice', 240)
+        && data.themeMode is string
+        && data.themeMode in ['dark', 'oled', 'mushaf', 'elder']
+        && data.autoNightMode is bool
+        && data.elderComfort is bool
+        && data.channelRevokedVersion is int
+        && data.channelRevokedVersion >= 0
+        && data.updatedAt is int
+        && data.updatedAt >= 0;
     }
 
     // ===============================================================
@@ -769,10 +981,19 @@ service cloud.firestore {
     }
 
     function isTrialWindowImmutable(existingPrefs, incomingPrefs) {
-      return existingPrefs.get('membershipTrialStartedAt', 0) == 0
+      return !(existingPrefs is map)
+        || !('membershipTrialStartedAt' in existingPrefs)
+        || !(existingPrefs.membershipTrialStartedAt is number)
+        || existingPrefs.membershipTrialStartedAt <= 0
         || (
-          incomingPrefs.get('membershipTrialStartedAt', 0) == existingPrefs.get('membershipTrialStartedAt', 0)
-          && incomingPrefs.get('membershipTrialEndsAt', 0) == existingPrefs.get('membershipTrialEndsAt', 0)
+          incomingPrefs.get('membershipTrialStartedAt', 0) == existingPrefs.membershipTrialStartedAt
+          && (
+            !('membershipTrialEndsAt' in existingPrefs)
+            || !(existingPrefs.membershipTrialEndsAt is number)
+            || existingPrefs.membershipTrialEndsAt < existingPrefs.membershipTrialStartedAt
+            || (existingPrefs.membershipTrialEndsAt - existingPrefs.membershipTrialStartedAt) > 7862400000
+            || incomingPrefs.get('membershipTrialEndsAt', 0) == existingPrefs.membershipTrialEndsAt
+          )
         );
     }
 
@@ -794,16 +1015,47 @@ service cloud.firestore {
         && isVerifiedOwner(userId)
         && isValidUserProfile(incoming(), userId)
         && isValidUserTrialWindow(incoming().preferences)
-        && isTrialWindowImmutable(existing().preferences, incoming().preferences)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
+        && isTrialWindowImmutable(
+          ('preferences' in existing() ? existing().preferences : {}),
+          incoming().preferences
+        )
+        && (
+          !('uid' in existing())
+          || !(existing().uid is string)
+          || existing().uid != userId
+          || incoming().uid == existing().uid
+        )
+        && (
+          ('createdAt' in existing() && existing().createdAt is timestamp)
+            ? incoming().createdAt == existing().createdAt
+            : incoming().createdAt == request.time
+        )
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
+        && !incoming().diff(existing()).removedKeys().hasAny([
+          'uid',
+          'preferences',
+          'progress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().diff(existing()).addedKeys().hasOnly([
+          'uid',
           'displayName',
           'email',
           'photoURL',
           'preferences',
           'progress',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().diff(existing()).changedKeys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'preferences',
+          'progress',
+          'createdAt',
           'updatedAt'
         ]);
 
@@ -876,25 +1128,110 @@ service cloud.firestore {
           && isValidId(cardId)
           && isVerifiedOwner(userId)
           && isValidHifzCard(incoming(), userId, cardId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && existing().ownerId == request.auth.uid
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || (
+            incoming().ownerId == existing().ownerId
+            && existing().ownerId == request.auth.uid
+          ))
+          && (
+            existing().get('createdAt', null) is timestamp
+              ? incoming().createdAt == existing().createdAt
+              : incoming().createdAt == request.time
+          )
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && !incoming().diff(existing()).removedKeys().hasAny([
+            'id',
+            'ownerId',
             'type',
             'referenceKey',
             'title',
             'arabic',
             'translation',
-            'audioUrl',
             'easeFactor',
             'intervalDays',
             'repetitions',
             'nextReviewAt',
             'masteryPercent',
+            'createdAt',
             'updatedAt'
-          ]);
+          ])
+          && (
+            (
+              incoming().diff(existing()).addedKeys().hasOnly([
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'updatedAt'
+              ])
+            )
+            || (
+              (
+                !('id' in existing())
+                || !('ownerId' in existing())
+                || !(existing().get('createdAt', null) is timestamp)
+              )
+              && incoming().diff(existing()).addedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'createdAt',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'type',
+                'referenceKey',
+                'title',
+                'arabic',
+                'translation',
+                'audioUrl',
+                'easeFactor',
+                'intervalDays',
+                'repetitions',
+                'nextReviewAt',
+                'masteryPercent',
+                'lastReviewedAt',
+                'createdAt',
+                'updatedAt'
+              ])
+            )
+          );
 
         allow delete: if isValidId(userId)
           && isValidId(cardId)
@@ -918,17 +1255,67 @@ service cloud.firestore {
           && isValidId(noteId)
           && isVerifiedOwner(userId)
           && isValidNote(incoming(), userId, noteId)
-          && incoming().id == existing().id
-          && incoming().ownerId == existing().ownerId
-          && existing().ownerId == request.auth.uid
-          && incoming().createdAt == existing().createdAt
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('ownerId' in existing()) || (
+            incoming().ownerId == existing().ownerId
+            && existing().ownerId == request.auth.uid
+          ))
+          && (
+            existing().get('createdAt', null) is timestamp
+              ? incoming().createdAt == existing().createdAt
+              : incoming().createdAt == request.time
+          )
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && !incoming().diff(existing()).removedKeys().hasAny([
+            'id',
+            'ownerId',
             'referenceKey',
             'title',
             'content',
+            'createdAt',
             'updatedAt'
-          ]);
+          ])
+          && (
+            (
+              incoming().diff(existing()).addedKeys().hasOnly([
+                'referenceKey',
+                'title',
+                'content',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'referenceKey',
+                'title',
+                'content',
+                'updatedAt'
+              ])
+            )
+            || (
+              (
+                !('id' in existing())
+                || !('ownerId' in existing())
+                || !(existing().get('createdAt', null) is timestamp)
+              )
+              && incoming().diff(existing()).addedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'referenceKey',
+                'title',
+                'content',
+                'createdAt',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'id',
+                'ownerId',
+                'referenceKey',
+                'title',
+                'content',
+                'createdAt',
+                'updatedAt'
+              ])
+            )
+          );
 
         allow delete: if isValidId(userId)
           && isValidId(noteId)
@@ -951,16 +1338,63 @@ service cloud.firestore {
           && isValidDateKey(dateKey)
           && isVerifiedOwner(userId)
           && isValidDhikrStat(incoming(), userId, dateKey)
-          && incoming().dateKey == existing().dateKey
-          && incoming().ownerId == existing().ownerId
-          && existing().ownerId == request.auth.uid
+          && (!('dateKey' in existing()) || incoming().dateKey == existing().dateKey)
+          && (!('ownerId' in existing()) || (
+            incoming().ownerId == existing().ownerId
+            && existing().ownerId == request.auth.uid
+          ))
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && !incoming().diff(existing()).removedKeys().hasAny([
+            'dateKey',
+            'ownerId',
             'totalCount',
             'countsByPreset',
             'completedAdhkarIds',
             'updatedAt'
-          ]);
+          ])
+          && (
+            (
+              incoming().diff(existing()).addedKeys().hasOnly([
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+            )
+            || (
+              (!('dateKey' in existing()) || !('ownerId' in existing()))
+              && incoming().diff(existing()).addedKeys().hasOnly([
+                'dateKey',
+                'ownerId',
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+              && incoming().diff(existing()).changedKeys().hasOnly([
+                'dateKey',
+                'ownerId',
+                'totalCount',
+                'countsByPreset',
+                'countsByDeviceAndPreset',
+                'resetEpochs',
+                'completedAdhkarIds',
+                'updatedAt'
+              ])
+            )
+          );
 
         allow delete: if isValidId(userId)
           && isValidDateKey(dateKey)
@@ -1020,6 +1454,106 @@ service cloud.firestore {
           && isValidId(tokenId)
           && isVerifiedOwner(userId);
       }
+
+      // Linked Devices & Companion/Display Registry
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(deviceId)
+          && isVerifiedOwner(userId)
+          && isValidLinkedDevice(incoming(), userId, deviceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExistsForCreate(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(deviceId)
+          && isVerifiedOwner(userId)
+          && isValidLinkedDevice(incoming(), userId, deviceId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceName',
+            'platformTier',
+            'appVersion',
+            'syncTransport',
+            'pairingMode',
+            'connectionState',
+            'capabilities',
+            'syncCategories',
+            'revoked',
+            'lastSyncedAt',
+            'updatedAt',
+            'hostDeviceId',
+            'scheduleId',
+            'channelId'
+          ]);
+
+        allow delete: if isValidId(userId)
+          && isValidId(deviceId)
+          && isVerifiedOwner(userId);
+      }
+    }
+
+    // ===============================================================
+    // Server-Only TV Pairing & Channel Collections (Zero Client Access)
+    // ===============================================================
+    match /tv_pairings/{sessionId} {
+      allow read, write: if false;
+    }
+
+    match /tv_pairing_codes/{code} {
+      allow read, write: if false;
+    }
+
+    match /tv_channels/{channelId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Scoped Shared Display Schedules (Owner-Only Direct Access; TVs via Server)
+    // ===============================================================
+    match /shared_schedules/{scheduleId} {
+      allow list: if false;
+      allow get: if isAuthenticated()
+        && isValidId(scheduleId)
+        && (resource == null || isVerifiedOwner(existing().ownerUid));
+
+      allow create: if isValidId(scheduleId)
+        && isVerifiedOwner(incoming().ownerUid)
+        && incoming().id == scheduleId
+        && isValidSharedDisplaySchedule(incoming());
+
+      allow update: if isValidId(scheduleId)
+        && isVerifiedOwner(existing().ownerUid)
+        && isVerifiedOwner(incoming().ownerUid)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && isValidSharedDisplaySchedule(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayMode',
+          'displayTitle',
+          'location',
+          'prayerMethod',
+          'asrMadhab',
+          'prayerOffsets',
+          'hijriOffsetDays',
+          'iqamahOffsetsMinutes',
+          'jumuahTime',
+          'masjidNotice',
+          'themeMode',
+          'autoNightMode',
+          'elderComfort',
+          'channelRevokedVersion',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(scheduleId)
+        && isVerifiedOwner(existing().ownerUid);
     }
   }
 }

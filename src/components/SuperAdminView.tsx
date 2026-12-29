@@ -21,9 +21,11 @@ import { notifyServerPolicyRefresh } from '../services/entitlementService';
 import { parseBannerJson } from '../services/remoteConfigService';
 import type { AppTab, ScholarModelId, ScholarThinkingLevel } from '../types/app';
 import { useApp } from '../context/AppContext';
+import { useTimeout } from '../hooks/useReusableLogic';
 import {
   AlertBanner,
   Button,
+  FormField,
   Input,
   PageHeader,
   SegmentedTabs,
@@ -118,6 +120,7 @@ export const SuperAdminView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { schedule: scheduleSavedReset } = useTimeout();
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -164,7 +167,7 @@ export const SuperAdminView: React.FC = () => {
       });
       await notifyServerPolicyRefresh();
       setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
+      scheduleSavedReset(() => setSavedSuccess(false), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save configuration');
     } finally {
@@ -247,7 +250,7 @@ export const SuperAdminView: React.FC = () => {
           )}
 
           {/* Cross-Link Note: AI Feature Gates live in Plans & Pricing */}
-          <SurfaceCard className="p-4 flex flex-wrap items-center justify-between gap-3 bg-subtle/40">
+          <SurfaceCard tone="custom" padding="none" className="p-4 border border-hairline flex flex-wrap items-center justify-between gap-3 bg-subtle/40">
             <div className="text-xs text-ink-muted">
               <strong className="text-ink">AI Recitation, Spoken Voice, Personas, Bilingual Coaching &amp; AI Scholar gates</strong>{' '}
               are governed from a single source of truth in <strong className="text-ink">Plans &amp; Pricing</strong>.
@@ -259,7 +262,7 @@ export const SuperAdminView: React.FC = () => {
           </SurfaceCard>
 
           {/* Section 1: System Availability & Maintenance Mode */}
-          <SurfaceCard className="p-6 space-y-4">
+          <SurfaceCard padding="none" className="p-6 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-hairline">
               <Globe className="w-5 h-5 text-accent" />
               <h2 className="text-sm font-semibold text-ink">
@@ -283,25 +286,21 @@ export const SuperAdminView: React.FC = () => {
 
             {config.maintenanceMode && (
               <div className="pt-2">
-                <label
-                  htmlFor="admin-maintenance-msg"
-                  className="block text-xs font-medium text-ink-muted mb-1.5"
-                >
-                  Maintenance Notice Message
-                </label>
-                <Textarea
-                  id="admin-maintenance-msg"
-                  rows={3}
-                  value={config.maintenanceMessage}
-                  onChange={(e) => setConfig({ ...config, maintenanceMessage: e.target.value })}
-                  className="leading-relaxed"
-                />
+                <FormField label="Maintenance Notice Message" htmlFor="admin-maintenance-msg">
+                  <Textarea
+                    id="admin-maintenance-msg"
+                    rows={3}
+                    value={config.maintenanceMessage}
+                    onChange={(e) => setConfig({ ...config, maintenanceMessage: e.target.value })}
+                    className="leading-relaxed"
+                  />
+                </FormField>
               </div>
             )}
           </SurfaceCard>
 
           {/* Section 2: Gemini Model Routing (Server-Enforced) */}
-          <SurfaceCard className="p-6 space-y-4">
+          <SurfaceCard padding="none" className="p-6 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-hairline">
               <Cpu className="w-5 h-5 text-accent" />
               <div>
@@ -315,13 +314,7 @@ export const SuperAdminView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label
-                  htmlFor="admin-primary-model"
-                  className="block text-xs font-medium text-ink-muted mb-1.5"
-                >
-                  AI Scholar Primary Model
-                </label>
+              <FormField label="AI Scholar Primary Model" htmlFor="admin-primary-model">
                 <Select
                   id="admin-primary-model"
                   value={config.aiScholarPrimaryModel}
@@ -335,15 +328,9 @@ export const SuperAdminView: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
+              </FormField>
 
-              <div>
-                <label
-                  htmlFor="admin-fallback-model"
-                  className="block text-xs font-medium text-ink-muted mb-1.5"
-                >
-                  AI Scholar Fallback Model
-                </label>
+              <FormField label="AI Scholar Fallback Model" htmlFor="admin-fallback-model">
                 <Select
                   id="admin-fallback-model"
                   value={config.aiScholarFallbackModel}
@@ -360,15 +347,9 @@ export const SuperAdminView: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
+              </FormField>
 
-              <div>
-                <label
-                  htmlFor="admin-recitation-model"
-                  className="block text-xs font-medium text-ink-muted mb-1.5"
-                >
-                  AI Recitation Audio Analysis Model
-                </label>
+              <FormField label="AI Recitation Audio Analysis Model" htmlFor="admin-recitation-model">
                 <Select
                   id="admin-recitation-model"
                   value={config.aiRecitationModel}
@@ -382,15 +363,9 @@ export const SuperAdminView: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
+              </FormField>
 
-              <div>
-                <label
-                  htmlFor="admin-thinking-level"
-                  className="block text-xs font-medium text-ink-muted mb-1.5"
-                >
-                  AI Scholar Thinking Level
-                </label>
+              <FormField label="AI Scholar Thinking Level" htmlFor="admin-thinking-level">
                 <Select
                   id="admin-thinking-level"
                   value={config.aiScholarThinkingLevel}
@@ -407,12 +382,12 @@ export const SuperAdminView: React.FC = () => {
                     </option>
                   ))}
                 </Select>
-              </div>
+              </FormField>
             </div>
           </SurfaceCard>
 
           {/* Section 3: Reader & Offline Feature Flags */}
-          <SurfaceCard className="p-6 space-y-4">
+          <SurfaceCard padding="none" className="p-6 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-hairline">
               <Sliders className="w-5 h-5 text-accent" />
               <h2 className="text-sm font-semibold text-ink">
@@ -475,7 +450,7 @@ export const SuperAdminView: React.FC = () => {
           </SurfaceCard>
 
           {/* Section 4: Live Home Announcement Banner */}
-          <SurfaceCard className="p-6 space-y-4">
+          <SurfaceCard padding="none" className="p-6 space-y-4">
             <div className="flex items-center justify-between gap-4 pb-3 border-b border-hairline">
               <div className="flex items-center gap-2.5">
                 <Megaphone className="w-5 h-5 text-accent" />
@@ -499,13 +474,7 @@ export const SuperAdminView: React.FC = () => {
 
             {announcement.active && (
               <div className="space-y-3">
-                <div>
-                  <label
-                    htmlFor="admin-banner-title"
-                    className="block text-xs font-medium text-ink-muted mb-1"
-                  >
-                    Banner Title
-                  </label>
+                <FormField label="Banner Title" htmlFor="admin-banner-title">
                   <Input
                     id="admin-banner-title"
                     type="text"
@@ -516,14 +485,13 @@ export const SuperAdminView: React.FC = () => {
                       setAnnouncement((prev) => ({ ...prev, title: e.target.value }))
                     }
                   />
-                </div>
-                <div>
-                  <label
-                    htmlFor="admin-banner-body"
-                    className="block text-xs font-medium text-ink-muted mb-1"
-                  >
-                    Banner Message
-                  </label>
+                </FormField>
+                <FormField
+                  label="Banner Message"
+                  htmlFor="admin-banner-body"
+                  charCount={announcement.body.length}
+                  maxLength={280}
+                >
                   <Textarea
                     id="admin-banner-body"
                     rows={2}
@@ -535,15 +503,9 @@ export const SuperAdminView: React.FC = () => {
                     }
                     className="leading-relaxed"
                   />
-                </div>
+                </FormField>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor="admin-banner-cta-tab"
-                      className="block text-xs font-medium text-ink-muted mb-1"
-                    >
-                      Action Destination (optional)
-                    </label>
+                  <FormField label="Action Destination" htmlFor="admin-banner-cta-tab" optional>
                     <Select
                       id="admin-banner-cta-tab"
                       value={announcement.ctaTab}
@@ -560,14 +522,8 @@ export const SuperAdminView: React.FC = () => {
                         </option>
                       ))}
                     </Select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="admin-banner-cta-label"
-                      className="block text-xs font-medium text-ink-muted mb-1"
-                    >
-                      Button Label (optional)
-                    </label>
+                  </FormField>
+                  <FormField label="Button Label" htmlFor="admin-banner-cta-label" optional>
                     <Input
                       id="admin-banner-cta-label"
                       type="text"
@@ -579,7 +535,7 @@ export const SuperAdminView: React.FC = () => {
                         setAnnouncement((prev) => ({ ...prev, ctaLabel: e.target.value }))
                       }
                     />
-                  </div>
+                  </FormField>
                 </div>
               </div>
             )}

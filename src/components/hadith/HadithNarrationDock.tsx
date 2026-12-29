@@ -15,7 +15,7 @@ import {
   type HadithSpeechSpeed,
   type HadithSpeechState,
 } from '../../services/hadithSpeechController';
-import { Tooltip } from '../ui';
+import { AudioDockShell, Select, Tooltip } from '../ui';
 
 const SPEEDS: HadithSpeechSpeed[] = [0.75, 1, 1.25];
 
@@ -67,18 +67,10 @@ export const HadithNarrationDock: React.FC<HadithNarrationDockProps> = ({
   };
 
   return (
-    <div
-      role="region"
-      aria-label="Hadith narration player"
-      className={`fixed left-[var(--ds-gutter-x)] right-[var(--ds-gutter-x)] z-30 rounded-[var(--ds-radius-card)] bg-ink text-canvas shadow-2xl overflow-hidden transition-all duration-200 ${
-        chromeHidden
-          ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+10px)]'
-          : 'bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom,0px)+8px)]'
-      } md:bottom-4 ${
-        sidebarCollapsed
-          ? 'md:left-[calc(var(--ds-sidebar-collapsed-w)+var(--ds-gutter-x))]'
-          : 'md:left-[calc(var(--ds-sidebar-collapsed-w)+var(--ds-gutter-x))] lg:left-[calc(var(--ds-sidebar-w)+var(--ds-gutter-x))]'
-      }`}
+    <AudioDockShell
+      ariaLabel="Hadith narration player"
+      chromeHidden={chromeHidden}
+      sidebarCollapsed={sidebarCollapsed}
     >
       {/* Subtle active narration status bar */}
       <div className="h-1 bg-canvas/15 overflow-hidden">
@@ -145,27 +137,29 @@ export const HadithNarrationDock: React.FC<HadithNarrationDockProps> = ({
               <SpeakerHigh className="w-3.5 h-3.5 text-accent shrink-0 hidden sm:inline" weight="duotone" />
               <span className="truncate">{speechState.activeTitle}</span>
             </p>
-            <p className="text-[11px] opacity-75 truncate">{statusText}</p>
+            <p className="type-micro text-inherit opacity-75 truncate">{statusText}</p>
           </div>
         </div>
 
         {/* Right: Language Mode, Auto-Advance, Speed, Close */}
         <div className="flex items-center gap-1 shrink-0">
           <Tooltip content="Narration language (English, Arabic + English, or Arabic)" side="top">
-            <select
+            <Select
               aria-label="Narration language mode"
+              size="sm"
+              align="end"
+              sheetTitle="Narration language"
+              sheetSubtitle="Choose spoken audio language for Hadith narration"
               value={speechState.mode}
               onChange={(e) =>
                 hadithSpeechController.setMode(e.target.value as HadithSpeechLanguageMode)
               }
-              className="min-h-[44px] rounded-[var(--ds-radius-control)] bg-canvas/10 text-canvas text-xs font-semibold px-2 border border-canvas/15 focus:outline-none whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {(Object.keys(MODE_LABELS) as HadithSpeechLanguageMode[]).map((modeKey) => (
-                <option key={modeKey} value={modeKey} className="text-ink bg-surface">
-                  {MODE_LABELS[modeKey]}
-                </option>
-              ))}
-            </select>
+              options={(Object.keys(MODE_LABELS) as HadithSpeechLanguageMode[]).map((modeKey) => ({
+                value: modeKey,
+                label: MODE_LABELS[modeKey],
+              }))}
+              className="w-auto min-w-[82px] shrink-0 !bg-canvas/10 !border-canvas/15 hover:!border-canvas/30 [&_span]:!text-canvas [&_svg]:!text-canvas/80"
+            />
           </Tooltip>
 
           <Tooltip
@@ -215,6 +209,6 @@ export const HadithNarrationDock: React.FC<HadithNarrationDockProps> = ({
           </Tooltip>
         </div>
       </div>
-    </div>
+    </AudioDockShell>
   );
 };

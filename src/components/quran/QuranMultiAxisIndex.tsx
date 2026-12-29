@@ -8,7 +8,7 @@ import {
 } from '../../data/surahs';
 import { useFilteredList } from '../../hooks/useReusableLogic';
 import type { QuranBrowseMode } from '../../types/app';
-import { BookCard, Button, ScrollArea, SearchBar, SegmentedTabs } from '../ui';
+import { BookCard, Button, FormField, NumberInput, ScrollArea, SearchBar, SegmentedTabs } from '../ui';
 
 type IndexAxis = 'surah' | 'juz' | 'page';
 
@@ -110,7 +110,7 @@ export const QuranMultiAxisIndex: React.FC<{
               <button
                 type="button"
                 onClick={() => setSortByRevelation((v) => !v)}
-                className="min-h-[34px] px-2.5 rounded-[var(--ds-radius-inset)] text-[11px] font-medium text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[34px] px-2.5 rounded-[var(--ds-radius-inset)] type-micro font-medium hover:text-ink hover:bg-subtle inline-flex items-center gap-1.5 transition-colors"
               >
                 <ArrowsDownUp className="w-3.5 h-3.5 text-accent" />
                 <span>{sortByRevelation ? 'Revelation Order' : 'Mushaf Order (1–114)'}</span>
@@ -118,15 +118,17 @@ export const QuranMultiAxisIndex: React.FC<{
 
               {browseMode.kind === 'surah' && (
                 <form onSubmit={handleJumpAyah} className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumberInput
+                    size="sm"
+                    hideSteppers
                     min={1}
                     max={activeSurahAyahCount}
                     value={ayahInput}
-                    onChange={(e) => setAyahInput(e.target.value)}
+                    onRawChange={setAyahInput}
+                    onValueChange={(next) => setAyahInput(String(next))}
                     placeholder={`Ayah 1–${activeSurahAyahCount}`}
                     aria-label="Jump to Ayah number in current Surah"
-                    className="w-24 h-8 rounded-[var(--ds-radius-inset)] border border-hairline-strong bg-surface px-2 text-[11px] tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                    className="w-24"
                   />
                   <button
                     type="submit"
@@ -147,7 +149,7 @@ export const QuranMultiAxisIndex: React.FC<{
         <ScrollArea className="flex-1 min-h-0 pt-2.5">
           {!surahSearch.trim() && (
             <div className="mb-3 pb-3 border-b border-hairline">
-              <p className="px-1 text-[11px] font-medium text-ink-muted mb-1.5">
+              <p className="px-1 type-micro font-medium mb-1.5">
                 Frequent Passages
               </p>
               <div className="grid grid-cols-2 gap-1.5">
@@ -159,7 +161,7 @@ export const QuranMultiAxisIndex: React.FC<{
                     className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-[var(--ds-radius-control)] bg-surface border border-hairline hover:border-accent/40 text-left transition-colors"
                   >
                     <p className="text-xs font-semibold text-ink truncate">{fav.label}</p>
-                    <p className="text-[10px] text-ink-muted tabular-nums truncate">{fav.meta}</p>
+                    <p className="type-micro truncate">{fav.meta}</p>
                   </button>
                 ))}
               </div>
@@ -221,7 +223,7 @@ export const QuranMultiAxisIndex: React.FC<{
                     <div className="min-w-0">
                       <p className="text-xs font-semibold truncate">Juz {juz.number}</p>
                       <p
-                        className={`text-[11px] truncate tabular-nums ${
+                        className={`type-micro text-inherit truncate tabular-nums ${
                           active ? 'text-accent-ink/80' : 'text-ink-muted'
                         }`}
                       >
@@ -249,28 +251,28 @@ export const QuranMultiAxisIndex: React.FC<{
         <ScrollArea className="flex-1 min-h-0 pt-3">
           <div className="space-y-4 pb-3">
             <form onSubmit={handleJumpPage} className="space-y-2">
-              <label htmlFor="mushaf-page-jump" className="block text-xs font-medium text-ink-muted">
-                Jump to Madani Mushaf Page (1–604)
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="mushaf-page-jump"
-                  type="number"
-                  min={1}
-                  max={604}
-                  value={pageInput}
-                  onChange={(e) => setPageInput(e.target.value)}
-                  className="flex-1 min-h-[44px] rounded-[var(--ds-radius-control)] border border-hairline-strong bg-surface px-3.5 text-sm font-semibold tabular-nums text-ink focus:outline-none focus:border-accent"
-                />
-                <Button type="submit" variant="primary" size="sm">
-                  <BookOpen className="w-4 h-4" />
-                  <span>Open</span>
-                </Button>
-              </div>
+              <FormField label="Jump to Madani Mushaf Page (1–604)" htmlFor="mushaf-page-jump">
+                <div className="flex items-center gap-2">
+                  <NumberInput
+                    id="mushaf-page-jump"
+                    min={1}
+                    max={604}
+                    value={pageInput}
+                    onRawChange={setPageInput}
+                    onValueChange={(next) => setPageInput(String(next))}
+                    className="flex-1 min-w-0"
+                    aria-label="Mushaf page number 1 to 604"
+                  />
+                  <Button type="submit" variant="primary" size="sm">
+                    <BookOpen className="w-4 h-4" />
+                    <span>Open</span>
+                  </Button>
+                </div>
+              </FormField>
             </form>
 
             <div>
-              <p className="text-[11px] font-medium text-ink-muted mb-2">
+              <p className="type-micro font-medium mb-2">
                 Juz Starting Pages
               </p>
               <div className="space-y-1">

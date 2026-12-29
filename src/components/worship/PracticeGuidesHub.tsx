@@ -6,7 +6,7 @@ import {
   Stop,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { useApp } from '../../context/AppContext';
+import { useAppActions } from '../../context/AppContext';
 import { STEP_BY_STEP_GUIDES } from '../../data/islamicKnowledge';
 import {
   hadithSpeechController,
@@ -20,7 +20,17 @@ import type {
   MadhhabFilter,
 } from '../../types/app';
 import { consumePendingGuideTarget } from '../../utils/islamicContentHelpers';
-import { Button, ScrollArea, SearchBar, SegmentedTabs, SurfaceCard } from '../ui';
+import {
+  Button,
+  FilterChip,
+  ScrollArea,
+  SearchBar,
+  SegmentedTabs,
+  SurfaceCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '../ui';
 
 const CATEGORY_OPTIONS: ReadonlyArray<{ id: 'all' | GuideCategoryId; label: string }> = [
   { id: 'all', label: 'All Guides (9)' },
@@ -91,7 +101,7 @@ function getShortGuideLabel(guide: IslamicPracticeGuide): string {
 }
 
 export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initialGuideId }) => {
-  const { askScholarWithContext } = useApp();
+  const { askScholarWithContext } = useAppActions();
   const [categoryFilter, setCategoryFilter] = useState<'all' | GuideCategoryId>('all');
   const [query, setQuery] = useState('');
   const [madhhab, setMadhhab] = useState<MadhhabFilter>('all');
@@ -172,29 +182,20 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
     <div className="space-y-4">
       {/* Category & Search Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="min-w-0 pb-1">
-          <div className="flex items-center gap-1.5" role="tablist" aria-label="Guide categories">
-            {CATEGORY_OPTIONS.map((opt) => {
-              const active = categoryFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setCategoryFilter(opt.id)}
-                  className={`min-h-[40px] sm:min-h-[38px] px-3.5 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                    active
-                      ? 'bg-accent text-accent-ink border-transparent'
-                      : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </ScrollArea>
+        <Tabs
+          value={categoryFilter}
+          onValueChange={(val) => setCategoryFilter(val as 'all' | GuideCategoryId)}
+          variant="segmented"
+          className="min-w-0"
+        >
+          <TabsList ariaLabel="Guide categories">
+            {CATEGORY_OPTIONS.map((opt) => (
+              <TabsTrigger key={opt.id} value={opt.id}>
+                {opt.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
         <SearchBar
           value={query}
@@ -209,28 +210,21 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <ScrollArea orientation="horizontal" hideScrollbar fadeSize={16} className="min-w-0 pb-1">
           <div className="flex items-center gap-1.5">
-            {filteredGuides.map((guide) => {
-              const active = guide.id === activeGuide.id;
-              return (
-                <button
-                  key={guide.id}
-                  type="button"
-                  onClick={() => setSelectedGuideId(guide.id)}
-                  className={`min-h-[40px] sm:min-h-[38px] px-3 py-1.5 rounded-[var(--ds-radius-control)] text-xs font-medium whitespace-nowrap shrink-0 border transition-colors ${
-                    active
-                      ? 'bg-subtle text-ink border-accent/60 shadow-sm'
-                      : 'bg-canvas border-hairline text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {getShortGuideLabel(guide)}
-                </button>
-              );
-            })}
+            {filteredGuides.map((guide) => (
+              <FilterChip
+                key={guide.id}
+                active={guide.id === activeGuide.id}
+                onClick={() => setSelectedGuideId(guide.id)}
+                className="min-h-[44px] sm:min-h-[38px]"
+              >
+                {getShortGuideLabel(guide)}
+              </FilterChip>
+            ))}
           </div>
         </ScrollArea>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <span className="text-[11px] font-medium text-ink-muted">Fiqh View:</span>
+          <span className="type-micro font-medium">Fiqh View:</span>
           <SegmentedTabs
             ariaLabel="Fiqh madhhab note filter"
             options={[...MADHHAB_OPTIONS]}
@@ -244,7 +238,7 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
       <SurfaceCard padding="md" className="space-y-3 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-accent">{activeGuide.subtitle}</p>
+            <p className="type-micro font-medium text-accent">{activeGuide.subtitle}</p>
             <h2 className="mt-0.5 type-heading font-semibold text-ink">{activeGuide.title}</h2>
           </div>
           <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
@@ -260,7 +254,7 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
                   activeGuide.title,
                 )
               }
-              className="min-h-[38px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
             >
               <span>Ask AI Scholar</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -353,13 +347,13 @@ export const PracticeGuidesHub: React.FC<{ initialGuideId?: string }> = ({ initi
                       </h3>
                       {badge && (
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${badge.className}`}
+                          className={`type-micro text-inherit font-semibold px-2 py-0.5 rounded-full ${badge.className}`}
                         >
                           {badge.label}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-ink-muted">{step.source}</p>
+                    <p className="type-micro">{step.source}</p>
                   </div>
                 </div>
 

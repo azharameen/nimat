@@ -12,7 +12,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       role="status"
-      className={`fixed left-4 md:left-[94px] lg:left-[272px] z-40 flex items-center gap-2 rounded-[var(--ds-radius-control)] bg-ink text-canvas px-3.5 py-2 text-xs font-medium shadow-lg transition-all duration-200 ${
+      className={`fixed left-4 md:left-[94px] lg:left-[272px] z-[var(--ds-z-overlay)] flex items-center gap-2 rounded-[var(--ds-radius-control)] bg-ink text-canvas px-3.5 py-2 text-xs font-medium shadow-lg transition-all duration-200 ${
         chromeHidden ? 'bottom-5 md:bottom-5' : 'bottom-20 md:bottom-5'
       }`}
     >

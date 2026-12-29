@@ -25,7 +25,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Mobile navigation"
-      className={`md:hidden fixed bottom-0 left-0 right-0 z-30 bg-canvas/95 backdrop-blur-md border-t border-hairline pb-safe px-safe transition-transform duration-200 will-change-transform ${
+      className={`md:hidden fixed bottom-0 left-0 right-0 z-[var(--ds-z-chrome)] bg-canvas/95 backdrop-blur-md border-t border-hairline pb-safe px-safe transition-transform duration-200 will-change-transform ${
         chromeHidden ? 'translate-y-full pointer-events-none' : 'translate-y-0'
       }`}
     >
