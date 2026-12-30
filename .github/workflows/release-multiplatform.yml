@@ -203,6 +203,17 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Setup Node.js 24
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install npm dependencies (for Capacitor Gradle includes)
+        if: steps.check.outputs.ready == 'true'
+        run: npm ci
+
       - name: Setup Java 21
         if: steps.check.outputs.ready == 'true'
         uses: actions/setup-java@v6
@@ -424,6 +435,17 @@ jobs:
             exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js 24
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install npm dependencies (for Capacitor Gradle includes)
+        if: steps.check.outputs.ready == 'true'
+        run: npm ci
 
       - name: Setup Java 21
         if: steps.check.outputs.ready == 'true'
