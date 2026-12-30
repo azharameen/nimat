@@ -79,7 +79,7 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({
                 onChange(next);
               }}
               style={{ backgroundColor: swatch.value }}
-              className={`w-9 h-9 sm:w-8 sm:h-8 ${shapeClass} border border-ink/15 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+              className={`min-w-[var(--ds-control-h)] min-h-[var(--ds-control-h)] md:w-8 md:h-8 md:min-w-0 md:min-h-0 ${shapeClass} border border-ink/15 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                 selected ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''
               }`}
             >
@@ -112,7 +112,7 @@ export const ColorSwatchPicker: React.FC<ColorSwatchPickerProps> = ({
               const normalized = normalizeHexColor(raw);
               if (normalized) onChange(normalized);
             }}
-            className={`flex-1 min-w-0 min-h-[40px] sm:min-h-[34px] rounded-[var(--ds-radius-control)] border px-2.5 py-1 font-mono text-xs text-ink bg-surface focus:outline-none focus:border-accent ${
+            className={`flex-1 min-w-0 min-h-[var(--ds-control-h)] sm:min-h-[var(--ds-control-h-sm)] rounded-[var(--ds-radius-control)] border px-2.5 py-1 font-mono text-xs text-ink bg-surface focus:outline-none focus:border-accent ${
               hexInvalid ? 'border-danger' : 'border-hairline-strong'
             }`}
           />

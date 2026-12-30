@@ -477,3 +477,21 @@ export function saveLocalState(state: LocalAppState): void {
     // Ignore storage quota errors in restricted modes
   }
 }
+
+export function clearLocalUserAppState(): LocalAppState {
+  if (typeof window !== 'undefined') {
+    const keysToRemove = [
+      LOCAL_STORAGE_KEY,
+      'nimat_device_name_v1',
+      'nimat_pending_tv_pair_target_v1',
+    ];
+    for (const key of keysToRemove) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  }
+  return createDefaultState();
+}

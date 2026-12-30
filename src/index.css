@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../docs";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
@@ -24,6 +25,7 @@
   --color-hairline-strong: var(--ds-hairline-strong);
 
   --color-danger: var(--ds-danger);
+  --color-danger-ink: var(--ds-danger-ink);
   --color-warning: var(--ds-warning);
   --color-success: var(--ds-success);
   --color-info: var(--ds-info);
@@ -65,9 +67,14 @@
     --ds-hairline-strong: rgba(27, 25, 20, 0.18);
 
     --ds-danger: #B42318;
+    --ds-danger-ink: #FFFFFF;
     --ds-warning: #9A5B09;
     --ds-success: #125B43;
     --ds-info: #0E5A72;
+
+    --ds-brand-vellum: #FAF5E8;
+    --ds-brand-page-light: #CBEBE0;
+    --ds-brand-page-mid: #9DD9C4;
 
     /* Fixed Editorial Hero & Qibla Compass Accents (constant across themes) */
     --ds-hero-bg: #131E1A;
@@ -229,6 +236,7 @@
     --ds-hairline-strong: rgba(24, 34, 29, 0.16);
 
     --ds-danger: #B91C1C;
+    --ds-danger-ink: #FFFFFF;
     --ds-warning: #A16207;
     --ds-success: #0F5C45;
     --ds-info: #0E5E7A;
@@ -263,6 +271,7 @@
     --ds-hairline-strong: rgba(42, 31, 20, 0.20);
 
     --ds-danger: #A92222;
+    --ds-danger-ink: #FFFFFF;
     --ds-warning: #8F560C;
     --ds-success: #185742;
     --ds-info: #15556D;
@@ -297,6 +306,7 @@
     --ds-hairline-strong: rgba(20, 35, 27, 0.19);
 
     --ds-danger: #B42318;
+    --ds-danger-ink: #FFFFFF;
     --ds-warning: #92560A;
     --ds-success: #0E5A42;
     --ds-info: #0C5F78;
@@ -331,6 +341,7 @@
     --ds-hairline-strong: rgba(13, 18, 15, 0.34);
 
     --ds-danger: #991B1B;
+    --ds-danger-ink: #FFFFFF;
     --ds-warning: #854D0E;
     --ds-success: #094A36;
     --ds-info: #0F4C64;
@@ -365,6 +376,7 @@
     --ds-hairline-strong: rgba(22, 43, 34, 0.20);
 
     --ds-danger: #C81E1E;
+    --ds-danger-ink: #FFFFFF;
     --ds-warning: #B45309;
     --ds-success: #0B7259;
     --ds-info: #0369A1;
@@ -400,9 +412,14 @@
     --ds-hairline-strong: rgba(243, 239, 230, 0.18);
 
     --ds-danger: #F87171;
+    --ds-danger-ink: #0B1210;
     --ds-warning: #FBBF24;
     --ds-success: #4ADE80;
     --ds-info: #38BDF8;
+
+    --ds-brand-vellum: #F3EFE6;
+    --ds-brand-page-light: #B8DFD1;
+    --ds-brand-page-mid: #7DC3AB;
 
     /* Tajweed Color Palette — Calibrated for Night Sanctuary */
     --tj-ghunnah: #FBBF24;
@@ -435,9 +452,14 @@
     --ds-hairline-strong: rgba(238, 234, 224, 0.20);
 
     --ds-danger: #F87171;
+    --ds-danger-ink: #000000;
     --ds-warning: #FBBF24;
     --ds-success: #4ADE80;
     --ds-info: #7DD3FC;
+
+    --ds-brand-vellum: #EEEAE0;
+    --ds-brand-page-light: #AED8C8;
+    --ds-brand-page-mid: #70BA9F;
 
     --tj-ghunnah: #FCD34D;
     --tj-ikhfa: #F9A8D4;

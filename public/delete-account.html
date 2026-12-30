@@ -10,25 +10,50 @@
     />
     <style>
       :root {
-        --bg: #f7efdb;
-        --surface: #fdf9ef;
-        --ink: #1e2421;
-        --ink-muted: #525d57;
-        --accent: #0f5c45;
-        --accent-soft: #e6f2ed;
-        --danger: #9f2d2d;
-        --danger-soft: #fdeeee;
-        --border: #dfd3b5;
+        --bg: #F7EFDB;
+        --surface: #FCF8ED;
+        --ink: #1B1914;
+        --ink-body: #2F2B22;
+        --ink-muted: #5D5648;
+        --accent: #125B43;
+        --accent-ink: #FAF5E8;
+        --accent-soft: color-mix(in srgb, #125B43 12%, transparent);
+        --danger: #B42318;
+        --danger-soft: color-mix(in srgb, #B42318 10%, transparent);
+        --border: rgba(27, 25, 20, 0.16);
+        --radius-card: 16px;
+        --radius-control: 12px;
+        --radius-inset: 8px;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0B1210;
+          --surface: #131E1A;
+          --ink: #F3EFE6;
+          --ink-body: #DCD7CC;
+          --ink-muted: #A7B4AE;
+          --accent: #2FA67D;
+          --accent-ink: #08120F;
+          --accent-soft: color-mix(in srgb, #2FA67D 14%, transparent);
+          --danger: #F87171;
+          --danger-soft: color-mix(in srgb, #F87171 12%, transparent);
+          --border: rgba(243, 239, 230, 0.16);
+        }
       }
       * {
         box-sizing: border-box;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
       body {
         margin: 0;
         padding: 2rem 1rem 4rem;
         background: var(--bg);
         color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         line-height: 1.65;
       }
       main {
@@ -36,7 +61,7 @@
         margin: 0 auto;
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 16px;
+        border-radius: var(--radius-card);
         padding: 2rem 1.5rem;
       }
       @media (min-width: 640px) {
@@ -63,6 +88,10 @@
         margin: 1.75rem 0 0.6rem;
         font-size: 1.15rem;
       }
+      p,
+      li {
+        color: var(--ink-body);
+      }
       ol,
       ul {
         padding-left: 1.35rem;
@@ -75,12 +104,46 @@
         background: var(--danger-soft);
         border-left: 4px solid var(--danger);
         padding: 0.9rem 1.1rem;
-        border-radius: 8px;
+        border-radius: var(--radius-inset);
         margin: 1.25rem 0;
         font-size: 0.94rem;
       }
       a {
         color: var(--accent);
+      }
+      .cta-box {
+        background: var(--accent-soft);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-control);
+        padding: 1rem 1.15rem;
+        margin: 1.25rem 0 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .cta-box p {
+        margin: 0;
+        font-size: 0.94rem;
+        color: var(--ink);
+        flex: 1 1 260px;
+      }
+      .cta-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.92rem;
+        padding: 0.65rem 1.05rem;
+        border-radius: var(--radius-control);
+      }
+      .cta-btn:hover {
+        opacity: 0.92;
       }
       footer {
         margin-top: 2.5rem;
@@ -106,44 +169,56 @@
 
       <div class="notice">
         <strong>Permanent Action:</strong> Deleting your account permanently removes your Firebase
-        Authentication account and your synced cloud data. You may still continue using Nimat
-        offline in Guest Mode at any time.
+        Authentication account and your synced cloud data. You may continue using Nimat offline in
+        Guest Mode at any time, or choose to erase local device data as well.
       </div>
 
-      <h2>Option 1 — Delete Directly Inside the App (Instant)</h2>
+      <div class="cta-box">
+        <p>
+          <strong>Uninstalled the mobile app?</strong> Delete your cloud account instantly in your
+          browser without reinstalling Android.
+        </p>
+        <a class="cta-btn" href="/?tab=settings&amp;action=delete-account">
+          Sign In &amp; Delete Account Online
+        </a>
+      </div>
+
+      <h2>Option 1 — Delete Directly Inside the App or Web (Instant)</h2>
       <ol>
-        <li>Open <strong>Nimat - Live with Islam</strong> and sign in to your Google account.</li>
+        <li>Open <strong>Nimat - Live with Islam</strong> (Android, iOS, Desktop, or Web) and sign in to your Google account.</li>
         <li>Go to <strong>Account &amp; Settings</strong>.</li>
-        <li>Under <strong>Membership, System &amp; Privacy</strong>, tap <strong>Delete Account</strong>.</li>
-        <li>Confirm deletion. Your profile, synced bookmarks, Hifz cards, notes, Dhikr logs, push tokens, linked devices, and Firebase Auth account are deleted immediately.</li>
+        <li>Under <strong>Membership, System &amp; Privacy</strong>, tap <strong>Delete Account &amp; Cloud Data</strong>.</li>
+        <li>Re-verify your Google login if prompted, optionally choose whether to also erase local device data, and confirm deletion.</li>
       </ol>
 
       <h2>Option 2 — Request Deletion via Email</h2>
       <p>
-        If you no longer have access to the app or encounter a recent-login requirement, email
+        If you cannot complete in-app or online verification, email
         <a href="mailto:azharameen52@gmail.com?subject=Nimat%20Account%20Deletion%20Request">
           azharameen52@gmail.com
         </a>
         with the subject line <strong>“Nimat Account Deletion Request”</strong> from the Google
-        email address linked to your account (include your Account ID if available). We process
-        verified requests within <strong>7 business days</strong>.
+        email address linked to your account (include your Account ID if available). We verify and
+        complete deletion requests within <strong>7 business days</strong>.
       </p>
 
-      <h2>What Gets Deleted</h2>
+      <h2>What Gets Deleted Immediately</h2>
       <ul>
-        <li>Firebase Authentication profile (email, display name, photo URL, UID).</li>
-        <li>Cloud Firestore user profile and subcollections: <code>bookmarks</code>, <code>hifzCards</code>, <code>notes</code>, <code>dhikrStats</code>, <code>errorLogs</code>, <code>pushTokens</code>, and <code>devices</code>.</li>
+        <li>Firebase Authentication profile (email address, display name, photo URL, and UID).</li>
+        <li>Cloud Firestore profile (<code>/users/{uid}</code>) and user subcollections: <code>bookmarks</code>, <code>hifzCards</code>, <code>notes</code>, <code>dhikrStats</code>, <code>errorLogs</code>, <code>pushTokens</code>, and <code>devices</code> (including linked TV <code>shared_schedules</code>).</li>
+        <li>Local device data (bookmarks, Hifz cards, notes, local health vault, and session AI Scholar messages) when you select the optional local-wipe checkbox inside the deletion prompt.</li>
       </ul>
 
-      <h2>What May Be Retained Briefly</h2>
+      <h2>Retention Period &amp; Exceptions</h2>
       <ul>
         <li>
-          Daily monotonic AI usage counters (<code>aiUsage</code>) may be retained temporarily in
-          non-identifying quota logs for abuse prevention and security integrity.
+          Daily monotonic AI usage counters (<code>aiUsage</code>) are retained for
+          <strong>up to 30 days</strong> without personal profile identifiers for abuse prevention,
+          quota integrity, and service security.
         </li>
         <li>
-          Local device data (including 100% local Health Connect data) is cleared by clearing app
-          storage or uninstalling the app from your device.
+          If you leave the optional local-wipe box unchecked, your offline study data remains stored
+          only on your own device (zero cloud copy) until you clear app storage or uninstall.
         </li>
       </ul>
 

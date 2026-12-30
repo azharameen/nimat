@@ -23,7 +23,7 @@ export interface SelectProps {
   onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
   onValueChange?: (value: string) => void;
   placeholder?: string;
-  surface?: 'surface' | 'canvas';
+  surface?: 'surface' | 'canvas' | 'inverse';
   size?: 'sm' | 'md';
   invalid?: boolean;
   disabled?: boolean;
@@ -277,10 +277,11 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
 
     const heightClass =
       size === 'sm'
-        ? 'min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 text-xs'
-        : 'min-h-[44px] sm:min-h-[40px] px-3.5 py-2 text-sm sm:text-xs';
+        ? 'min-h-[var(--ds-control-h)] sm:min-h-[var(--ds-control-h-sm)] px-2.5 py-1 text-xs'
+        : 'min-h-[var(--ds-control-h)] px-3.5 py-2 text-sm sm:text-xs';
 
     const TriggerIcon = selectedOption?.icon;
+    const isInverse = surface === 'inverse';
 
     return (
       <>
@@ -301,31 +302,48 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           onClick={() => !disabled && setOpen((prev) => !prev)}
           onKeyDown={handleTriggerKeyDown}
           className={`${fullWidth ? 'w-full' : 'inline-flex'} ${heightClass} flex items-center justify-between gap-2 rounded-[var(--ds-radius-control)] border text-left transition-colors focus:outline-none focus-visible:border-accent disabled:opacity-50 disabled:cursor-not-allowed ${
-            surface === 'canvas' ? 'bg-canvas' : 'bg-surface'
+            isInverse
+              ? 'bg-canvas/10 text-canvas'
+              : surface === 'canvas'
+                ? 'bg-canvas'
+                : 'bg-surface'
           } ${
             invalid
               ? 'border-danger'
               : open
-                ? 'border-accent'
-                : 'border-hairline-strong hover:border-accent/55'
+                ? isInverse
+                  ? 'border-canvas/45'
+                  : 'border-accent'
+                : isInverse
+                  ? 'border-canvas/15 hover:border-canvas/35'
+                  : 'border-hairline-strong hover:border-accent/55'
           } ${className}`}
         >
           <span className="flex items-center gap-2 min-w-0 flex-1">
             {TriggerIcon && (
-              <TriggerIcon className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <TriggerIcon
+                className={`w-4 h-4 shrink-0 ${isInverse ? 'text-canvas/90' : 'text-accent'}`}
+                aria-hidden="true"
+              />
             )}
             <span
               className={`truncate ${
-                selectedOption ? 'text-ink font-medium' : 'text-ink-muted/80'
+                isInverse
+                  ? selectedOption
+                    ? 'text-canvas font-medium'
+                    : 'text-canvas/75'
+                  : selectedOption
+                    ? 'text-ink font-medium'
+                    : 'text-ink-muted/80'
               }`}
             >
               {selectedOption ? selectedOption.label : placeholder}
             </span>
           </span>
           <CaretDown
-            className={`w-3.5 h-3.5 text-ink-muted shrink-0 transition-transform duration-150 ${
-              open ? 'rotate-180 text-accent' : ''
-            }`}
+            className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+              isInverse ? 'text-canvas/80' : 'text-ink-muted'
+            } ${open ? (isInverse ? 'rotate-180 text-canvas' : 'rotate-180 text-accent') : ''}`}
             weight="bold"
             aria-hidden="true"
           />

@@ -146,6 +146,7 @@ export const HadithNarrationDock: React.FC<HadithNarrationDockProps> = ({
           <Tooltip content="Narration language (English, Arabic + English, or Arabic)" side="top">
             <Select
               aria-label="Narration language mode"
+              surface="inverse"
               size="sm"
               align="end"
               sheetTitle="Narration language"
@@ -158,7 +159,7 @@ export const HadithNarrationDock: React.FC<HadithNarrationDockProps> = ({
                 value: modeKey,
                 label: MODE_LABELS[modeKey],
               }))}
-              className="w-auto min-w-[82px] shrink-0 !bg-canvas/10 !border-canvas/15 hover:!border-canvas/30 [&_span]:!text-canvas [&_svg]:!text-canvas/80"
+              className="w-auto min-w-[82px] shrink-0"
             />
           </Tooltip>
 

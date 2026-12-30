@@ -17,11 +17,14 @@ import { useAppWorshipAndProgressSlice } from './useAppWorshipAndProgressSlice';
 import {
   auth,
   consumeAuthRedirectResult,
+  deleteCurrentUserAccountData,
   diagnoseFirebaseAuthError,
   isFirestoreDegraded,
   signInWithGoogle,
   signOutUser,
   wakeFirestoreNetwork,
+  type DeleteAccountOptions,
+  type DeleteAccountResult,
 } from '../services/firebase';
 import {
   initializeFirebaseTelemetry,
@@ -46,6 +49,8 @@ import {
   type HubSubTab,
 } from '../utils/navigationRoutes';
 import { loadMasjidVault, setManualMasjidQuietTimer } from '../services/masjidQuietService';
+import { clearLocalHealthVault } from '../services/localHealthVault';
+import { clearLocalUserAppState } from '../services/localStateStorage';
 import { isNativeCapacitor, setGlobalHapticsEnabled } from '../services/nativePlatform';
 import { calculateZakat, loadZakatVault } from '../services/zakatCalculator';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -139,6 +144,9 @@ export interface AppActionsContextValue {
   setAdminPreviewAsFree: (enabled: boolean) => void;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (
+    options?: DeleteAccountOptions & { clearLocalData?: boolean },
+  ) => Promise<DeleteAccountResult>;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
@@ -1193,6 +1201,46 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }
   }, []);
 
+  const deleteAccount = useCallback(
+    async (
+      options?: DeleteAccountOptions & { clearLocalData?: boolean },
+    ): Promise<DeleteAccountResult> => {
+      cancelPendingSyncTimers();
+      const uidBeforeDelete = auth.currentUser?.uid;
+      const result = await deleteCurrentUserAccountData({ forceReauth: options?.forceReauth });
+      if (!result.ok) {
+        return result;
+      }
+
+      try {
+        await revokePushTokenOnSignOut(null);
+      } catch {
+        // Non-fatal local push cleanup
+      }
+
+      resetSyncRepositoryCache(uidBeforeDelete);
+      setCloudPagination({
+        bookmarksHasMore: false,
+        hifzHasMore: false,
+        notesHasMore: false,
+        dhikr30Loaded: false,
+      });
+      setSyncStatus('local');
+      setSyncError(null);
+
+      if (options?.clearLocalData) {
+        const freshState = clearLocalUserAppState();
+        clearLocalHealthVault();
+        clearScholarMessages();
+        stateRef.current = freshState;
+        setState(freshState);
+      }
+
+      return result;
+    },
+    [cancelPendingSyncTimers, clearScholarMessages],
+  );
+
   const loadMoreBookmarks = useCallback(async () => {
     const uid = auth.currentUser?.uid;
     if (!uid || loadingMoreBookmarksRef.current) return;
@@ -1368,6 +1416,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       setAdminPreviewAsFree,
       signIn,
       signOut,
+      deleteAccount,
       updatePreferences,
       setTheme,
       toggleTheme,
@@ -1439,6 +1488,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       setAdminPreviewAsFree,
       signIn,
       signOut,
+      deleteAccount,
       updatePreferences,
       setTheme,
       toggleTheme,

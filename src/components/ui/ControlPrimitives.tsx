@@ -124,12 +124,13 @@ export type ButtonVariant =
   | 'secondary'
   | 'ghost'
   | 'accent-subtle'
+  | 'warning-subtle'
   | 'danger'
   | 'danger-subtle';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'tile';
   fullWidth?: boolean;
 }
 
@@ -138,14 +139,16 @@ const BTN_VARIANTS: Record<ButtonVariant, string> = {
   secondary: 'bg-surface border border-hairline-strong text-ink hover:bg-subtle',
   ghost: 'text-ink-muted hover:text-ink hover:bg-subtle',
   'accent-subtle': 'bg-accent/10 border border-accent/25 text-accent hover:bg-accent/18',
-  danger: 'bg-danger text-hero-ink hover:opacity-92',
+  'warning-subtle': 'bg-warning/10 border border-warning/35 text-warning hover:bg-warning/18',
+  danger: 'bg-danger text-danger-ink hover:opacity-92',
   'danger-subtle': 'bg-danger/10 border border-danger/30 text-danger hover:bg-danger/16',
 };
 
 const BTN_SIZES: Record<NonNullable<ButtonProps['size']>, string> = {
-  sm: 'min-h-[var(--ds-control-h-sm)] px-3 py-1 text-xs',
-  md: 'min-h-[var(--ds-control-h)] px-3.5 sm:px-4 py-1.5 text-sm sm:text-xs',
-  lg: 'min-h-[var(--ds-control-h-lg)] px-5 py-2 text-sm',
+  sm: 'min-h-[var(--ds-control-h-sm)] px-3 py-1 text-xs whitespace-nowrap',
+  md: 'min-h-[var(--ds-control-h)] px-3.5 sm:px-4 py-1.5 text-sm sm:text-xs whitespace-nowrap',
+  lg: 'min-h-[var(--ds-control-h-lg)] px-5 py-2 text-sm whitespace-nowrap',
+  tile: 'min-h-[48px] px-2.5 py-2 text-xs flex-col gap-0.5',
 };
 
 export const Button: React.FC<ButtonProps> = ({
@@ -158,9 +161,9 @@ export const Button: React.FC<ButtonProps> = ({
 }) => (
   <button
     type={type}
-    className={`inline-flex items-center justify-center gap-2 rounded-[var(--ds-radius-control)] font-medium transition-all duration-150 whitespace-nowrap shrink-0 active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none ${
-      BTN_VARIANTS[variant]
-    } ${BTN_SIZES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+    className={`inline-flex items-center justify-center rounded-[var(--ds-radius-control)] font-medium transition-all duration-150 shrink-0 active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none ${
+      size === 'tile' ? '' : 'gap-2'
+    } ${BTN_VARIANTS[variant]} ${BTN_SIZES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
     {...rest}
   />
 );
@@ -244,6 +247,7 @@ export const LinkButton: React.FC<LinkButtonProps> = ({
 
 export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
+  size?: 'sm' | 'md';
   tone?: 'default' | 'gold' | 'accent' | 'danger';
   tooltip?: string;
   tooltipShortcut?: string;
@@ -252,6 +256,7 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 
 export const IconButton: React.FC<IconButtonProps> = ({
   active = false,
+  size = 'md',
   tone = 'default',
   tooltip,
   tooltipShortcut,
@@ -269,12 +274,17 @@ export const IconButton: React.FC<IconButtonProps> = ({
       ? 'text-ink-muted hover:text-danger hover:bg-danger/10'
       : 'text-ink-muted hover:text-ink hover:bg-subtle';
 
+  const sizeStyle =
+    size === 'sm'
+      ? 'min-w-[var(--ds-control-h-sm)] min-h-[var(--ds-control-h-sm)]'
+      : 'min-w-[var(--ds-control-h)] min-h-[var(--ds-control-h)]';
+
   const resolvedTooltip = tooltip ?? title;
 
   const buttonEl = (
     <button
       type={type}
-      className={`min-w-[var(--ds-control-h)] min-h-[var(--ds-control-h)] inline-flex items-center justify-center rounded-[var(--ds-radius-control)] transition-colors duration-150 active:scale-[0.95] shrink-0 ${toneStyle} ${className}`}
+      className={`${sizeStyle} inline-flex items-center justify-center rounded-[var(--ds-radius-control)] transition-colors duration-150 active:scale-[0.95] shrink-0 ${toneStyle} ${className}`}
       {...rest}
     />
   );

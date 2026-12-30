@@ -10,10 +10,14 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
+  type OAuthCredential,
+  type User,
 } from 'firebase/auth';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
@@ -29,8 +33,15 @@ import {
   getDocFromServer,
   getDocs,
   initializeFirestore,
+  writeBatch,
+  type DocumentReference,
 } from 'firebase/firestore';
 import defaultFirebaseConfig from '../../firebase-applet-config.json';
+import {
+  chunkItems,
+  collectDeletableScheduleIds,
+  isRecentSignInFresh,
+} from '../utils/accountDeletionHelpers';
 import {
   resolveFirebaseClientConfig,
   type FirebaseClientConfig,
@@ -481,12 +492,7 @@ export async function consumeAuthRedirectResult() {
   }
 }
 
-export async function signInWithGoogle() {
-  ensureAppCheckInitialized();
-
-  // Native Android / iOS: embedded WebViews block OAuth popups, so use native Google Sign-In.
-  // Single session owner: skipNativeAuth: true returns the Google ID token directly to the
-  // Firebase Web/JS SDK so Firestore sync, AI Scholar Bearer tokens, and push tokens share one session.
+async function acquireNativeOrDesktopGoogleCredential(): Promise<OAuthCredential | null> {
   if (isNativeCapacitor()) {
     try {
       const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
@@ -502,9 +508,7 @@ export async function signInWithGoogle() {
         (err as { code?: string }).code = 'auth/missing-id-token';
         throw err;
       }
-
-      const credential = GoogleAuthProvider.credential(idToken);
-      return await signInWithCredential(auth, credential);
+      return GoogleAuthProvider.credential(idToken);
     } catch (nativeErr) {
       console.error('[Native Google Sign-In failed]:', nativeErr);
       const errObj =
@@ -520,7 +524,6 @@ export async function signInWithGoogle() {
       const lowerMsg = rawMsg.toLowerCase();
       const code = typeof errObj?.code === 'string' ? errObj.code : '';
 
-      // Check [16] Account reauth failed BEFORE user cancellation!
       if (
         code === 'auth/reauth-failed' ||
         rawMsg.includes('[16]') ||
@@ -574,7 +577,6 @@ export async function signInWithGoogle() {
         throw noCredErr;
       }
 
-      // Do NOT fall through to web popup or redirect on native Capacitor.
       const formattedErr = new Error(
         rawMsg ? `Native Google Sign-In: ${rawMsg}` : 'Native Google Sign-In failed on this device.',
       );
@@ -583,7 +585,6 @@ export async function signInWithGoogle() {
     }
   }
 
-  // Desktop (Tauri): open the user's system browser using RFC 8252 loopback OAuth 2.0 + PKCE (S256).
   if (isTauriDesktop()) {
     const clientId = getDesktopGoogleClientId();
     if (!clientId) {
@@ -596,8 +597,7 @@ export async function signInWithGoogle() {
 
     try {
       const idToken = await startDesktopGoogleOAuthPkce(clientId);
-      const credential = GoogleAuthProvider.credential(idToken);
-      return await signInWithCredential(auth, credential);
+      return GoogleAuthProvider.credential(idToken);
     } catch (desktopErr) {
       console.error('[Desktop Google Sign-In failed]:', desktopErr);
       const errObj =
@@ -643,6 +643,18 @@ export async function signInWithGoogle() {
     }
   }
 
+  return null;
+}
+
+export async function signInWithGoogle() {
+  ensureAppCheckInitialized();
+
+  // Native Android / iOS & Desktop Tauri use OS-appropriate Google credential acquisition
+  const nativeOrDesktopCred = await acquireNativeOrDesktopGoogleCredential();
+  if (nativeOrDesktopCred) {
+    return await signInWithCredential(auth, nativeOrDesktopCred);
+  }
+
   try {
     return await signInWithPopup(auth, googleProvider);
   } catch (err) {
@@ -657,6 +669,38 @@ export async function signInWithGoogle() {
         standalone
           ? 'Google Sign-In popup was blocked or is unsupported in this installed app window. Please allow popups or open Nimat in your standard web browser.'
           : 'Google Sign-In popup was blocked or is unsupported in this browser. Please allow popups and try again.',
+      );
+      (customErr as { code?: string }).code = code || 'auth/popup-blocked';
+      throw customErr;
+    }
+
+    throw err;
+  }
+}
+
+export async function reauthenticateCurrentUserWithGoogle(user: User): Promise<void> {
+  ensureAppCheckInitialized();
+
+  const nativeOrDesktopCred = await acquireNativeOrDesktopGoogleCredential();
+  if (nativeOrDesktopCred) {
+    await reauthenticateWithCredential(user, nativeOrDesktopCred);
+    return;
+  }
+
+  try {
+    await reauthenticateWithPopup(user, googleProvider);
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+
+    if (shouldRewriteWebPopupError(code)) {
+      const standalone = isStandalonePwaContext();
+      const customErr = new Error(
+        standalone
+          ? 'Google verification popup was blocked or is unsupported in this installed app window. Please allow popups or verify in your standard web browser.'
+          : 'Google verification popup was blocked. Please allow popups for this site and try again.',
       );
       (customErr as { code?: string }).code = code || 'auth/popup-blocked';
       throw customErr;
@@ -694,30 +738,143 @@ const DELETABLE_USER_SUBCOLLECTIONS = [
 
 export interface DeleteAccountResult {
   ok: boolean;
+  cancelled?: boolean;
   requiresRecentLogin?: boolean;
   errorMessage?: string;
 }
 
+export interface DeleteAccountOptions {
+  forceReauth?: boolean;
+}
+
 /**
  * Deletes the signed-in user's single-owner Firestore documents and Firebase Auth account.
+ * Verifies recent Google authentication BEFORE deleting any Firestore documents so a
+ * cancelled or stale session never leaves cloud data wiped while Auth remains active.
  * Note: `aiUsage` is intentionally retained per firestore.rules (no client delete).
  */
-export async function deleteCurrentUserAccountData(): Promise<DeleteAccountResult> {
+export async function deleteCurrentUserAccountData(
+  options?: DeleteAccountOptions,
+): Promise<DeleteAccountResult> {
   const currentUser = auth.currentUser;
   if (!currentUser) {
     return { ok: false, errorMessage: 'No signed-in account found.' };
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      errorMessage:
+        'You are offline. Connect to the internet before deleting your Firebase account and synced cloud data.',
+    };
+  }
+
+  // Re-authenticate BEFORE erasing any Firestore data when the sign-in is stale or forced
+  const needsPreReauth =
+    Boolean(options?.forceReauth) || !isRecentSignInFresh(currentUser.metadata?.lastSignInTime);
+
+  if (needsPreReauth) {
+    try {
+      await reauthenticateCurrentUserWithGoogle(currentUser);
+    } catch (reauthErr) {
+      const summary = formatFirebaseAuthError(reauthErr);
+      if (summary.cancelled) {
+        return {
+          ok: false,
+          cancelled: true,
+          requiresRecentLogin: true,
+          errorMessage: 'Verification was cancelled before any account data was deleted.',
+        };
+      }
+      const reauthCode =
+        typeof reauthErr === 'object' && reauthErr !== null && 'code' in reauthErr
+          ? String((reauthErr as { code?: unknown }).code ?? '')
+          : '';
+      if (reauthCode === 'auth/user-mismatch') {
+        return {
+          ok: false,
+          requiresRecentLogin: true,
+          errorMessage:
+            'You selected a different Google account. Please choose the currently signed-in account to confirm deletion.',
+        };
+      }
+      return {
+        ok: false,
+        requiresRecentLogin: true,
+        errorMessage:
+          summary.description ||
+          summary.title ||
+          'Please verify your Google account to confirm permanent deletion.',
+      };
+    }
+  }
+
   const uid = currentUser.uid;
   try {
-    for (const sub of DELETABLE_USER_SUBCOLLECTIONS) {
-      const snap = await getDocs(collection(db, 'users', uid, sub));
-      await Promise.all(snap.docs.map((entry) => deleteDoc(entry.ref)));
+    await wakeFirestoreNetwork();
+
+    if (currentUser.emailVerified) {
+      const devicesSnap = await getDocs(collection(db, 'users', uid, 'devices'));
+      const scheduleIds = collectDeletableScheduleIds(
+        devicesSnap.docs.map((entry) => entry.data() as Record<string, unknown>),
+      );
+      if (scheduleIds.length > 0) {
+        await Promise.all(
+          scheduleIds.map((scheduleId) =>
+            deleteDoc(doc(db, 'shared_schedules', scheduleId)).catch(() => {
+              // Shared schedule may already have expired or been deleted
+            }),
+          ),
+        );
+      }
+
+      const docRefsToDelete: DocumentReference[] = devicesSnap.docs.map((entry) => entry.ref);
+      for (const sub of DELETABLE_USER_SUBCOLLECTIONS) {
+        if (sub === 'devices') continue;
+        const snap = await getDocs(collection(db, 'users', uid, sub));
+        for (const entry of snap.docs) {
+          docRefsToDelete.push(entry.ref);
+        }
+      }
+      docRefsToDelete.push(doc(db, 'users', uid));
+
+      for (const chunk of chunkItems(docRefsToDelete)) {
+        const batch = writeBatch(db);
+        for (const ref of chunk) {
+          batch.delete(ref);
+        }
+        await batch.commit();
+      }
     }
-    await deleteDoc(doc(db, 'users', uid)).catch(() => {
-      // Profile doc may already be absent
-    });
-    await deleteUser(currentUser);
+
+    try {
+      await deleteUser(currentUser);
+    } catch (deleteErr) {
+      const deleteCode =
+        typeof deleteErr === 'object' && deleteErr !== null && 'code' in deleteErr
+          ? String((deleteErr as { code?: unknown }).code ?? '')
+          : '';
+      if (deleteCode === 'auth/requires-recent-login') {
+        try {
+          await reauthenticateCurrentUserWithGoogle(currentUser);
+          await deleteUser(currentUser);
+        } catch (retryErr) {
+          const summary = formatFirebaseAuthError(retryErr);
+          return {
+            ok: false,
+            cancelled: summary.cancelled,
+            requiresRecentLogin: true,
+            errorMessage: summary.cancelled
+              ? 'Verification was cancelled. Please verify your Google account once more to finish deleting your login.'
+              : summary.description ||
+                'For security, please verify your Google account and try deleting again.',
+          };
+        }
+      } else {
+        throw deleteErr;
+      }
+    }
+
     if (isNativeCapacitor()) {
       await FirebaseAuthentication.signOut().catch(() => {});
     }
@@ -732,7 +889,7 @@ export async function deleteCurrentUserAccountData(): Promise<DeleteAccountResul
         ok: false,
         requiresRecentLogin: true,
         errorMessage:
-          'For security, please sign out and sign back in with Google, then try deleting your account again.',
+          'For security, please verify your Google account and try deleting your account again.',
       };
     }
     return {

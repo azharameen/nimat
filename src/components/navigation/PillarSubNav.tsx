@@ -14,7 +14,7 @@ export type HubStudyTab = 'guides' | 'lessons' | 'topics' | 'scholar';
 export type HubPracticeTab = 'hifz' | 'tutor';
 
 const BACK_BUTTON_CLASS =
-  'min-h-[40px] px-2.5 sm:px-3 rounded-[var(--ds-radius-control)] border border-hairline bg-canvas text-xs font-medium text-ink-muted hover:text-ink hover:border-hairline-strong flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]';
+  'min-h-[var(--ds-control-h)] px-2.5 sm:px-3 rounded-[var(--ds-radius-control)] border border-hairline bg-canvas text-xs font-medium text-ink-muted hover:text-ink hover:border-hairline-strong flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors active:scale-[0.98]';
 
 const SUBNAV_BAR_CLASS =
   'mb-3 sm:mb-4 flex items-center gap-1.5 p-1 rounded-[var(--ds-radius-card)] bg-surface border border-hairline overflow-x-auto no-scrollbar shrink-0';
@@ -112,7 +112,7 @@ export const HubStudyBar: React.FC<HubStudyBarProps> = ({
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onSelect(item.id)}
-            className={`w-full min-h-[40px] px-2.5 sm:px-3.5 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`w-full min-h-[var(--ds-control-h)] px-2.5 sm:px-3.5 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
                 ? 'bg-accent text-accent-ink'
                 : 'text-ink-muted hover:bg-subtle hover:text-ink'
@@ -193,7 +193,7 @@ export const HubPracticeBar: React.FC<HubPracticeBarProps> = ({
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onSelect(item.id)}
-            className={`w-full min-h-[40px] px-3 sm:px-4 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`w-full min-h-[var(--ds-control-h)] px-3 sm:px-4 rounded-[var(--ds-radius-control)] flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
                 ? 'bg-accent text-accent-ink'
                 : 'text-ink-muted hover:bg-subtle hover:text-ink'

@@ -2,6 +2,28 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-30 — Design System Audit, Contrast & Primitive Consistency
+- **WCAG AA Danger Ink & BrandMark Tokenization (`src/index.css`, `src/components/ui/BrandMark.tsx`, `src/components/HifzStudio.tsx`, `tests/themeContrast.test.ts`)**:
+  - Added `--ds-danger-ink` / `--color-danger-ink` across all 8 themes (resolving low contrast on `#F87171` dark/OLED danger surfaces) and enforced `danger-ink on danger >= 4.5:1` in `tests/themeContrast.test.ts`.
+  - Replaced hardcoded light hex tints in `BrandMark` with `--ds-brand-vellum`, `--ds-brand-page-light`, and `--ds-brand-page-mid`, and added `@source not "../docs"` in `src/index.css` to eliminate Tailwind CSS build warnings from documentation examples.
+- **Primitive APIs & Zero `!important` Hacks (`ControlPrimitives.tsx`, `Select.tsx`, `PopoverSurface.tsx`, `DataAndActions.tsx`, `DisplayPrimitives.tsx`, and 8 feature components)**:
+  - Added `warning-subtle` and `size="tile"` on `Button`, `size="sm"` on `IconButton`, `surface="inverse"` + `--ds-control-h` tokens on `Select`, `surface`/`scrollable` on `PopoverSurface`, safe `href` link support on `InteractiveRow`, and `.ds-shimmer` on `SkeletonLines`.
+  - Removed all 13 Tailwind `!important` override clusters across `HifzRecallRatingBar`, `RecitationCoachPanel`, `SubscriptionAddonBuilder`, `ThemePickerPopover`, `AudioDockAndRepeatSheet`, `HadithNarrationDock`, `InteractiveArabicText`, and `SettingsAccountPanel`.
+- **Responsive Layout Tokens, Touch Targets & Static HTML Theme Parity (`OfflineIndicator.tsx`, `App.tsx`, `PillarSubNav.tsx`, `ColorSwatchPicker.tsx`, `public/*.html`)**:
+  - Replaced hardcoded sidebar/nav pixel offsets in `OfflineIndicator` and `App.tsx` with layout CSS variables (`--ds-sidebar-w`, `--ds-sidebar-collapsed-w`, `--mobile-nav-h`) and converted the maintenance fallback card to `SurfaceCard`.
+  - Brought mobile hit targets in `PillarSubNav` and `ColorSwatchPicker` up to `>= 44px`, aligned `public/privacy.html`, `public/terms.html`, and `public/delete-account.html` with Mushaf Cream + Night Sanctuary dark-mode tokens, and added automated `!important` & sidebar-offset guards to `tests/themeContrast.test.ts`.
+
+## 2026-12-30 — Google Play Policy Account Deletion Hardening
+- **Re-Authentication Before Cloud Erasure & Full Subcollection Cleanup (`src/services/firebase.ts`, `src/utils/accountDeletionHelpers.ts`, `tests/accountDeletionHelpers.test.ts`)**:
+  - Added `reauthenticateCurrentUserWithGoogle()` supporting Web (`reauthenticateWithPopup`), Android/iOS Capacitor (`FirebaseAuthentication.signInWithGoogle` + `reauthenticateWithCredential`), and Desktop Tauri PKCE OAuth (`reauthenticateWithCredential`).
+  - Verified `lastSignInTime` freshness (`isRecentSignInFresh`, 4-minute guard) BEFORE deleting any Firestore documents so stale sessions or cancelled Google re-authentication never wipe cloud data while leaving Firebase Auth active.
+  - Added offline pre-check, user-owned `shared_schedules` cleanup via `collectDeletableScheduleIds()`, and chunked `writeBatch` deletion (`chunkItems`, <= 400 ops) across `/users/{uid}` and all 7 deletable subcollections.
+- **`AppContext` Lifecycle & Optional Device Data Wipe (`src/context/AppContext.tsx`, `src/services/localStateStorage.ts`, `src/components/settings/SettingsAccountPanel.tsx`, `src/App.tsx`, `src/utils/navigationRoutes.ts`)**:
+  - Added `deleteAccount()` in `AppContext` to cancel pending sync timers, clean up local FCM push tokens, reset sync caches/pagination, and optionally clear local storage (`clearLocalUserAppState()`, `clearLocalHealthVault()`, and session AI Scholar messages).
+  - Wired `/?tab=settings&action=delete-account` (and legacy `?tab=delete-account` / `nimat://delete-account`) deep links for both signed-in and Guest users, added an inline Google Play **Account Deletion Policy & Guide** link in Account & Settings, and replaced raw `<a>` links in `SettingsAccountPanel` with `<LinkButton>`.
+- **Web Deletion Portal Alignment (`public/delete-account.html`)**:
+  - Matched Option 1 to **Delete Account & Cloud Data**, added a **Sign In & Delete Account Online** button linking to `/?tab=settings&action=delete-account`, and stated an explicit **up to 30 days** retention window for non-identifying `aiUsage` quota logs alongside the 7-business-day email request option.
+
 ## 2026-12-29 — CodeQL Security Fixes (PR #21)
 - **SSRF & Biased RNG (`server/tvPairing.ts`)**: Added `buildSafeFirestoreDocUrl()` allowlist/segment validation and `origin === 'https://firestore.googleapis.com'` check across `iamGetDoc`/`iamSetDoc`/`iamDeleteDoc` (resolving 3 critical SSRF alerts), and switched pairing code generation to `crypto.randomInt`.
 - **Rate Limiting (`server/middleware/security.ts`, `server.ts`, `server/routes/healthAndAdmin.ts`, `server/tvPairing.ts`)**: Adopted `express-rate-limit` (`scholarRateLimiter`, `adminApiRateLimiter`, `tvApiRateLimiter`, `spaFallbackRateLimiter`) across API and SPA fallback routes.

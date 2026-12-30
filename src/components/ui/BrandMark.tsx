@@ -16,8 +16,8 @@ export interface BrandMarkProps {
  */
 export const BrandMark: React.FC<BrandMarkProps> = ({
   className = 'w-9 h-9',
-  accentColor = 'var(--ds-accent, #125B43)',
-  goldColor = 'var(--ds-gold, #96681B)',
+  accentColor = 'var(--ds-accent)',
+  goldColor = 'var(--ds-gold)',
 }) => (
   <svg
     viewBox="0 0 512 512"
@@ -69,23 +69,23 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
       {/* Secondary curved page-rim bevel (soft gold-emerald highlight) */}
       <path
         d="M 122 248 C 170 240 216 258 256 300 L 256 310 C 216 270 172 254 126 260 Z"
-        fill={`color-mix(in srgb, ${goldColor} 62%, #FAF5E8)`}
+        fill={`color-mix(in srgb, ${goldColor} 62%, var(--ds-brand-vellum))`}
       />
       <path
         d="M 390 248 C 342 240 296 258 256 300 L 256 310 C 296 270 340 254 386 260 Z"
-        fill={`color-mix(in srgb, ${goldColor} 48%, #FAF5E8)`}
+        fill={`color-mix(in srgb, ${goldColor} 48%, var(--ds-brand-vellum))`}
       />
 
       {/* Left open page — illuminated brighter jade-mint */}
       <path
         d="M 256 196 C 232 166 208 156 184 158 C 158 186 138 216 122 248 C 172 238 218 258 256 300 Z"
-        fill={`color-mix(in srgb, ${accentColor} 40%, #CBEBE0)`}
+        fill={`color-mix(in srgb, ${accentColor} 40%, var(--ds-brand-page-light))`}
       />
 
       {/* Right open page — shaded deeper sanctuary jade */}
       <path
         d="M 256 196 C 280 166 304 156 328 158 C 354 186 374 216 390 248 C 340 238 294 258 256 300 Z"
-        fill={`color-mix(in srgb, ${accentColor} 68%, #9DD9C4)`}
+        fill={`color-mix(in srgb, ${accentColor} 68%, var(--ds-brand-page-mid))`}
       />
 
       {/* Crisp center spine crease */}

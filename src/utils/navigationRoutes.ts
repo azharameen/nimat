@@ -187,6 +187,9 @@ export function resolveLegacyRoute(
   if (rawNormalized === 'stats' || rawNormalized === 'insights') {
     return { tab: 'hub', pillar: 'hub', hubGroup: 'library', hubTab: 'stats' };
   }
+  if (rawNormalized === 'delete-account' || rawNormalized === 'delete_account') {
+    return { tab: 'settings', pillar: 'settings' };
+  }
   const rawTab = rawNormalized === 'account' ? 'settings' : rawNormalized;
   if (!VALID_APP_TABS.has(rawTab)) return null;
   const section = (sectionParam ?? '').trim().toLowerCase();
@@ -531,6 +534,7 @@ export function buildUrlForAppTab(
   params.delete('pairCode');
   params.delete('sessionId');
   params.delete('markPrayed');
+  params.delete('action');
   if (tab === 'home') {
     params.delete('tab');
     params.delete('section');

@@ -46,9 +46,11 @@ export const ThemePickerPopover: React.FC<ThemePickerPopoverProps> = ({
       subtitle="8 glare-free color palettes"
       placement={placement === 'right-bottom' ? 'right-bottom' : 'auto'}
       minWidth={316}
+      surface="surface"
+      scrollable
       maxWidthClass="w-[316px] sm:w-[332px] max-w-[calc(100vw-24px)]"
       maxHeightCap={560}
-      className="!overflow-y-auto !rounded-[var(--ds-radius-card)] !bg-surface !shadow-2xl p-3.5 space-y-3 text-ink"
+      className="p-3.5 space-y-3 text-ink"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
@@ -64,9 +66,10 @@ export const ThemePickerPopover: React.FC<ThemePickerPopoverProps> = ({
           </div>
         </div>
         <IconButton
+          size="sm"
           aria-label="Close theme popover"
           onClick={onClose}
-          className="shrink-0 !w-7 !h-7 !min-w-[28px] !min-h-[28px]"
+          className="shrink-0"
         >
           <X className="w-4 h-4" />
         </IconButton>
@@ -115,7 +118,7 @@ export const ThemePickerPopover: React.FC<ThemePickerPopoverProps> = ({
             variant="ghost"
             size="sm"
             onClick={onToggleTheme}
-            className="text-accent hover:underline font-semibold !px-2 !min-h-[32px]"
+            className="text-accent hover:underline font-semibold"
           >
             <span>Next ({THEME_SHORT_LABEL[getNextTheme(currentTheme).id]})</span>
             <CaretRight className="w-3 h-3" weight="bold" />

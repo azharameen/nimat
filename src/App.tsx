@@ -13,7 +13,7 @@ import { MembershipPlanSheet } from './components/recitation/MembershipPlanSheet
 import { RecitationCoachSheet } from './components/recitation/RecitationCoachSheet';
 import { ShareCardSheet } from './components/ShareCardSheet';
 import { ShortcutsModal } from './components/ShortcutsModal';
-import { Button, ScrollToTopButton, Shimmer, ToastViewport } from './components/ui';
+import { Button, ScrollToTopButton, Shimmer, SurfaceCard, ToastViewport } from './components/ui';
 import { TAB_TITLES } from './components/navigation/navConfig';
 import { AppProvider, useApp, type LearnSubTab, type WorshipSubTab } from './context/AppContext';
 import { ChromeProvider, useChrome } from './context/ChromeContext';
@@ -38,6 +38,10 @@ import { computeDailyPrayerSchedule, resolveLocationTimeZone } from './services/
 import { parsePlatformVersionPolicy } from './services/remoteConfigService';
 import { pushPrayerScheduleToWatch, subscribeWatchTasbeehUpdates } from './services/watchBridge';
 import type { AppTab } from './types/app';
+import {
+  isAccountDeletionIntentUrl,
+  setPendingDeleteAccountIntent,
+} from './utils/accountDeletionHelpers';
 import {
   buildUrlForAppTab,
   popNavigationHistory,
@@ -176,7 +180,12 @@ const SanctuaryRouter: React.FC = () => {
       }
       showToast({ title: `${markPrayer.toUpperCase()} marked completed`, variant: 'success' });
     }
+    const wantsAccountDeletion = isAccountDeletionIntentUrl(window.location.search);
+    if (wantsAccountDeletion) {
+      setPendingDeleteAccountIntent();
+    }
     const resolved = resolveLegacyRoute(params.get('tab'), params.get('section'));
+    const nextResolvedTab = resolved?.tab ?? (wantsAccountDeletion ? 'settings' : null);
     if (resolved) {
       if (resolved.worshipTab) {
         setPendingWorshipTarget({
@@ -196,29 +205,32 @@ const SanctuaryRouter: React.FC = () => {
         setHubSubSection(resolved.hubTab);
         setPendingHubTab(resolved.hubTab);
       }
-      navHistoryRef.current = resolved.tab === 'home' ? ['home'] : ['home', resolved.tab];
+    }
+    if (nextResolvedTab) {
+      navHistoryRef.current = nextResolvedTab === 'home' ? ['home'] : ['home', nextResolvedTab];
       setBackTargetTab('home');
       skipNextHistoryPushRef.current = true;
-      setActiveTab(resolved.tab);
+      setActiveTab(nextResolvedTab);
     }
 
-    if ((resolved || markPrayer || pairCode) && window.history?.replaceState) {
+    if ((nextResolvedTab || markPrayer || pairCode || wantsAccountDeletion) && window.history?.replaceState) {
       const rawSection = params.get('section');
       const activeSection =
         resolved?.hubTab && resolved.hubTab !== 'overview'
           ? resolved.hubTab
-          : resolved?.tab === 'settings' && rawSection && rawSection !== 'overview'
+          : nextResolvedTab === 'settings' && rawSection && rawSection !== 'overview'
             ? rawSection
             : undefined;
+      const targetTabForUrl = nextResolvedTab ?? activeTabRef.current;
       const cleanUrl = buildUrlForAppTab(
         window.location.pathname,
         window.location.search,
         window.location.hash,
-        resolved ? resolved.tab : activeTabRef.current,
+        targetTabForUrl,
         activeSection,
       );
       window.history.replaceState(
-        { tab: resolved ? resolved.tab : activeTabRef.current, section: activeSection },
+        { tab: targetTabForUrl, section: activeSection },
         document.title,
         cleanUrl,
       );
@@ -358,6 +370,15 @@ const SanctuaryRouter: React.FC = () => {
             toggleSalahPrayer(markPrayer);
           }
           showToast({ title: `${markPrayer.toUpperCase()} marked completed`, variant: 'success' });
+        }
+        if (
+          isAccountDeletionIntentUrl(parsed.search) ||
+          parsed.hostname === 'delete-account' ||
+          parsed.pathname.includes('delete-account')
+        ) {
+          setPendingDeleteAccountIntent();
+          setActiveTab('settings');
+          return;
         }
         const resolved = resolveLegacyRoute(
           parsed.searchParams.get('tab'),
@@ -660,26 +681,26 @@ const SanctuaryRouter: React.FC = () => {
   const bottomChromeClass =
     hasFloatingReaderBar && hasBottomDock
       ? chromeHidden
-        ? 'bottom-[152px] md:bottom-[136px]'
-        : 'bottom-[200px] md:bottom-[136px]'
+        ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+144px)] md:bottom-[136px]'
+        : 'bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom,0px)+144px)] md:bottom-[136px]'
       : hasFloatingReaderBar
         ? chromeHidden
-          ? 'bottom-[74px] md:bottom-[74px]'
-          : 'bottom-[calc(var(--mobile-nav-h)+68px)] md:bottom-[74px]'
+          ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+68px)] md:bottom-[74px]'
+          : 'bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom,0px)+68px)] md:bottom-[74px]'
         : hasBottomDock
           ? chromeHidden
-            ? 'bottom-[88px] md:bottom-[90px]'
-            : 'bottom-[calc(var(--mobile-nav-h)+78px)] md:bottom-[90px]'
+            ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] md:bottom-[90px]'
+            : 'bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom,0px)+78px)] md:bottom-[90px]'
           : chromeHidden
-            ? 'bottom-5 md:bottom-6'
-            : 'bottom-20 md:bottom-6';
+            ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+16px)] md:bottom-6'
+            : 'bottom-[calc(var(--mobile-nav-h)+env(safe-area-inset-bottom,0px)+16px)] md:bottom-6';
 
   const isFullHeightView = activeTab === 'scholar';
 
   if (config.maintenanceMode && !bypassMaintenance) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-canvas p-6">
-        <div className="max-w-md w-full rounded-2xl bg-surface border border-hairline p-7 sm:p-8 text-center">
+        <SurfaceCard padding="lg" className="max-w-md w-full text-center">
           <p className="text-xs font-medium text-accent">Scheduled Maintenance</p>
           <h1 className="mt-2 type-heading font-semibold text-ink">
             Nimat - Live with Islam
@@ -705,7 +726,7 @@ const SanctuaryRouter: React.FC = () => {
               Check Availability
             </Button>
           </div>
-        </div>
+        </SurfaceCard>
       </div>
     );
   }

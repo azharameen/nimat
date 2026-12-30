@@ -103,7 +103,7 @@ const SwipeableHifzCard: React.FC<{
       <m.div
         aria-hidden="true"
         style={{ opacity: leftBadgeOpacity }}
-        className="pointer-events-none absolute top-3 right-3 z-[var(--ds-z-bar)] px-3 py-1 rounded-[var(--ds-radius-control)] bg-danger text-accent-ink text-xs font-semibold shadow-md"
+        className="pointer-events-none absolute top-3 right-3 z-[var(--ds-z-bar)] px-3 py-1 rounded-[var(--ds-radius-control)] bg-danger text-danger-ink text-xs font-semibold shadow-md"
       >
         ← Again · 10 min
       </m.div>

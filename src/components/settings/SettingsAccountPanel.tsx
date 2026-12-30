@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   DeviceMobile,
@@ -15,19 +15,22 @@ import {
 import { useApp } from '../../context/AppContext';
 import { getThemeDefinition } from '../../data/themes';
 import { useEntitlements } from '../../hooks/useEntitlements';
-import { deleteCurrentUserAccountData } from '../../services/firebase';
 import {
   loadLocalHealthVault,
   subscribeLocalHealthVault,
 } from '../../services/localHealthVault';
+import { consumePendingDeleteAccountIntent } from '../../utils/accountDeletionHelpers';
 import { sanitizePersonalProfile } from '../../utils/syncStateSanitizers';
 import { SignInBenefitsCard } from '../recitation/SignInBenefitsCard';
 import {
+  AlertBanner,
   Avatar,
   BottomSheet,
   Button,
+  Checkbox,
   CopyButton,
   InteractiveRow,
+  LinkButton,
   RowList,
   SectionHeading,
   SettingToggleRow,
@@ -52,9 +55,11 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
   const {
     state,
     user,
+    authReady,
     syncStatus,
     isSuperAdmin,
     signIn,
+    deleteAccount,
     updatePreferences,
     showToast,
     setActiveTab,
@@ -85,22 +90,82 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
     () => loadLocalHealthVault().connectedProvider,
   );
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
+  const [guestDeleteSheetOpen, setGuestDeleteSheetOpen] = useState(false);
+  const [clearLocalData, setClearLocalData] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [requiresReauthRetry, setRequiresReauthRetry] = useState(false);
+  const pendingIntentAfterSignInRef = useRef(false);
+
   useEffect(() => {
     return subscribeLocalHealthVault(() => {
       setHealthProvider(loadLocalHealthVault().connectedProvider);
     });
   }, []);
 
+  useEffect(() => {
+    if (!authReady) return;
+    if (consumePendingDeleteAccountIntent()) {
+      if (user) {
+        setDeleteError(null);
+        setRequiresReauthRetry(false);
+        setDeleteSheetOpen(true);
+      } else {
+        pendingIntentAfterSignInRef.current = true;
+        setGuestDeleteSheetOpen(true);
+      }
+      return;
+    }
+
+    if (user && pendingIntentAfterSignInRef.current) {
+      pendingIntentAfterSignInRef.current = false;
+      setGuestDeleteSheetOpen(false);
+      setDeleteError(null);
+      setRequiresReauthRetry(false);
+      setDeleteSheetOpen(true);
+    }
+  }, [authReady, user]);
+
+  const closeDeleteSheet = () => {
+    if (isDeletingAccount) return;
+    setDeleteSheetOpen(false);
+    setDeleteError(null);
+    setRequiresReauthRetry(false);
+    setClearLocalData(false);
+  };
+
+  const closeGuestDeleteSheet = () => {
+    pendingIntentAfterSignInRef.current = false;
+    setGuestDeleteSheetOpen(false);
+  };
+
   const handleConfirmDeleteAccount = async () => {
     setIsDeletingAccount(true);
-    const result = await deleteCurrentUserAccountData();
+    setDeleteError(null);
+    const result = await deleteAccount({
+      clearLocalData,
+      forceReauth: requiresReauthRetry,
+    });
     setIsDeletingAccount(false);
+
     if (result.ok) {
+      const clearedLocal = clearLocalData;
       setDeleteSheetOpen(false);
-      showToast('Your cloud account and synced data have been permanently deleted.');
+      setClearLocalData(false);
+      setRequiresReauthRetry(false);
+      showToast({
+        title: 'Account permanently deleted',
+        description: clearedLocal
+          ? 'Your Firebase account, cloud sync, and local device data have been permanently deleted.'
+          : 'Your Firebase account and synced cloud data have been deleted. Your local offline library remains on this device.',
+        variant: 'success',
+        durationMs: 6000,
+      });
     } else {
-      showToast(result.errorMessage || 'Could not delete account. Please try again.');
+      setRequiresReauthRetry(Boolean(result.requiresRecentLogin));
+      setDeleteError(
+        result.errorMessage || 'Could not delete your account right now. Please try again.',
+      );
     }
   };
   const healthProviderLabel =
@@ -317,30 +382,33 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
               showToast(nextOptOut ? 'Diagnostics turned off' : 'Diagnostics enabled');
             }}
           />
-          <a
+          <InteractiveRow
             href="/privacy.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-3 min-h-[44px] px-4 py-3 text-left text-sm text-ink hover:bg-subtle/60 transition-colors border-t border-hairline"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <FileText className="w-4 h-4 text-accent shrink-0" weight="duotone" />
-              <span className="font-medium truncate">Privacy Policy</span>
-            </span>
-            <span className="type-micro text-ink-muted shrink-0">View</span>
-          </a>
-          <a
+            external
+            variant="flush"
+            leading={<FileText className="w-4 h-4 text-accent" weight="duotone" />}
+            title="Privacy Policy"
+            trailing={<span className="type-micro text-ink-muted">View</span>}
+            showChevron
+          />
+          <InteractiveRow
             href="/terms.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-3 min-h-[44px] px-4 py-3 text-left text-sm text-ink hover:bg-subtle/60 transition-colors border-t border-hairline"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <FileText className="w-4 h-4 text-accent shrink-0" weight="duotone" />
-              <span className="font-medium truncate">Terms of Service</span>
-            </span>
-            <span className="type-micro text-ink-muted shrink-0">View</span>
-          </a>
+            external
+            variant="flush"
+            leading={<FileText className="w-4 h-4 text-accent" weight="duotone" />}
+            title="Terms of Service"
+            trailing={<span className="type-micro text-ink-muted">View</span>}
+            showChevron
+          />
+          <InteractiveRow
+            href="/delete-account.html"
+            external
+            variant="flush"
+            leading={<Trash className="w-4 h-4 text-accent" weight="duotone" />}
+            title="Account Deletion Policy & Guide"
+            trailing={<span className="type-micro text-ink-muted">View</span>}
+            showChevron
+          />
           {user && (
             <InteractiveRow
               variant="flush"
@@ -348,7 +416,12 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
               title="Delete Account &amp; Cloud Data"
               subtitle="Permanently delete your synced account from Firebase"
               showChevron
-              onClick={() => setDeleteSheetOpen(true)}
+              onClick={() => {
+                setDeleteError(null);
+                setRequiresReauthRetry(false);
+                setClearLocalData(false);
+                setDeleteSheetOpen(true);
+              }}
             />
           )}
         </RowList>
@@ -356,9 +429,7 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
 
       <BottomSheet
         open={deleteSheetOpen}
-        onClose={() => {
-          if (!isDeletingAccount) setDeleteSheetOpen(false);
-        }}
+        onClose={closeDeleteSheet}
         title="Delete Account?"
         footer={
           <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end w-full">
@@ -366,7 +437,7 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
               variant="secondary"
               size="md"
               disabled={isDeletingAccount}
-              onClick={() => setDeleteSheetOpen(false)}
+              onClick={closeDeleteSheet}
             >
               Cancel
             </Button>
@@ -376,16 +447,68 @@ export const SettingsAccountPanel: React.FC<SettingsAccountPanelProps> = ({
               disabled={isDeletingAccount}
               onClick={() => void handleConfirmDeleteAccount()}
             >
-              {isDeletingAccount ? 'Deleting…' : 'Permanently Delete'}
+              {isDeletingAccount
+                ? 'Deleting…'
+                : requiresReauthRetry
+                  ? 'Verify Google Account & Delete'
+                  : 'Permanently Delete'}
             </Button>
           </div>
         }
       >
-        <p className="text-sm text-ink-muted leading-relaxed">
-          This permanently deletes your Firebase Authentication account and synced cloud data
-          (profile, bookmarks, Hifz cards, notes, Dhikr logs, push tokens, and linked devices).
-          Your local offline library stays on this device unless you clear app storage.
-        </p>
+        <div className="space-y-3.5">
+          {deleteError && (
+            <AlertBanner tone="danger" role="alert">
+              {deleteError}
+            </AlertBanner>
+          )}
+          <p className="text-sm text-ink-muted leading-relaxed">
+            This permanently deletes your Firebase Authentication account
+            {user?.email ? ` (${user.email})` : ''} and synced cloud data (profile, bookmarks, Hifz
+            cards, notes, Dhikr logs, push tokens, linked devices, and owned TV schedules). For
+            account security, Google may ask you to re-verify your sign-in before deletion starts.
+          </p>
+          <p className="type-micro text-ink-muted leading-relaxed">
+            Daily non-identifying AI quota counters (<code>aiUsage</code>) are retained for up to
+            30 days for abuse prevention and billing/quota integrity.
+          </p>
+          <Checkbox
+            variant="card"
+            checked={clearLocalData}
+            disabled={isDeletingAccount}
+            onChange={setClearLocalData}
+            label="Also erase local bookmarks, Hifz cards, notes &amp; health records on this device"
+            description="Leave unchecked to keep using Nimat offline in Guest Mode after deleting your cloud account."
+          />
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={guestDeleteSheetOpen}
+        onClose={closeGuestDeleteSheet}
+        title="Sign In to Delete Your Account"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end w-full">
+            <Button variant="secondary" size="md" onClick={closeGuestDeleteSheet}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="md" onClick={() => void signIn()}>
+              <SignIn className="w-4 h-4" />
+              <span>Sign In with Google</span>
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-ink-muted leading-relaxed">
+            You are currently in Guest Mode, so no Firebase account is signed in on this browser.
+            If you previously synced an account and want to permanently delete it, sign in with that
+            Google account to verify ownership and delete your cloud data immediately.
+          </p>
+          <LinkButton href="/delete-account.html" variant="inline" external showExternalIcon>
+            Read Account Deletion Policy &amp; Email Option
+          </LinkButton>
+        </div>
       </BottomSheet>
     </div>
   );

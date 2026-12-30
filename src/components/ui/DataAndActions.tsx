@@ -211,8 +211,25 @@ export const CardHeader: React.FC<CardHeaderProps> = ({
 );
 
 /* ============================================================================
-   InteractiveRow — Consistent Accessible Tappable Row Pattern
+   InteractiveRow — Consistent Accessible Tappable Row / Link Pattern
    ============================================================================ */
+function sanitizeRowHref(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '#';
+  if ((trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('#')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '#';
+  }
+  return '#';
+}
+
 export interface InteractiveRowProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> {
   leading?: React.ReactNode;
@@ -221,6 +238,11 @@ export interface InteractiveRowProps
   trailing?: React.ReactNode;
   showChevron?: boolean;
   variant?: 'card' | 'flush';
+  /** When provided, renders an accessible anchor element with safe href validation */
+  href?: string;
+  external?: boolean;
+  target?: string;
+  rel?: string;
 }
 
 export const InteractiveRow: React.FC<InteractiveRowProps> = ({
@@ -230,36 +252,61 @@ export const InteractiveRow: React.FC<InteractiveRowProps> = ({
   trailing,
   showChevron = false,
   variant = 'card',
+  href,
+  external = true,
+  target,
+  rel,
   className = '',
   type = 'button',
   ...rest
-}) => (
-  <button
-    type={type}
-    className={`w-full min-w-0 min-h-[var(--ds-row-h)] flex items-center gap-3 text-left transition-all duration-150 disabled:opacity-45 disabled:pointer-events-none group ${
-      variant === 'flush'
-        ? 'px-3.5 sm:px-4 py-[var(--ds-row-py)] bg-transparent hover:bg-subtle/55 active:opacity-85'
-        : 'px-3.5 sm:px-4 py-[var(--ds-row-py)] rounded-[var(--ds-radius-control)] border border-hairline bg-surface hover:bg-subtle/60 hover:border-hairline-strong active:scale-[0.99]'
-    } ${className}`}
-    {...rest}
-  >
-    {leading && <span className="shrink-0 flex items-center justify-center">{leading}</span>}
-    <span className="flex-1 min-w-0">
-      <span className="block text-sm sm:text-xs font-medium text-ink group-hover:text-accent transition-colors truncate">
-        {title}
-      </span>
-      {subtitle && (
-        <span className="block type-micro truncate mt-0.5">
-          {subtitle}
+}) => {
+  const rowClassName = `w-full min-w-0 min-h-[var(--ds-row-h)] flex items-center gap-3 text-left transition-all duration-150 disabled:opacity-45 disabled:pointer-events-none group ${
+    variant === 'flush'
+      ? 'px-3.5 sm:px-4 py-[var(--ds-row-py)] bg-transparent hover:bg-subtle/55 active:opacity-85'
+      : 'px-3.5 sm:px-4 py-[var(--ds-row-py)] rounded-[var(--ds-radius-control)] border border-hairline bg-surface hover:bg-subtle/60 hover:border-hairline-strong active:scale-[0.99]'
+  } ${className}`;
+
+  const content = (
+    <>
+      {leading && <span className="shrink-0 flex items-center justify-center">{leading}</span>}
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm sm:text-xs font-medium text-ink group-hover:text-accent transition-colors truncate">
+          {title}
         </span>
+        {subtitle && (
+          <span className="block type-micro truncate mt-0.5">
+            {subtitle}
+          </span>
+        )}
+      </span>
+      {trailing && <span className="shrink-0 text-xs text-ink-muted tabular-nums">{trailing}</span>}
+      {showChevron && (
+        <CaretRight
+          className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent transition-colors"
+          aria-hidden="true"
+        />
       )}
-    </span>
-    {trailing && <span className="shrink-0 text-xs text-ink-muted tabular-nums">{trailing}</span>}
-    {showChevron && (
-      <CaretRight
-        className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-accent transition-colors"
-        aria-hidden="true"
-      />
-    )}
-  </button>
-);
+    </>
+  );
+
+  if (href) {
+    const safeHref = sanitizeRowHref(href);
+    const externalProps = external
+      ? {
+          target: target ?? '_blank',
+          rel: rel ?? 'noopener noreferrer',
+        }
+      : { target, rel };
+    return (
+      <a href={safeHref} {...externalProps} className={rowClassName}>
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <button type={type} className={rowClassName} {...rest}>
+      {content}
+    </button>
+  );
+};

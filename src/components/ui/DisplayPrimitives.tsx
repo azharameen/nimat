@@ -173,7 +173,7 @@ export const SkeletonLines: React.FC<SkeletonLinesProps> = ({
     {Array.from({ length: lines }).map((_, idx) => (
       <div
         key={idx}
-        className={`h-4 rounded bg-subtle animate-pulse ${
+        className={`h-4 rounded-[var(--ds-radius-inset)] bg-subtle ds-shimmer ${
           DEFAULT_SKELETON_WIDTHS[idx % DEFAULT_SKELETON_WIDTHS.length]
         }`}
       />

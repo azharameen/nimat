@@ -47,9 +47,10 @@ export const WordMeaningPopover: React.FC<{
             </p>
           </div>
           <IconButton
+            size="sm"
             aria-label="Close word details"
             onClick={onClose}
-            className="shrink-0 -mr-1 -mt-1 !w-7 !h-7 !min-w-[28px] !min-h-[28px]"
+            className="shrink-0 -mr-1 -mt-1"
           >
             <X className="w-3.5 h-3.5" />
           </IconButton>

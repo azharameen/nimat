@@ -23,6 +23,10 @@ export interface PopoverSurfaceProps {
   forcePopover?: boolean;
   /** Desktop positioning mode (default 'auto' flips vertically; 'right-bottom' anchors beside a rail/sidebar) */
   placement?: 'auto' | 'right-bottom';
+  /** Surface fill token on desktop popover */
+  surface?: 'elevated' | 'surface';
+  /** Whether the popover panel itself scrolls vertically */
+  scrollable?: boolean;
   /** Override ARIA role on desktop portal container (use 'none' when child owns role='menu') */
   role?: 'dialog' | 'none';
   children: React.ReactNode;
@@ -47,6 +51,8 @@ export const PopoverSurface: React.FC<PopoverSurfaceProps> = ({
   className = '',
   forcePopover = false,
   placement = 'auto',
+  surface = 'elevated',
+  scrollable = false,
   role = 'dialog',
   children,
 }) => {
@@ -144,7 +150,9 @@ export const PopoverSurface: React.FC<PopoverSurfaceProps> = ({
         maxHeight: position ? `${position.maxHeight}px` : `${maxHeightCap}px`,
         visibility: position ? 'visible' : 'hidden',
       }}
-      className={`z-[var(--ds-z-popover)] flex flex-col overflow-hidden rounded-[var(--ds-radius-overlay)] border border-hairline-strong bg-elevated shadow-xl animate-scale-in ${maxWidthClass} ${className}`}
+      className={`z-[var(--ds-z-popover)] flex flex-col rounded-[var(--ds-radius-overlay)] border border-hairline-strong ${
+        scrollable ? 'overflow-y-auto ds-scrollbar' : 'overflow-hidden'
+      } ${surface === 'surface' ? 'bg-surface shadow-2xl' : 'bg-elevated shadow-xl'} animate-scale-in ${maxWidthClass} ${className}`}
     >
       {children}
     </div>,

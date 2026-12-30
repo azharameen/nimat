@@ -10,23 +10,43 @@
     />
     <style>
       :root {
-        --bg: #f7efdb;
-        --surface: #fdf9ef;
-        --ink: #1e2421;
-        --ink-muted: #525d57;
-        --accent: #0f5c45;
-        --accent-soft: #e6f2ed;
-        --border: #dfd3b5;
+        --bg: #F7EFDB;
+        --surface: #FCF8ED;
+        --ink: #1B1914;
+        --ink-body: #2F2B22;
+        --ink-muted: #5D5648;
+        --accent: #125B43;
+        --accent-soft: color-mix(in srgb, #125B43 12%, transparent);
+        --border: rgba(27, 25, 20, 0.16);
+        --radius-card: 16px;
+        --radius-inset: 8px;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0B1210;
+          --surface: #131E1A;
+          --ink: #F3EFE6;
+          --ink-body: #DCD7CC;
+          --ink-muted: #A7B4AE;
+          --accent: #2FA67D;
+          --accent-soft: color-mix(in srgb, #2FA67D 14%, transparent);
+          --border: rgba(243, 239, 230, 0.16);
+        }
       }
       * {
         box-sizing: border-box;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
       body {
         margin: 0;
         padding: 2rem 1rem 4rem;
         background: var(--bg);
         color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         line-height: 1.65;
       }
       main {
@@ -34,7 +54,7 @@
         margin: 0 auto;
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 16px;
+        border-radius: var(--radius-card);
         padding: 2rem 1.5rem;
       }
       @media (min-width: 640px) {
@@ -75,7 +95,7 @@
       }
       p,
       li {
-        color: var(--ink);
+        color: var(--ink-body);
         font-size: 0.96rem;
       }
       ul {
@@ -88,7 +108,7 @@
         background: var(--accent-soft);
         border-left: 4px solid var(--accent);
         padding: 0.9rem 1.1rem;
-        border-radius: 8px;
+        border-radius: var(--radius-inset);
         margin: 1.25rem 0;
         font-size: 0.94rem;
       }

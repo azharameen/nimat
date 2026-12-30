@@ -927,10 +927,9 @@ export const RecitationCoachPanel: React.FC<RecitationCoachPanelProps> = ({
               {phase === 'recording' ? (
                 <>
                   <Button
-                    variant="primary"
+                    variant="danger"
                     size="md"
                     onClick={stopRecording}
-                    className="!bg-danger hover:opacity-92 !text-canvas"
                   >
                     <Stop className="w-4 h-4" weight="fill" />
                     <span>Finish &amp; Evaluate</span>

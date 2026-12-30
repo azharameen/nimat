@@ -217,6 +217,7 @@ export const CompactAudioDock: React.FC<{
             <Select
               aria-label="Quick switch reciter"
               sheetTitle="Audio Reciter"
+              surface="inverse"
               size="sm"
               align="end"
               value={reciter}
@@ -226,7 +227,6 @@ export const CompactAudioDock: React.FC<{
                 label: r.name,
                 description: r.style,
               }))}
-              className="!bg-canvas/10 !border-canvas/15 hover:!border-canvas/35 [&_span]:!text-canvas [&_svg]:!text-canvas/80"
             />
           </div>
 

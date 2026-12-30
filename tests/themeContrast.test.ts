@@ -94,6 +94,7 @@ const REQUIRED_COLOR_TOKENS = [
   '--ds-accent-ink',
   '--ds-gold',
   '--ds-danger',
+  '--ds-danger-ink',
   '--ds-warning',
   '--ds-success',
   '--ds-info',
@@ -131,6 +132,7 @@ test('all 8 themes meet WCAG AA contrast (>= 4.5:1) for core text, accent, and s
       { label: 'ink-muted on surface', fg: '--ds-ink-muted', bg: '--ds-surface', min: 4.5 },
       { label: 'accent-ink on accent', fg: '--ds-accent-ink', bg: '--ds-accent', min: 4.5 },
       { label: 'accent on surface', fg: '--ds-accent', bg: '--ds-surface', min: 4.5 },
+      { label: 'danger-ink on danger', fg: '--ds-danger-ink', bg: '--ds-danger', min: 4.5 },
       { label: 'success on surface', fg: '--ds-success', bg: '--ds-surface', min: 4.5 },
       { label: 'danger on surface', fg: '--ds-danger', bg: '--ds-surface', min: 4.5 },
       { label: 'info on surface', fg: '--ds-info', bg: '--ds-surface', min: 4.5 },
@@ -464,6 +466,44 @@ test('types/app.ts and Primitives.tsx act as clean re-export barrels covering al
       `src/components/ui/Primitives.tsx must re-export from './${mod}'`,
     );
   }
+});
+
+test('components do not introduce Tailwind !important utility hacks or hardcoded sidebar pixel offsets', () => {
+  const componentsDir = path.resolve(process.cwd(), 'src/components');
+  const twImportantRe =
+    /(?:^|[\s`"'{])!(?:min|max|w|h|p|px|py|pt|pb|pl|pr|m|mx|my|bg|text|border|rounded|overflow|shadow|font|flex|grid|items|justify|gap|leading|tracking|ring|opacity|space|divide|sr|not|inline|block|hidden)[a-zA-Z0-9_:/[\]().,-]*|\b[a-z]+(?:-[a-z0-9[\]().,/]+)+!(?=[\s`"'}])/;
+  const hardcodedSidebarOffsetRe = /\bmd:left-\[\d+px\]|\blg:left-\[\d+px\]/;
+  const offenders: string[] = [];
+
+  function walk(dir: string): void {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.name.endsWith('.tsx') || entry.name.endsWith('.ts')) {
+        const lines = fs.readFileSync(fullPath, 'utf8').split(/\r?\n/);
+        lines.forEach((line, idx) => {
+          const impMatch = twImportantRe.exec(line);
+          if (impMatch) {
+            const token = impMatch[0].trim();
+            if (token.includes('-') && !token.startsWith('!is') && !token.startsWith('!has')) {
+              offenders.push(`${path.relative(process.cwd(), fullPath)}:${idx + 1} important hack (${token}) -> ${line.trim()}`);
+            }
+          }
+          if (hardcodedSidebarOffsetRe.test(line)) {
+            offenders.push(`${path.relative(process.cwd(), fullPath)}:${idx + 1} hardcoded sidebar pixel offset -> ${line.trim()}`);
+          }
+        });
+      }
+    }
+  }
+
+  walk(componentsDir);
+  assert.equal(
+    offenders.length,
+    0,
+    `Design system cascade / layout offset anti-patterns found:\n${offenders.join('\n')}`,
+  );
 });
 
 

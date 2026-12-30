@@ -147,17 +147,13 @@ export const SubscriptionAddonBuilder: React.FC<SubscriptionAddonBuilderProps> =
               )}
 
               <Button
-                variant={isSelectedInBuilder ? 'secondary' : 'ghost'}
+                variant={isSelectedInBuilder ? 'accent-subtle' : 'secondary'}
                 size="sm"
                 fullWidth
                 disabled={!pack.enabled}
                 onClick={() => onToggleBuilderAddon(pack.id)}
                 aria-pressed={isSelectedInBuilder}
-                className={
-                  isSelectedInBuilder
-                    ? '!bg-accent-soft/80 !border-accent !text-accent font-semibold'
-                    : '!border !border-hairline-strong !bg-canvas'
-                }
+                className={isSelectedInBuilder ? 'font-semibold' : ''}
               >
                 <Check
                   className={`w-3.5 h-3.5 ${isSelectedInBuilder ? 'text-accent' : 'text-ink-muted'}`}
