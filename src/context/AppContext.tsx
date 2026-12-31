@@ -74,12 +74,12 @@ import { isWithinMaghribToFajr } from '../services/prayerService';
 import { THEME_MAP, isDarkTheme } from '../data/themes';
 import type { ReviewQuality } from '../services/sm2';
 import {
+  fetchTodayAiUsage,
+  fetchUserEntitlement,
   getAdminPreviewAsFree,
   getUtcDateKey,
   isVerifiedSuperAdminUser,
   setAdminPreviewAsFreeStorage,
-  subscribeTodayAiUsage,
-  subscribeUserEntitlement,
 } from '../services/entitlementService';
 import type {
   AiDailyUsageRecord,
@@ -627,9 +627,10 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }
   }, [authReady, isSuperAdmin, adminPreviewAsFree, setAdminPreviewAsFree]);
 
-  // Subscribe to authoritative Firestore entitlement and UTC AI daily usage when signed in
+  // Fetch authoritative Firestore entitlement and UTC AI daily usage without persistent watch streams
+  const activeUserUid = user?.uid ?? null;
   useEffect(() => {
-    if (!authReady || !user) {
+    if (!authReady || !activeUserUid) {
       setUserEntitlement(null);
       setTodayAiUsage({
         dateKey: getUtcDateKey(),
@@ -640,28 +641,63 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       return;
     }
 
-    const unsubEntitlement = subscribeUserEntitlement(user.uid, (record) => {
-      setUserEntitlement(record);
-    });
-    const unsubUsage = subscribeTodayAiUsage(user.uid, (usage) => {
-      setTodayAiUsage((prev) => {
-        if (prev.dateKey === usage.dateKey) {
-          return {
-            dateKey: usage.dateKey,
-            recitationCount: Math.max(prev.recitationCount, usage.recitationCount),
-            voiceCount: Math.max(prev.voiceCount, usage.voiceCount),
-            scholarCount: Math.max(prev.scholarCount, usage.scholarCount),
-          };
+    let active = true;
+    const refreshAccountAccess = () => {
+      if (!active || isFirestoreDegraded()) return;
+      void fetchUserEntitlement(activeUserUid).then((record) => {
+        if (active) {
+          setUserEntitlement(record);
         }
-        return usage;
       });
-    });
+      void fetchTodayAiUsage(activeUserUid).then((usage) => {
+        if (!active) return;
+        setTodayAiUsage((prev) => {
+          if (prev.dateKey === usage.dateKey) {
+            return {
+              dateKey: usage.dateKey,
+              recitationCount: Math.max(prev.recitationCount, usage.recitationCount),
+              voiceCount: Math.max(prev.voiceCount, usage.voiceCount),
+              scholarCount: Math.max(prev.scholarCount, usage.scholarCount),
+            };
+          }
+          return usage;
+        });
+      });
+    };
+
+    refreshAccountAccess();
+
+    if (typeof window === 'undefined') {
+      return () => {
+        active = false;
+      };
+    }
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshAccountAccess();
+      }
+    };
+
+    window.addEventListener('focus', refreshAccountAccess);
+    window.addEventListener('online', refreshAccountAccess);
+    window.addEventListener('noor:remote-config-updated', refreshAccountAccess);
+    window.addEventListener('noor:entitlements-updated', refreshAccountAccess);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
-      unsubEntitlement();
-      unsubUsage();
+      active = false;
+      window.removeEventListener('focus', refreshAccountAccess);
+      window.removeEventListener('online', refreshAccountAccess);
+      window.removeEventListener('noor:remote-config-updated', refreshAccountAccess);
+      window.removeEventListener('noor:entitlements-updated', refreshAccountAccess);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
-  }, [authReady, user]);
+  }, [authReady, activeUserUid]);
 
   const syncServerAiUsage = useCallback((usage?: Partial<AiDailyUsageRecord> | null) => {
     if (!usage) return;

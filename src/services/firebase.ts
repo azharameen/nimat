@@ -135,6 +135,8 @@ export enum OperationType {
   WRITE = 'write',
 }
 
+export type FirestoreDiagnostics = Record<string, string | number | boolean | null>;
+
 export interface FirestoreErrorInfo {
   error: string;
   operationType: OperationType;
@@ -150,12 +152,14 @@ export interface FirestoreErrorInfo {
       email?: string | null;
     }>;
   };
+  diagnostics?: FirestoreDiagnostics;
 }
 
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null,
+  diagnostics?: FirestoreDiagnostics,
 ): never {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
@@ -173,6 +177,7 @@ export function handleFirestoreError(
     },
     operationType,
     path,
+    ...(diagnostics ? { diagnostics } : {}),
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
@@ -181,7 +186,13 @@ export function handleFirestoreError(
 let firestoreDegraded = false;
 
 export function isInternalAssertionFirestoreError(error: unknown): boolean {
-  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message?: unknown }).message ?? '')
+        : String(error ?? '');
+  const msg = raw.toLowerCase();
   return (
     msg.includes('internal assertion failed') ||
     msg.includes('unexpected state (id: ca9)') ||

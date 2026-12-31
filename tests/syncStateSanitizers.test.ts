@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildUserProfileWriteDiagnostics,
   DEFAULT_PERSONAL_PROFILE,
   DEFAULT_QADA_COUNTS,
+  evaluateTokenEmailClaimMatch,
   PERSONAL_PROFILE_NAME_MAX_LEN,
   parseTimeOfDayMinutes,
   sanitizeBillingCycle,
   sanitizeBookmarkFolders,
   sanitizeDailySalahLogs,
+  sanitizeExactPositiveNumber,
   sanitizeFardDutiesAlerts,
   sanitizeFastingLog,
   sanitizeGoalUnit,
@@ -24,6 +27,7 @@ import {
   sanitizePrayerSoundMode,
   sanitizePreferredName,
   sanitizeQadaCounts,
+  sanitizeReadingProgressForSync,
   sanitizeRecitationLanguage,
   sanitizeRecitationMistakeLog,
   sanitizeRecitationPace,
@@ -34,8 +38,10 @@ import {
   sanitizeTimeOfDayHHMM,
   sanitizeTimestampMs,
   sanitizeTranslationIds,
+  sanitizeUserPreferencesForSync,
   toSafeFirestoreId,
 } from '../src/utils/syncStateSanitizers.ts';
+import { createDefaultState } from '../src/services/localStateStorage.ts';
 
 test('syncStateSanitizers: scalar enum and numeric sanitizers enforce fallbacks and bounds', () => {
   assert.equal(sanitizeTheme('sepia'), 'sepia');
@@ -230,3 +236,89 @@ test('syncStateSanitizers: personalProfile sanitizes name, 24h HH:mm times, and 
   );
 });
 
+test('syncStateSanitizers: sync payloads stay within firestore.rules key caps and preserve exact trial timestamps', () => {
+  assert.equal(sanitizeExactPositiveNumber(1735500000000.25, 0), 1735500000000.25);
+  assert.equal(sanitizeExactPositiveNumber(-10, 0), 0);
+
+  const defaults = createDefaultState();
+  const cleanPrefs = sanitizeUserPreferencesForSync({
+    ...defaults.preferences,
+    membershipTier: 'premium',
+    membershipStatus: 'trial',
+    membershipTrialStartedAt: 1735500000000.25,
+    membershipTrialEndsAt: 1735500000000.25 + 7 * 24 * 60 * 60 * 1000,
+  });
+  const cleanProgress = sanitizeReadingProgressForSync(defaults.progress);
+
+  assert.ok(Object.keys(cleanPrefs).length <= 70);
+  assert.ok(Object.keys(cleanProgress).length <= 40);
+  assert.equal(cleanPrefs.membershipTrialStartedAt, 1735500000000.25);
+  assert.equal(cleanPrefs.membershipStatus, 'trial');
+  assert.equal(Object.keys(cleanPrefs.personalProfile ?? {}).length, 11);
+});
+
+test('syncStateSanitizers: evaluateTokenEmailClaimMatch and non-PII write diagnostics detect rule mismatches', () => {
+  const unavailable = evaluateTokenEmailClaimMatch('user@example.com', null);
+  assert.deepEqual(unavailable, {
+    tokenEmailVerified: null,
+    tokenHasEmail: null,
+    tokenEmailMatchesCurrent: null,
+    shouldOmitEmailOnWrite: false,
+  });
+
+  const matching = evaluateTokenEmailClaimMatch('User@Example.com', {
+    email_verified: true,
+    email: 'user@example.com',
+  });
+  assert.equal(matching.tokenEmailVerified, true);
+  assert.equal(matching.tokenEmailMatchesCurrent, true);
+  assert.equal(matching.shouldOmitEmailOnWrite, false);
+
+  const missingClaim = evaluateTokenEmailClaimMatch('user@example.com', {
+    email_verified: false,
+  });
+  assert.equal(missingClaim.tokenEmailVerified, false);
+  assert.equal(missingClaim.tokenHasEmail, false);
+  assert.equal(missingClaim.shouldOmitEmailOnWrite, true);
+
+  const diag = buildUserProfileWriteDiagnostics({
+    stage: 'merge_update_single',
+    uid: 'uid_123',
+    errorCode: 'permission-denied',
+    idTokenRefreshed: true,
+    tokenEval: matching,
+    currentUserEmail: 'secret.person@example.com',
+    docExisted: true,
+    rawExisting: {
+      uid: 'legacy_uid',
+      email: 'secret.person@example.com',
+      createdAt: 1700000000000,
+      preferences: {
+        membershipTrialStartedAt: 1735500000000,
+        membershipTrialEndsAt: 1735500000000 + 86_400_000,
+      },
+    },
+    staleKeys: ['legacy.dotted'],
+    profileFields: {
+      displayName: 'Private Name',
+      photoURL: '',
+      email: 'secret.person@example.com',
+      preferences: {
+        membershipTrialStartedAt: 1735500000000,
+        membershipTrialEndsAt: 1735500000000 + 86_400_000,
+        personalProfile: { preferredName: 'Private Name' },
+      },
+      progress: {},
+    },
+  });
+
+  const serialized = JSON.stringify(diag);
+  assert.equal(serialized.includes('secret.person@example.com'), false);
+  assert.equal(serialized.includes('Private Name'), false);
+  assert.equal(diag.existingUidStatus, 'mismatch');
+  assert.equal(diag.existingCreatedAtIsTs, false);
+  assert.equal(diag.hasSpecialStaleKey, true);
+  assert.equal(diag.existingTrialStartPositive, true);
+  assert.equal(diag.existingTrialEndValid, true);
+  assert.equal(diag.incomingTrialMatchesExisting, true);
+});

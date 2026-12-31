@@ -17,6 +17,7 @@ import {
 import {
   checkFeatureAccessServer,
   recordAuthoritativeDailyUsage,
+  reserveInFlightUsage,
 } from '../entitlementGuard.ts';
 import { scholarRateLimiter } from '../middleware/security.ts';
 import { serverLogger } from '../logger.ts';
@@ -156,8 +157,62 @@ async function synthesizeTeacherVoice(
   return { audioBase64: base64Audio, mimeType: 'audio/wav' };
 }
 
+const VALID_VERDICTS = new Set(['Excellent', 'Good Progress', 'Needs Practice', 'Unclear Audio']);
+const VALID_CORRECTION_CATEGORIES = new Set([
+  'makharij',
+  'tajweed',
+  'harakat',
+  'missed_word',
+  'waqf',
+]);
+
+function clampScore(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function clampText(raw: unknown, maxLen: number, fallback = ''): string {
+  if (typeof raw !== 'string') return fallback;
+  return raw.trim().slice(0, maxLen);
+}
+
+export function sanitizeRecitationFeedback(raw: unknown) {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const rawVerdict = clampText(obj.verdict, 40, 'Needs Practice');
+  const verdict = VALID_VERDICTS.has(rawVerdict) ? rawVerdict : 'Needs Practice';
+  const rawCorrections = Array.isArray(obj.corrections) ? obj.corrections : [];
+  const corrections = rawCorrections
+    .slice(0, 15)
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => {
+      const cat = clampText(item.category, 24, 'tajweed').toLowerCase();
+      return {
+        word: clampText(item.word, 120),
+        category: VALID_CORRECTION_CATEGORIES.has(cat) ? cat : 'tajweed',
+        issue: clampText(item.issue, 300),
+        tip: clampText(item.tip, 300),
+      };
+    })
+    .filter((c) => c.word.length > 0 || c.issue.length > 0);
+
+  return {
+    heardTranscript: clampText(obj.heardTranscript, 2500),
+    overallScore: clampScore(obj.overallScore),
+    tajweedScore: clampScore(obj.tajweedScore),
+    makharijScore: clampScore(obj.makharijScore),
+    fluencyScore: clampScore(obj.fluencyScore),
+    verdict,
+    encouragement: clampText(obj.encouragement, 600),
+    spokenFeedbackScript: clampText(obj.spokenFeedbackScript, 1200),
+    corrections,
+    nextPracticeDrill: clampText(obj.nextPracticeDrill, 400),
+  };
+}
+
 export function registerAiRecitationRoutes(app: Express): void {
   app.post('/api/ai/recitation', scholarRateLimiter, async (req, res) => {
+    let releaseRecReservation: (() => void) | null = null;
     try {
       const authCtx = await authorizeAiRoute(
         req,
@@ -181,8 +236,14 @@ export function registerAiRecitationRoutes(app: Express): void {
         pace?: unknown;
       };
 
-      const rawAudio = typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
-      if (!rawAudio || rawAudio.length < 200 || rawAudio.length > 9_500_000) {
+      const rawAudioInput = typeof body?.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+      const rawAudio = rawAudioInput.replace(/[\r\n]+/g, '');
+      if (
+        !rawAudio ||
+        rawAudio.length < 200 ||
+        rawAudio.length > 9_500_000 ||
+        !/^[A-Za-z0-9+/]+=*$/.test(rawAudio)
+      ) {
         res.status(400).json({
           error: 'Please record a clear audio clip (between 1 and 60 seconds) and try again.',
         });
@@ -193,7 +254,13 @@ export function registerAiRecitationRoutes(app: Express): void {
         typeof body?.mimeType === 'string'
           ? body.mimeType.split(';')[0].trim().toLowerCase()
           : 'audio/webm';
-      const safeMime = VALID_AUDIO_MIME_TYPES.has(rawMime) ? rawMime : 'audio/webm';
+      if (!VALID_AUDIO_MIME_TYPES.has(rawMime)) {
+        res.status(400).json({
+          error: 'Unsupported audio recording format. Please try recording again.',
+        });
+        return;
+      }
+      const safeMime = rawMime;
       const targetKind = body?.targetKind === 'hadith' ? 'hadith' : 'quran';
       const referenceLabel =
         typeof body?.referenceLabel === 'string'
@@ -263,6 +330,9 @@ Language Preference: ${languageDirective}
 
 Listen carefully to the attached student audio recording and return the structured JSON teacher evaluation.`;
 
+      releaseRecReservation = reserveInFlightUsage(verifiedUser.uid, currentUsage.dateKey, {
+        recitation: 1,
+      });
       const ai = getGeminiClient();
       const primaryModel = sanitizeGeminiModel(
         globalConfig.aiRecitationModel,
@@ -334,23 +404,7 @@ Listen carefully to the attached student audio recording and return the structur
         .replace(/\s*```$/i, '')
         .trim();
 
-      const feedback = JSON.parse(cleanedJson) as {
-        heardTranscript: string;
-        overallScore: number;
-        tajweedScore: number;
-        makharijScore: number;
-        fluencyScore: number;
-        verdict: string;
-        encouragement: string;
-        spokenFeedbackScript: string;
-        corrections: Array<{
-          word: string;
-          category: string;
-          issue: string;
-          tip: string;
-        }>;
-        nextPracticeDrill: string;
-      };
+      const feedback = sanitizeRecitationFeedback(JSON.parse(cleanedJson));
 
       const requestedVoice = body?.enableVoiceFeedback === true;
       const requestedVoiceName = typeof body?.voiceName === 'string' ? body.voiceName : 'Kore';
@@ -382,6 +436,11 @@ Listen carefully to the attached student audio recording and return the structur
         if (!voiceDecision.allowed) {
           voiceError = voiceDecision.errorMessage;
         } else {
+          const releaseVoiceReservation = reserveInFlightUsage(
+            verifiedUser.uid,
+            currentUsage.dateKey,
+            { voice: 1 },
+          );
           try {
             const synth = await synthesizeTeacherVoice(
               feedback.spokenFeedbackScript,
@@ -395,6 +454,8 @@ Listen carefully to the attached student audio recording and return the structur
           } catch (ttsErr) {
             console.warn('[Recitation TTS Warning]:', summarizeUpstreamError(ttsErr));
             voiceError = 'Voice synthesis is temporarily busy; written captions are shown below.';
+          } finally {
+            releaseVoiceReservation();
           }
         }
       }
@@ -426,10 +487,13 @@ Listen carefully to the attached student audio recording and return the structur
         statusCode,
       });
       res.status(statusCode).json({ error: userMessage });
+    } finally {
+      releaseRecReservation?.();
     }
   });
 
   app.post('/api/ai/recitation-tts', scholarRateLimiter, async (req, res) => {
+    let releaseVoiceReservation: (() => void) | null = null;
     try {
       const authCtx = await authorizeAiRoute(
         req,
@@ -470,6 +534,9 @@ Listen carefully to the attached student audio recording and return the structur
         }
       }
 
+      releaseVoiceReservation = reserveInFlightUsage(verifiedUser.uid, currentUsage.dateKey, {
+        voice: 1,
+      });
       const synth = await synthesizeTeacherVoice(text, voiceName);
       if (!synth) {
         res.status(502).json({ error: 'Unable to synthesize teacher voice.' });
@@ -492,6 +559,8 @@ Listen carefully to the attached student audio recording and return the structur
         statusCode: 503,
       });
       res.status(503).json({ error: 'Teacher voice synthesis is temporarily unavailable.' });
+    } finally {
+      releaseVoiceReservation?.();
     }
   });
 }

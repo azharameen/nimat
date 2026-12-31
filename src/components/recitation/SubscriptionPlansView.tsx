@@ -317,10 +317,7 @@ export const SubscriptionPlansView: React.FC<SubscriptionPlansViewProps> = ({
   ]);
 
   const hasVoiceUnlocked =
-    (isSuperAdmin && !isAdminPreviewingFree) ||
-    activeAddonIds.includes('voice_coach') ||
-    membershipStatus === 'trial' ||
-    isPreviewActive;
+    (isSuperAdmin && !isAdminPreviewingFree) || activeAddonIds.includes('voice_coach');
 
   const hasBilingualUnlocked =
     isPlus || (isSuperAdmin && !isAdminPreviewingFree) || activeAddonIds.includes('voice_coach');

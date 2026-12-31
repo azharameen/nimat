@@ -12,7 +12,11 @@ export function registerHealthAndAdminRoutes(app: Express): void {
 
   app.post('/api/admin/refresh-policy', adminApiRateLimiter, async (req, res) => {
     const verified = await verifyFirebaseIdToken(req.headers.authorization);
-    if (!verified || !verified.isSuperAdmin) {
+    if (!verified) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    if (!verified.isSuperAdmin) {
       res.status(403).json({ error: 'Super Admin verification required.' });
       return;
     }

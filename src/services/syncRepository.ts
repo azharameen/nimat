@@ -14,6 +14,7 @@ import {
   documentId,
   FieldPath,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   orderBy,
@@ -28,7 +29,9 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import {
+  buildUserProfileWriteDiagnostics,
   DEFAULT_QADA_COUNTS,
+  evaluateTokenEmailClaimMatch,
   findStaleUserDocKeys,
   isFirestoreTimestampLike,
   preserveExistingTrialWindow,
@@ -39,6 +42,8 @@ import {
   sanitizeReadingProgressForSync,
   sanitizeUserPreferencesForSync,
   toSafeFirestoreId,
+  type TokenEmailClaimEvaluation,
+  type UserProfileWriteStage,
 } from '../utils/syncStateSanitizers';
 import { foldDeviceBucketsToLimit } from '../utils/syncConflictMerge';
 import {
@@ -116,6 +121,7 @@ import type {
 import {
   auth,
   db,
+  type FirestoreDiagnostics,
   handleFirestoreError,
   isFirestoreDegraded,
   isInternalAssertionFirestoreError,
@@ -174,11 +180,32 @@ function isNotFoundFirestoreError(error: unknown): boolean {
   );
 }
 
+function getFirestoreErrorCode(error: unknown): string {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return '';
+  return String((error as { code?: unknown }).code ?? '');
+}
+
 function isPermissionDeniedFirestoreError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
-  const code = 'code' in error ? String((error as { code?: unknown }).code ?? '') : '';
+  const code = getFirestoreErrorCode(error);
   const msg = 'message' in error ? String((error as { message?: unknown }).message ?? '') : '';
   return code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+}
+
+async function inspectAuthTokenClaims(forceRefresh: boolean): Promise<TokenEmailClaimEvaluation> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || typeof currentUser.getIdTokenResult !== 'function') {
+    return evaluateTokenEmailClaimMatch(currentUser?.email, null);
+  }
+  try {
+    const result = await currentUser.getIdTokenResult(forceRefresh);
+    return evaluateTokenEmailClaimMatch(
+      currentUser.email,
+      result?.claims as Readonly<Record<string, unknown>> | undefined,
+    );
+  } catch {
+    return evaluateTokenEmailClaimMatch(currentUser.email, null);
+  }
 }
 
 
@@ -390,6 +417,7 @@ export function getCloudPaginationState(uid: string | null | undefined): CloudPa
 function buildCleanProfileData(
   preferences: UserPreferences,
   progress: ReadingProgress,
+  options?: { omitEmail?: boolean },
 ): {
   cleanPreferences: UserPreferences;
   cleanProgress: ReadingProgress;
@@ -406,7 +434,7 @@ function buildCleanProfileData(
     preferences: cleanPreferences,
     progress: cleanProgress,
   };
-  if (currentUser?.email) {
+  if (currentUser?.email && !options?.omitEmail) {
     profileFields.email = clampStr(currentUser.email, 200);
   }
 
@@ -526,6 +554,19 @@ async function commitBatchedMutations(
   }
 }
 
+async function getDocFromServerWithOfflineFallback(
+  docRef: DocumentReference<DocumentData, DocumentData>,
+) {
+  try {
+    return await getDocFromServer(docRef);
+  } catch (err) {
+    if (isOfflineOrUnavailableFirestoreError(err)) {
+      return await getDoc(docRef);
+    }
+    throw err;
+  }
+}
+
 export async function syncProfileToCloud(
   uid: string,
   preferences: UserPreferences,
@@ -542,6 +583,48 @@ export async function syncProfileToCloud(
   if (isFirestoreDegraded()) {
     throw new Error('Cloud sync paused while reconnecting. Saved on this device.');
   }
+
+  let writeStage: UserProfileWriteStage = 'sync_update_fast';
+  let idTokenRefreshed = false;
+  let tokenEval: TokenEmailClaimEvaluation = evaluateTokenEmailClaimMatch(auth.currentUser?.email, null);
+  let lastDocExisted = knownProfileCreatedUids.has(uid);
+  let lastExistingData: Record<string, unknown> | undefined;
+  let lastStaleKeys: string[] = [];
+  let lastProfileFields: Record<string, unknown> = profileFields;
+
+  const attemptServerAlignedWrite = async (omitEmail: boolean): Promise<void> => {
+    const snap = await getDocFromServerWithOfflineFallback(userRef);
+    lastDocExisted = snap.exists();
+    if (!snap.exists()) {
+      lastExistingData = undefined;
+      lastStaleKeys = [];
+      writeStage = 'sync_create';
+      const createData = buildCleanProfileData(preferences, progress, { omitEmail });
+      lastProfileFields = createData.profileFields;
+      await setDoc(userRef, {
+        uid,
+        ...createData.profileFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      knownProfileCreatedUids.add(uid);
+      lastSyncedProfileSigByUid.set(uid, createData.signature);
+      return;
+    }
+
+    const existingData = snap.data() as Record<string, unknown> | undefined;
+    lastExistingData = existingData;
+    const repairedPreferences = preserveExistingTrialWindow(existingData, preferences);
+    const repaired = buildCleanProfileData(repairedPreferences, progress, { omitEmail });
+    lastProfileFields = repaired.profileFields;
+    const updatePlan = buildUserSelfHealUpdatePayload(uid, existingData, repaired.profileFields);
+    lastStaleKeys = updatePlan.staleKeys;
+    writeStage = 'sync_update_heal';
+    await applyUserDocUpdate(userRef, updatePlan);
+    knownProfileCreatedUids.add(uid);
+    lastSyncedProfileSigByUid.set(uid, repaired.signature);
+  };
+
   try {
     if (knownProfileCreatedUids.has(uid)) {
       try {
@@ -559,26 +642,17 @@ export async function syncProfileToCloud(
       }
     }
 
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) {
-      await setDoc(userRef, {
-        uid,
-        ...profileFields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      knownProfileCreatedUids.add(uid);
-      lastSyncedProfileSigByUid.set(uid, signature);
+    try {
+      await attemptServerAlignedWrite(false);
       return;
+    } catch (firstErr) {
+      if (!isPermissionDeniedFirestoreError(firstErr)) {
+        throw firstErr;
+      }
+      idTokenRefreshed = true;
+      tokenEval = await inspectAuthTokenClaims(true);
+      await attemptServerAlignedWrite(tokenEval.shouldOmitEmailOnWrite);
     }
-
-    const existingData = snap.data() as Record<string, unknown> | undefined;
-    const repairedPreferences = preserveExistingTrialWindow(existingData, preferences);
-    const repaired = buildCleanProfileData(repairedPreferences, progress);
-    const updatePlan = buildUserSelfHealUpdatePayload(uid, existingData, repaired.profileFields);
-    await applyUserDocUpdate(userRef, updatePlan);
-    knownProfileCreatedUids.add(uid);
-    lastSyncedProfileSigByUid.set(uid, repaired.signature);
   } catch (error) {
     if (isInternalAssertionFirestoreError(error)) {
       markFirestoreDegraded();
@@ -587,7 +661,21 @@ export async function syncProfileToCloud(
     if (isOfflineOrUnavailableFirestoreError(error)) {
       throw new Error('Cloud sync paused while offline. Saved on this device.');
     }
-    handleFirestoreError(error, OperationType.WRITE, path);
+    const diagnostics: FirestoreDiagnostics | undefined = isPermissionDeniedFirestoreError(error)
+      ? buildUserProfileWriteDiagnostics({
+          stage: writeStage,
+          uid,
+          errorCode: getFirestoreErrorCode(error),
+          idTokenRefreshed,
+          tokenEval,
+          currentUserEmail: auth.currentUser?.email,
+          rawExisting: lastExistingData,
+          docExisted: lastDocExisted,
+          staleKeys: lastStaleKeys,
+          profileFields: lastProfileFields,
+        })
+      : undefined;
+    handleFirestoreError(error, OperationType.WRITE, path, diagnostics);
   }
 }
 
@@ -949,7 +1037,7 @@ export async function loadDhikrStatsWindowCloud(
 
 async function fetchInitialCloudSnapshots(uid: string) {
   return Promise.all([
-    getDoc(doc(db, 'users', uid)),
+    getDocFromServerWithOfflineFallback(doc(db, 'users', uid)),
     getDocs(
       query(
         collection(db, 'users', uid, 'bookmarks'),
@@ -996,6 +1084,7 @@ export async function loadAndMergeCloudState(
   }
   let activeOp: OperationType = OperationType.GET;
   let activePath = userPath;
+  let activeDiagnostics: FirestoreDiagnostics | undefined;
   try {
     let snapshots: Awaited<ReturnType<typeof fetchInitialCloudSnapshots>>;
     try {
@@ -1304,6 +1393,61 @@ export async function loadAndMergeCloudState(
       }
     }
 
+    const retryUserProfileWriteWithTokenRefresh = async (
+      initialStage: UserProfileWriteStage,
+    ): Promise<void> => {
+      const tokenEval = await inspectAuthTokenClaims(true);
+      const freshSnap = await getDocFromServerWithOfflineFallback(userRef);
+      const freshDocExisted = freshSnap.exists();
+      let freshExisting: Record<string, unknown> | undefined;
+      let freshStaleKeys: string[] = [];
+      let freshFields: Record<string, unknown> = {};
+      let stage: UserProfileWriteStage = initialStage;
+
+      try {
+        if (!freshDocExisted) {
+          stage = 'merge_create';
+          const createData = buildCleanProfileData(mergedPreferences, mergedProgress, {
+            omitEmail: tokenEval.shouldOmitEmailOnWrite,
+          });
+          freshFields = createData.profileFields;
+          await setDoc(userRef, {
+            uid,
+            ...createData.profileFields,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          return;
+        }
+        freshExisting = freshSnap.data() as Record<string, unknown> | undefined;
+        const freshPrefs = preserveExistingTrialWindow(freshExisting, mergedPreferences);
+        const freshClean = buildCleanProfileData(freshPrefs, mergedProgress, {
+          omitEmail: tokenEval.shouldOmitEmailOnWrite,
+        });
+        freshFields = freshClean.profileFields;
+        const freshPlan = buildUserSelfHealUpdatePayload(uid, freshExisting, freshClean.profileFields);
+        freshStaleKeys = freshPlan.staleKeys;
+        stage = 'merge_update_single';
+        await applyUserDocUpdate(userRef, freshPlan);
+      } catch (retryErr) {
+        if (isPermissionDeniedFirestoreError(retryErr)) {
+          activeDiagnostics = buildUserProfileWriteDiagnostics({
+            stage,
+            uid,
+            errorCode: getFirestoreErrorCode(retryErr),
+            idTokenRefreshed: true,
+            tokenEval,
+            currentUserEmail: auth.currentUser?.email,
+            rawExisting: freshExisting,
+            docExisted: freshDocExisted,
+            staleKeys: freshStaleKeys,
+            profileFields: freshFields,
+          });
+        }
+        throw retryErr;
+      }
+    };
+
     activeOp = OperationType.WRITE;
     if (taggedOps.length > 0) {
       try {
@@ -1317,25 +1461,44 @@ export async function loadAndMergeCloudState(
         }
         if (taggedOps.length === 1) {
           activePath = taggedOps[0].path;
-          throw batchErr;
-        }
-        // Isolate exact failing path when a multi-doc batch is rejected (e.g., stale subcollection doc)
-        let firstFailure: { path: string; error: unknown } | null = null;
-        for (const op of taggedOps) {
-          try {
-            await op.applySingle();
-          } catch (singleErr) {
-            if (isInternalAssertionFirestoreError(singleErr) || isOfflineOrUnavailableFirestoreError(singleErr)) {
-              throw singleErr;
-            }
-            if (!firstFailure) {
-              firstFailure = { path: op.path, error: singleErr };
+          if (activePath === userPath && isPermissionDeniedFirestoreError(batchErr)) {
+            await retryUserProfileWriteWithTokenRefresh('merge_batch_single');
+          } else {
+            throw batchErr;
+          }
+        } else {
+          // Isolate exact failing path when a multi-doc batch is rejected (e.g., stale subcollection doc)
+          let firstFailure: { path: string; error: unknown } | null = null;
+          for (const op of taggedOps) {
+            try {
+              await op.applySingle();
+            } catch (singleErr) {
+              if (
+                isInternalAssertionFirestoreError(singleErr) ||
+                isOfflineOrUnavailableFirestoreError(singleErr)
+              ) {
+                throw singleErr;
+              }
+              if (op.path === userPath && isPermissionDeniedFirestoreError(singleErr)) {
+                try {
+                  await retryUserProfileWriteWithTokenRefresh('merge_update_single');
+                  continue;
+                } catch (userRetryErr) {
+                  if (!firstFailure) {
+                    firstFailure = { path: op.path, error: userRetryErr };
+                  }
+                  continue;
+                }
+              }
+              if (!firstFailure) {
+                firstFailure = { path: op.path, error: singleErr };
+              }
             }
           }
-        }
-        if (firstFailure) {
-          activePath = firstFailure.path;
-          throw firstFailure.error;
+          if (firstFailure) {
+            activePath = firstFailure.path;
+            throw firstFailure.error;
+          }
         }
       }
     }
@@ -1362,7 +1525,7 @@ export async function loadAndMergeCloudState(
     if (isOfflineOrUnavailableFirestoreError(error)) {
       throw new Error('Cloud sync paused while unreachable. Using local library on this device.');
     }
-    handleFirestoreError(error, activeOp, activePath);
+    handleFirestoreError(error, activeOp, activePath, activeDiagnostics);
   }
 }
 

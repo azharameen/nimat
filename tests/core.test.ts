@@ -17,7 +17,10 @@ import {
   normalizeSha1Hex,
   verifyAndroidSigningParity,
 } from '../src/utils/androidSigningCheck.ts';
-import { shouldRewriteWebPopupError } from '../src/services/firebase.ts';
+import {
+  isInternalAssertionFirestoreError,
+  shouldRewriteWebPopupError,
+} from '../src/services/firebase.ts';
 import { extractQuranCitations } from '../src/components/scholar/scholarCitations.ts';
 import {
   formatDesktopTrayTooltip,
@@ -1415,3 +1418,25 @@ test('extractQuranCitations returns unique ordered Surah:Ayah references and han
   assert.equal(extracted[0].label, '2:255');
   assert.ok(extracted[0].sublabel.length > 0);
 });
+
+test('isInternalAssertionFirestoreError detects Firestore ca9/b815 watch stream assertions across Error and plain payloads', () => {
+  assert.equal(
+    isInternalAssertionFirestoreError(
+      new Error(
+        'FIRESTORE (13.5.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815) CONTEXT: {"dE":"Unexpected state (ID: ca9)"}',
+      ),
+    ),
+    true,
+  );
+  assert.equal(
+    isInternalAssertionFirestoreError({ message: 'Unexpected state (ID: ca9) {"je":-1}' }),
+    true,
+  );
+  assert.equal(
+    isInternalAssertionFirestoreError('Unexpected state (ID: b815)'),
+    true,
+  );
+  assert.equal(isInternalAssertionFirestoreError(new Error('Missing or insufficient permissions.')), false);
+  assert.equal(isInternalAssertionFirestoreError(null), false);
+});
+

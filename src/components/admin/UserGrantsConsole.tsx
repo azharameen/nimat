@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
+  VALID_UID_RE,
   deleteUserEntitlement,
   getUtcDateKey,
   listUserEntitlementsPage,
@@ -29,6 +30,7 @@ import {
   AlertBanner,
   Button,
   Checkbox,
+  ConfirmSheet,
   DataTable,
   type DataTableColumn,
   DatePicker,
@@ -107,6 +109,10 @@ export const UserGrantsConsole: React.FC = () => {
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    kind: 'revoke' | 'delete';
+    rec: UserEntitlementRecord;
+  } | null>(null);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -201,15 +207,23 @@ export const UserGrantsConsole: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUid = uid.trim();
-    if (!cleanUid) {
-      setError('Firebase User UID is required. Users can copy their Account ID from Account & Settings or the Plans sheet.');
+    if (!cleanUid || !VALID_UID_RE.test(cleanUid)) {
+      setError('Enter a valid Firebase User UID (letters, numbers, hyphens, underscores; max 128 characters). Users can copy their Account ID from Account & Settings or the Plans sheet.');
       return;
+    }
+
+    if (expiryPreset === 'custom') {
+      const parsedCustom = customDateStr.trim() ? Date.parse(`${customDateStr.trim()}T23:59:59Z`) : NaN;
+      if (!Number.isFinite(parsedCustom) || parsedCustom <= 0) {
+        setError('Select a valid custom expiration date, or switch Expiration to No Expiry.');
+        return;
+      }
     }
 
     const resolvedExpiresAt = computeExpiresAt();
     const normalizedAddons: UserAddonGrant[] = addons.map((g) => ({
       ...g,
-      expiresAt: resolvedExpiresAt ?? g.expiresAt ?? 0,
+      expiresAt: resolvedExpiresAt ?? 0,
     }));
 
     setSubmitting(true);
@@ -280,6 +294,19 @@ export const UserGrantsConsole: React.FC = () => {
   };
 
   const handleRestorePlus = async (rec: UserEntitlementRecord) => {
+    const isPastExpiry = Boolean(rec.expiresAt && rec.expiresAt > 0 && rec.expiresAt <= Date.now());
+    if (isPastExpiry) {
+      handleStartEdit(rec);
+      setTier('plus');
+      setStatus('active');
+      setExpiryPreset('30d');
+      setCustomDateStr('');
+      setNotice(
+        `This grant for ${rec.uid} expired on ${formatExpiryDate(rec.expiresAt)}. Choose a new expiration window and click Save Entitlement to reactivate.`,
+      );
+      return;
+    }
+
     setBusyUid(rec.uid);
     setError(null);
     setNotice(null);
@@ -292,7 +319,7 @@ export const UserGrantsConsole: React.FC = () => {
         status: 'active',
         billingCycle: rec.billingCycle,
         expiresAt: rec.expiresAt && rec.expiresAt > Date.now() ? rec.expiresAt : undefined,
-        addons: rec.addons ?? [],
+        addons: (rec.addons ?? []).map((g) => ({ ...g, status: 'active' })),
         note: rec.note,
         knownExists: true,
       });
@@ -354,26 +381,33 @@ export const UserGrantsConsole: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: 'Total Records', value: stats.total, accent: false },
-          { label: 'Active Plus / Add-On', value: stats.activePlus, accent: true },
-          { label: 'Expired', value: stats.expired, accent: false },
-          { label: 'Revoked', value: stats.revoked, accent: false },
-        ].map((kpi) => (
-          <SurfaceCard key={kpi.label} padding="none" className="p-4">
-            <p className="text-xs font-medium text-ink-muted">
-              {kpi.label}
-            </p>
-            <p
-              className={`mt-1 font-display text-2xl font-semibold tabular-nums ${
-                kpi.accent ? 'text-accent' : 'text-ink'
-              }`}
-            >
-              {kpi.value}
-            </p>
-          </SurfaceCard>
-        ))}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { label: hasMore ? 'Loaded Records' : 'Total Records', value: stats.total, accent: false },
+            { label: 'Active Plus / Add-On', value: stats.activePlus, accent: true },
+            { label: 'Expired', value: stats.expired, accent: false },
+            { label: 'Revoked', value: stats.revoked, accent: false },
+          ].map((kpi) => (
+            <SurfaceCard key={kpi.label} padding="none" className="p-4">
+              <p className="text-xs font-medium text-ink-muted">
+                {kpi.label}
+              </p>
+              <p
+                className={`mt-1 font-display text-2xl font-semibold tabular-nums ${
+                  kpi.accent ? 'text-accent' : 'text-ink'
+                }`}
+              >
+                {kpi.value}
+              </p>
+            </SurfaceCard>
+          ))}
+        </div>
+        {hasMore && (
+          <p className="type-micro text-ink-muted px-0.5">
+            Counts and search cover the {records.length} most recently updated grants loaded so far. Select “Load more grants” below to include older records.
+          </p>
+        )}
       </div>
 
       {error && (
@@ -762,7 +796,7 @@ export const UserGrantsConsole: React.FC = () => {
                             variant="secondary"
                             size="sm"
                             disabled={isBusy}
-                            onClick={() => void handleRevoke(rec.uid)}
+                            onClick={() => setConfirmAction({ kind: 'revoke', rec })}
                           >
                             Revoke
                           </Button>
@@ -779,7 +813,7 @@ export const UserGrantsConsole: React.FC = () => {
                         <IconButton
                           tone="danger"
                           disabled={isBusy}
-                          onClick={() => void handleDelete(rec.uid)}
+                          onClick={() => setConfirmAction({ kind: 'delete', rec })}
                           aria-label={`Delete grant for ${rec.uid}`}
                           tooltip="Delete grant"
                         >
@@ -806,6 +840,39 @@ export const UserGrantsConsole: React.FC = () => {
           </div>
         )}
       </SurfaceCard>
+
+      <ConfirmSheet
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          if (!action) return;
+          if (action.kind === 'revoke') {
+            void handleRevoke(action.rec.uid);
+          } else {
+            void handleDelete(action.rec.uid);
+          }
+        }}
+        tone="danger"
+        title={
+          confirmAction?.kind === 'revoke'
+            ? 'Revoke Membership & Add-Ons?'
+            : 'Delete Entitlement Record?'
+        }
+        description={
+          confirmAction?.kind === 'revoke'
+            ? `This immediately sets Plus Core and all active Add-Ons to revoked for ${confirmAction.rec.displayName || confirmAction.rec.email || confirmAction.rec.uid}.`
+            : `This permanently removes the entitlement document for ${confirmAction?.rec.displayName || confirmAction?.rec.email || confirmAction?.rec.uid}.`
+        }
+        consequence={
+          confirmAction?.kind === 'revoke'
+            ? 'The member keeps full Free Forever access to Quran, Hadith, Hifz, and Worship tools.'
+            : 'Internal notes and billing history on this record cannot be recovered after deletion.'
+        }
+        confirmLabel={confirmAction?.kind === 'revoke' ? 'Revoke Access' : 'Delete Record'}
+        cancelLabel="Cancel"
+      />
     </div>
   );
 };

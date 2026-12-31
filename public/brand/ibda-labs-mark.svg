@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="ibda-mark-title">
+  <title id="ibda-mark-title">IBDA LABS</title>
+  <defs>
+    <!-- Front left interlocking C-bracket -->
+    <linearGradient id="front-bracket-grad" x1="8%" y1="62%" x2="92%" y2="38%">
+      <stop offset="0%" class="fb-0"/>
+      <stop offset="48%" class="fb-1"/>
+      <stop offset="100%" class="fb-2"/>
+    </linearGradient>
+
+    <!-- Back left arm of the diamond prism -->
+    <linearGradient id="back-arm-grad" x1="15%" y1="62%" x2="82%" y2="18%">
+      <stop offset="0%" class="ba-0"/>
+      <stop offset="55%" class="ba-1"/>
+      <stop offset="100%" class="ba-2"/>
+    </linearGradient>
+
+    <!-- Deep bevel shadow tucked beneath the front bracket tongue -->
+    <linearGradient id="back-shadow-grad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" class="bs-0"/>
+      <stop offset="100%" class="bs-1"/>
+    </linearGradient>
+
+    <!-- Inner lower-left bevel facet adjacent to bottom apex -->
+    <linearGradient id="facet-bl-grad" x1="0%" y1="40%" x2="100%" y2="60%">
+      <stop offset="0%" class="fbl-0"/>
+      <stop offset="100%" class="fbl-1"/>
+    </linearGradient>
+
+    <!-- Top-right crystal facet -->
+    <linearGradient id="facet-top-grad" x1="8%" y1="12%" x2="88%" y2="75%">
+      <stop offset="0%" class="ft-0"/>
+      <stop offset="55%" class="ft-1"/>
+      <stop offset="100%" class="ft-2"/>
+    </linearGradient>
+
+    <!-- Mid-right crystal facet (bright top-right fading to deeper cobalt toward bottom-left) -->
+    <linearGradient id="facet-mid-grad" x1="88%" y1="8%" x2="18%" y2="85%">
+      <stop offset="0%" class="fm-0"/>
+      <stop offset="52%" class="fm-1"/>
+      <stop offset="100%" class="fm-2"/>
+    </linearGradient>
+
+    <!-- Bottom-right crystal facet -->
+    <linearGradient id="facet-bot-grad" x1="45%" y1="0%" x2="25%" y2="100%">
+      <stop offset="0%" class="fbt-0"/>
+      <stop offset="58%" class="fbt-1"/>
+      <stop offset="100%" class="fbt-2"/>
+    </linearGradient>
+
+    <style>
+      /* Light theme (default) */
+      .fb-0 { stop-color: #0B51A7; }
+      .fb-1 { stop-color: #1A7EC0; }
+      .fb-2 { stop-color: #3BBFD8; }
+
+      .ba-0 { stop-color: #345EC4; }
+      .ba-1 { stop-color: #2E7FC9; }
+      .ba-2 { stop-color: #2595CD; }
+
+      .bs-0 { stop-color: #2639A5; }
+      .bs-1 { stop-color: #3846B8; }
+
+      .fbl-0 { stop-color: #314CBA; }
+      .fbl-1 { stop-color: #3B55C4; }
+
+      .ft-0 { stop-color: #4FBEDA; }
+      .ft-1 { stop-color: #66D1E1; }
+      .ft-2 { stop-color: #47A7DA; }
+
+      .fm-0 { stop-color: #39BEDD; }
+      .fm-1 { stop-color: #3A93D5; }
+      .fm-2 { stop-color: #3A76D0; }
+
+      .fbt-0 { stop-color: #3350C0; }
+      .fbt-1 { stop-color: #4354D6; }
+      .fbt-2 { stop-color: #4E5CE2; }
+
+      /* Dark theme (automatic via prefers-color-scheme) */
+      @media (prefers-color-scheme: dark) {
+        .fb-0 { stop-color: #0A9CFC; }
+        .fb-1 { stop-color: #03D4FE; }
+        .fb-2 { stop-color: #02EAFF; }
+
+        .ba-0 { stop-color: #3D6EEE; }
+        .ba-1 { stop-color: #299BF1; }
+        .ba-2 { stop-color: #22C2FA; }
+
+        .bs-0 { stop-color: #2E38CC; }
+        .bs-1 { stop-color: #3E4DD7; }
+
+        .fbl-0 { stop-color: #3A54D8; }
+        .fbl-1 { stop-color: #445FE2; }
+
+        .ft-0 { stop-color: #45E8FE; }
+        .ft-1 { stop-color: #5CF0FE; }
+        .ft-2 { stop-color: #41C5FB; }
+
+        .fm-0 { stop-color: #1BD2FE; }
+        .fm-1 { stop-color: #2DA8F7; }
+        .fm-2 { stop-color: #3B82F2; }
+
+        .fbt-0 { stop-color: #4157E8; }
+        .fbt-1 { stop-color: #4E5CF9; }
+        .fbt-2 { stop-color: #5564FF; }
+      }
+    </style>
+  </defs>
+
+  <!-- Centered horizontally in 512x512 canvas with zero background fill -->
+  <g transform="translate(17.5, 0)">
+    <!-- Right interlocking faceted diamond-prism (transparent inner diamond cutout) -->
+    <g id="prism-layer">
+      <!-- Left upper & lower back diamond arm (cleanly stops behind the front tongue) -->
+      <polygon
+        fill="url(#back-arm-grad)"
+        points="282,97 165,256 214,323 238,290 219,256 277,173 330,256"
+      />
+      <!-- Deep shadow strip tucked beneath the front bracket tongue down to bottom apex -->
+      <polygon
+        fill="url(#back-shadow-grad)"
+        points="238,355 282,415 277,339 256,310"
+      />
+      <!-- Clean narrow bevel connecting bottom inner diamond corner to bottom apex -->
+      <polygon
+        fill="url(#facet-bl-grad)"
+        stroke="url(#facet-bl-grad)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="277,339 282,415 330,256"
+      />
+      <!-- Top-right crystal facet -->
+      <polygon
+        fill="url(#facet-top-grad)"
+        stroke="url(#facet-top-grad)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="282,97 412,182 330,256"
+      />
+      <!-- Mid-right crystal facet -->
+      <polygon
+        fill="url(#facet-mid-grad)"
+        stroke="url(#facet-mid-grad)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="412,182 412,329 330,256"
+      />
+      <!-- Bottom-right crystal facet -->
+      <polygon
+        fill="url(#facet-bot-grad)"
+        stroke="url(#facet-bot-grad)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="412,329 282,415 330,256"
+      />
+    </g>
+
+    <!-- Left interlocking C-bracket passing cleanly in front of the lower back arm -->
+    <path
+      fill="url(#front-bracket-grad)"
+      d="M194 97 L228 140 L202 175 L193 165 L120 256 L193 347 L255 267 L288 290 L193 415 L65 256 Z"
+    />
+  </g>
+</svg>

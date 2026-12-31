@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="ibda-mark-light-title">
+  <title id="ibda-mark-light-title">IBDA LABS</title>
+  <defs>
+    <linearGradient id="front-bracket-light" x1="8%" y1="62%" x2="92%" y2="38%">
+      <stop offset="0%" stop-color="#0B51A7"/>
+      <stop offset="48%" stop-color="#1A7EC0"/>
+      <stop offset="100%" stop-color="#3BBFD8"/>
+    </linearGradient>
+
+    <linearGradient id="back-arm-light" x1="15%" y1="62%" x2="82%" y2="18%">
+      <stop offset="0%" stop-color="#345EC4"/>
+      <stop offset="55%" stop-color="#2E7FC9"/>
+      <stop offset="100%" stop-color="#2595CD"/>
+    </linearGradient>
+
+    <linearGradient id="back-shadow-light" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#2639A5"/>
+      <stop offset="100%" stop-color="#3846B8"/>
+    </linearGradient>
+
+    <linearGradient id="facet-bl-light" x1="0%" y1="40%" x2="100%" y2="60%">
+      <stop offset="0%" stop-color="#314CBA"/>
+      <stop offset="100%" stop-color="#3B55C4"/>
+    </linearGradient>
+
+    <linearGradient id="facet-top-light" x1="8%" y1="12%" x2="88%" y2="75%">
+      <stop offset="0%" stop-color="#4FBEDA"/>
+      <stop offset="55%" stop-color="#66D1E1"/>
+      <stop offset="100%" stop-color="#47A7DA"/>
+    </linearGradient>
+
+    <linearGradient id="facet-mid-light" x1="88%" y1="8%" x2="18%" y2="85%">
+      <stop offset="0%" stop-color="#39BEDD"/>
+      <stop offset="52%" stop-color="#3A93D5"/>
+      <stop offset="100%" stop-color="#3A76D0"/>
+    </linearGradient>
+
+    <linearGradient id="facet-bot-light" x1="45%" y1="0%" x2="25%" y2="100%">
+      <stop offset="0%" stop-color="#3350C0"/>
+      <stop offset="58%" stop-color="#4354D6"/>
+      <stop offset="100%" stop-color="#4E5CE2"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(17.5, 0)">
+    <g id="prism-layer">
+      <polygon
+        fill="url(#back-arm-light)"
+        points="282,97 165,256 214,323 238,290 219,256 277,173 330,256"
+      />
+      <polygon
+        fill="url(#back-shadow-light)"
+        points="238,355 282,415 277,339 256,310"
+      />
+      <polygon
+        fill="url(#facet-bl-light)"
+        stroke="url(#facet-bl-light)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="277,339 282,415 330,256"
+      />
+      <polygon
+        fill="url(#facet-top-light)"
+        stroke="url(#facet-top-light)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="282,97 412,182 330,256"
+      />
+      <polygon
+        fill="url(#facet-mid-light)"
+        stroke="url(#facet-mid-light)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="412,182 412,329 330,256"
+      />
+      <polygon
+        fill="url(#facet-bot-light)"
+        stroke="url(#facet-bot-light)"
+        stroke-width="0.5"
+        stroke-linejoin="round"
+        points="412,329 282,415 330,256"
+      />
+    </g>
+
+    <path
+      fill="url(#front-bracket-light)"
+      d="M194 97 L228 140 L202 175 L193 165 L120 256 L193 347 L255 267 L288 290 L193 415 L65 256 Z"
+    />
+  </g>
+</svg>

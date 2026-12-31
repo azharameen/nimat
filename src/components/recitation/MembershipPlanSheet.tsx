@@ -48,7 +48,7 @@ export const MembershipPlanSheet: React.FC = () => {
     });
     showToast({
       title: `${catalog.trialDays}-Day ${catalog.plusPlanTitle} Trial Active`,
-      description: 'Higher daily AI Recitation & Scholar quotas and Voice Coach preview unlocked.',
+      description: 'Higher daily AI Recitation & Scholar quotas and bilingual coaching unlocked.',
       variant: 'success',
     });
     setMembershipModalOpen(false);

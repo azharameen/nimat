@@ -12,8 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { useTimeout } from '../../hooks/useReusableLogic';
 import {
-  DEFAULT_SYSTEM_CONFIG,
-  fetchSystemConfig,
+  fetchSystemConfigStrict,
   saveSystemConfig,
 } from '../../services/adminConfigService';
 import { notifyServerPolicyRefresh } from '../../services/entitlementService';
@@ -22,7 +21,7 @@ import {
   DEFAULT_SUBSCRIPTION_ADDONS,
   DEFAULT_SUBSCRIPTION_CATALOG,
   calculateAnnualSavings,
-  fetchSubscriptionCatalog,
+  fetchSubscriptionCatalogStrict,
   formatPlanPrice,
   getFeatureFromCatalog,
   isValidHttpsUrl,
@@ -62,9 +61,11 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
     JSON.stringify(DEFAULT_SUBSCRIPTION_CATALOG),
   );
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const { schedule: scheduleSavedReset } = useTimeout();
   const [confirmReset, setConfirmReset] = useState(false);
   const [previewCycle, setPreviewCycle] = useState<BillingCycle>('annual');
@@ -73,7 +74,8 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
   useEffect(() => {
     let active = true;
     setLoading(true);
-    void fetchSubscriptionCatalog()
+    setLoadFailed(false);
+    void fetchSubscriptionCatalogStrict()
       .then((loaded) => {
         if (!active) return;
         setCatalog(loaded);
@@ -81,7 +83,12 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'Failed to load subscription catalog');
+        setLoadFailed(true);
+        setError(
+          err instanceof Error
+            ? `${err.message} Publishing is disabled until the live catalog loads cleanly.`
+            : 'Failed to load live subscription catalog. Publishing is disabled to protect existing pricing.',
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -157,13 +164,30 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
       setError('Sign in with the verified Super Admin email to publish catalog changes.');
       return;
     }
+    if (loadFailed) {
+      setError('Live catalog failed to load. Reload this page before publishing so existing pricing is not overwritten.');
+      return;
+    }
     if (monthlyUrlInvalid || annualUrlInvalid || hasInvalidAddonUrl) {
       setError('Checkout URLs must be empty or begin with https://');
+      return;
+    }
+    if (catalog.trialEnabled && (!Number.isFinite(catalog.trialDays) || catalog.trialDays < 1 || catalog.trialDays > 90)) {
+      setError('Free trial days must be between 1 and 90 when self-service trials are enabled.');
+      return;
+    }
+    if (recFeature && recFeature.freeDailyQuota > recFeature.plusDailyQuota) {
+      setError('AI Recitation Tutor free daily quota cannot exceed the Plus Core daily quota.');
+      return;
+    }
+    if (scholarFeature && scholarFeature.freeDailyQuota > scholarFeature.plusDailyQuota) {
+      setError('AI Scholar free daily quota cannot exceed the Plus Core daily quota.');
       return;
     }
 
     setSaving(true);
     setError(null);
+    setWarning(null);
     try {
       const saved = await saveSubscriptionCatalog(catalog);
       setCatalog(saved);
@@ -172,22 +196,29 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
       const rec = getFeatureFromCatalog(saved, 'ai_recitation_tutor');
       const voice = getFeatureFromCatalog(saved, 'ai_recitation_voice');
       const scholar = getFeatureFromCatalog(saved, 'ai_scholar_qa');
-      const currentGlobal = await fetchSystemConfig().catch(() => DEFAULT_SYSTEM_CONFIG);
-
-      await saveSystemConfig({
-        ...currentGlobal,
-        premiumMembershipEnabled: saved.premiumMembershipEnabled,
-        aiRecitationEnabled: rec ? rec.enabled : currentGlobal.aiRecitationEnabled,
-        aiRecitationVoiceEnabled: voice ? voice.enabled : currentGlobal.aiRecitationVoiceEnabled,
-        aiRecitationFreeDailyQuota: rec
-          ? rec.accessMode === 'free_unlimited'
-            ? 999
-            : rec.accessMode === 'plus_only'
-              ? 0
-              : rec.freeDailyQuota
-          : currentGlobal.aiRecitationFreeDailyQuota,
-        aiScholarEnabled: scholar ? scholar.enabled : currentGlobal.aiScholarEnabled,
-      });
+      try {
+        const currentGlobal = await fetchSystemConfigStrict();
+        await saveSystemConfig({
+          ...currentGlobal,
+          premiumMembershipEnabled: saved.premiumMembershipEnabled,
+          aiRecitationEnabled: rec ? rec.enabled : currentGlobal.aiRecitationEnabled,
+          aiRecitationVoiceEnabled: voice ? voice.enabled : currentGlobal.aiRecitationVoiceEnabled,
+          aiRecitationFreeDailyQuota: rec
+            ? rec.accessMode === 'free_unlimited'
+              ? 999
+              : rec.accessMode === 'plus_only'
+                ? 0
+                : rec.freeDailyQuota
+            : currentGlobal.aiRecitationFreeDailyQuota,
+          aiScholarEnabled: scholar ? scholar.enabled : currentGlobal.aiScholarEnabled,
+        });
+      } catch (mirrorErr) {
+        setWarning(
+          mirrorErr instanceof Error
+            ? `Catalog published, but global flag mirror sync was skipped: ${mirrorErr.message}`
+            : 'Catalog published, but global flag mirror sync could not be completed. Verify System, Models & Flags.',
+        );
+      }
 
       await notifyServerPolicyRefresh();
 
@@ -817,6 +848,12 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
           <span>{error}</span>
         </AlertBanner>
       )}
+      {warning && (
+        <AlertBanner tone="warning" className="rounded-[var(--ds-radius-card)] p-4 flex items-start gap-2.5">
+          <Warning className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{warning}</span>
+        </AlertBanner>
+      )}
 
       {/* Sticky Publish & Status Bar */}
       <SurfaceCard padding="none" className="p-4 flex flex-wrap items-center justify-between gap-3">
@@ -846,7 +883,7 @@ export const SubscriptionCatalogConsole: React.FC<SubscriptionCatalogConsoleProp
           <Button
             variant="primary"
             size="sm"
-            disabled={saving || monthlyUrlInvalid || annualUrlInvalid || hasInvalidAddonUrl}
+            disabled={saving || loadFailed || monthlyUrlInvalid || annualUrlInvalid || hasInvalidAddonUrl}
             onClick={() => void handlePublish()}
           >
             {saving ? 'Publishing…' : 'Save & Publish'}

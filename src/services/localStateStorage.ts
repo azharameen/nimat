@@ -14,6 +14,7 @@ import {
   sanitizeBillingCycle,
   sanitizeBookmarkFolders,
   sanitizeDailySalahLogs,
+  sanitizeExactPositiveNumber,
   sanitizeFardDutiesAlerts,
   sanitizeFastingLog,
   sanitizeGoalUnit,
@@ -354,11 +355,14 @@ export function loadLocalState(): LocalAppState {
           parsed.preferences?.membershipBillingCycle,
           'annual',
         ),
-        membershipTrialStartedAt: sanitizeTimestampMs(
+        membershipTrialStartedAt: sanitizeExactPositiveNumber(
           parsed.preferences?.membershipTrialStartedAt,
           0,
         ),
-        membershipTrialEndsAt: sanitizeTimestampMs(parsed.preferences?.membershipTrialEndsAt, 0),
+        membershipTrialEndsAt: sanitizeExactPositiveNumber(
+          parsed.preferences?.membershipTrialEndsAt,
+          0,
+        ),
         recitationVoiceEnabled: parsed.preferences?.recitationVoiceEnabled !== false,
         recitationCaptionsEnabled: parsed.preferences?.recitationCaptionsEnabled !== false,
         recitationVoiceName: sanitizeRecitationVoice(

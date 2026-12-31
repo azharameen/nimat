@@ -34,4 +34,6 @@
 20. **Unbounded Profile Array Bloat**: `alice` attempts `update /users/alice` with `preferences.pinnedVerses` length > 12. -> **DENY**
 21. **Oversized Notification Map Injection**: `alice` attempts `update /users/alice` with `preferences.perPrayerAlerts` having > 5 keys, `fardDutiesAlerts` > 6 keys, or `reminderCategories` > 12 keys. -> **DENY**
 22. **Personal Profile Field Injection / Invalid Routine Time or Biometrics**: `alice` attempts `update /users/alice` with extra keys in `preferences.personalProfile`, `preferredName` > 60 chars, `wakeTime`/`sleepTime` not matching `^([01][0-9]|2[0-3]):[0-5][0-9]$`, out-of-range `heightCm` (not `50..250`), `weightKg` (not `20..300`), `age` (not `5..120`), or invalid `gender`/`activityLevel` enums. -> **DENY**
-
+23. **Unverified / Non-String Super Admin Claim**: User with `email_verified: false` or missing/non-string `token.email` attempts admin write on `/system_config/*` or `/user_entitlements/*`. -> **DENY**
+24. **Future-Dated or `NaN` Trial Window**: `alice` attempts `update /users/alice` setting `preferences.membershipTrialStartedAt` beyond `request.time.toMillis() + 300000` or `NaN`. -> **DENY**
+25. **Unverified `shared_schedules` Lookup**: User with `email_verified: false` attempts `get /shared_schedules/nonexistent_id`. -> **DENY**

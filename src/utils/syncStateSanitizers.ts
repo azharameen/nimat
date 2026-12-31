@@ -824,4 +824,193 @@ export function sanitizeReadingProgressForSync(progress: ReadingProgress): Readi
   };
 }
 
+export interface TokenEmailClaimEvaluation {
+  tokenEmailVerified: boolean | null;
+  tokenHasEmail: boolean | null;
+  tokenEmailMatchesCurrent: boolean | null;
+  shouldOmitEmailOnWrite: boolean;
+}
 
+export function evaluateTokenEmailClaimMatch(
+  currentUserEmail: string | null | undefined,
+  tokenClaims: Readonly<Record<string, unknown>> | null | undefined,
+): TokenEmailClaimEvaluation {
+  if (!tokenClaims || typeof tokenClaims !== 'object') {
+    return {
+      tokenEmailVerified: null,
+      tokenHasEmail: null,
+      tokenEmailMatchesCurrent: null,
+      shouldOmitEmailOnWrite: false,
+    };
+  }
+  const tokenEmailVerified =
+    typeof tokenClaims.email_verified === 'boolean' ? tokenClaims.email_verified : false;
+  const rawTokenEmail = tokenClaims.email;
+  const tokenHasEmail = typeof rawTokenEmail === 'string' && rawTokenEmail.trim().length > 0;
+  const normalizedCurrent = (currentUserEmail ?? '').trim().toLowerCase();
+  const normalizedToken = tokenHasEmail ? rawTokenEmail.trim().toLowerCase() : '';
+  const tokenEmailMatchesCurrent = normalizedCurrent
+    ? tokenHasEmail && normalizedToken === normalizedCurrent
+    : null;
+  const shouldOmitEmailOnWrite = Boolean(normalizedCurrent) && tokenEmailMatchesCurrent === false;
+
+  return {
+    tokenEmailVerified,
+    tokenHasEmail,
+    tokenEmailMatchesCurrent,
+    shouldOmitEmailOnWrite,
+  };
+}
+
+export type UserProfileWriteStage =
+  | 'sync_create'
+  | 'sync_update_fast'
+  | 'sync_update_heal'
+  | 'merge_create'
+  | 'merge_batch_single'
+  | 'merge_update_single';
+
+export interface UserProfileWriteDiagnosticInput {
+  stage: UserProfileWriteStage;
+  uid: string;
+  errorCode: string;
+  idTokenRefreshed: boolean;
+  tokenEval: TokenEmailClaimEvaluation;
+  currentUserEmail: string | null | undefined;
+  rawExisting: Record<string, unknown> | null | undefined;
+  docExisted: boolean;
+  staleKeys: readonly string[];
+  profileFields: Readonly<Record<string, unknown>>;
+}
+
+const SPECIAL_KEY_DIAGNOSTIC_RE = /[.\[\]*`~/]/;
+const PERSONAL_PROFILE_ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  'preferredName',
+  'wakeTime',
+  'sleepTime',
+  'heightCm',
+  'weightKg',
+  'age',
+  'gender',
+  'activityLevel',
+  'setupCompletedAt',
+  'welcomeDismissedAt',
+  'updatedAt',
+]);
+
+export function buildUserProfileWriteDiagnostics(
+  input: UserProfileWriteDiagnosticInput,
+): Record<string, string | number | boolean | null> {
+  const { rawExisting, docExisted, uid, profileFields, tokenEval } = input;
+  let existingUidStatus: 'match' | 'missing' | 'non_string' | 'mismatch' | 'na' = 'na';
+  let existingCreatedAtIsTs: boolean | null = null;
+  let existingHasEmail = false;
+  let existingEmailMatchesCurrent: boolean | null = null;
+  let existingHasTrialStart = false;
+  let existingTrialStartIsNum = false;
+  let existingTrialStartPositive = false;
+  let existingTrialEndValid = false;
+  let existingTrialStartVal = 0;
+  let existingTrialEndVal = 0;
+
+  if (docExisted && rawExisting && typeof rawExisting === 'object') {
+    if (!('uid' in rawExisting)) {
+      existingUidStatus = 'missing';
+    } else if (typeof rawExisting.uid !== 'string') {
+      existingUidStatus = 'non_string';
+    } else {
+      existingUidStatus = rawExisting.uid === uid ? 'match' : 'mismatch';
+    }
+
+    existingCreatedAtIsTs = isFirestoreTimestampLike(rawExisting.createdAt);
+    existingHasEmail = 'email' in rawExisting && typeof rawExisting.email === 'string';
+    if (existingHasEmail) {
+      const normalizedCurrent = (input.currentUserEmail ?? '').trim().toLowerCase();
+      existingEmailMatchesCurrent = normalizedCurrent
+        ? (rawExisting.email as string).trim().toLowerCase() === normalizedCurrent
+        : null;
+    }
+
+    const existingPrefs =
+      rawExisting.preferences && typeof rawExisting.preferences === 'object'
+        ? (rawExisting.preferences as Record<string, unknown>)
+        : null;
+    if (existingPrefs && 'membershipTrialStartedAt' in existingPrefs) {
+      existingHasTrialStart = true;
+      const rawStart = existingPrefs.membershipTrialStartedAt;
+      existingTrialStartIsNum = typeof rawStart === 'number' && Number.isFinite(rawStart);
+      if (existingTrialStartIsNum && (rawStart as number) > 0) {
+        existingTrialStartPositive = true;
+        existingTrialStartVal = rawStart as number;
+        const rawEnd = existingPrefs.membershipTrialEndsAt;
+        if (typeof rawEnd === 'number' && Number.isFinite(rawEnd)) {
+          existingTrialEndVal = rawEnd;
+          existingTrialEndValid =
+            rawEnd >= existingTrialStartVal &&
+            rawEnd - existingTrialStartVal <= VALID_TRIAL_MAX_MS;
+        }
+      }
+    }
+  }
+
+  const incomingPrefs =
+    profileFields.preferences && typeof profileFields.preferences === 'object'
+      ? (profileFields.preferences as Record<string, unknown>)
+      : {};
+  const incomingProgress =
+    profileFields.progress && typeof profileFields.progress === 'object'
+      ? (profileFields.progress as Record<string, unknown>)
+      : {};
+  const incomingTrialStart =
+    typeof incomingPrefs.membershipTrialStartedAt === 'number'
+      ? incomingPrefs.membershipTrialStartedAt
+      : 0;
+  const incomingTrialEnd =
+    typeof incomingPrefs.membershipTrialEndsAt === 'number'
+      ? incomingPrefs.membershipTrialEndsAt
+      : 0;
+  const incomingTrialMatchesExisting =
+    !existingTrialStartPositive ||
+    (incomingTrialStart === existingTrialStartVal &&
+      (!existingTrialEndValid || incomingTrialEnd === existingTrialEndVal));
+
+  const incomingPersonalProfile =
+    incomingPrefs.personalProfile && typeof incomingPrefs.personalProfile === 'object'
+      ? (incomingPrefs.personalProfile as Record<string, unknown>)
+      : null;
+  const personalProfileKeys = incomingPersonalProfile ? Object.keys(incomingPersonalProfile) : [];
+  const hasInvalidPersonalProfile = Boolean(
+    incomingPersonalProfile &&
+      personalProfileKeys.some((key) => !PERSONAL_PROFILE_ALLOWED_KEYS.has(key)),
+  );
+
+  return {
+    stage: input.stage,
+    errorCode: (input.errorCode || 'unknown').slice(0, 40),
+    idTokenRefreshed: input.idTokenRefreshed,
+    tokenEmailVerified: tokenEval.tokenEmailVerified,
+    tokenHasEmail: tokenEval.tokenHasEmail,
+    tokenEmailMatchesCurrent: tokenEval.tokenEmailMatchesCurrent,
+    docExisted,
+    staleKeyCount: input.staleKeys.length,
+    hasSpecialStaleKey: input.staleKeys.some((key) => SPECIAL_KEY_DIAGNOSTIC_RE.test(key)),
+    existingUidStatus,
+    existingCreatedAtIsTs,
+    existingHasEmail,
+    existingEmailMatchesCurrent,
+    existingHasTrialStart,
+    existingTrialStartIsNum,
+    existingTrialStartPositive,
+    existingTrialEndValid,
+    prefKeyCount: Object.keys(incomingPrefs).length,
+    progKeyCount: Object.keys(incomingProgress).length,
+    emailIncluded: 'email' in profileFields,
+    displayNameLen:
+      typeof profileFields.displayName === 'string' ? profileFields.displayName.length : -1,
+    photoUrlLen: typeof profileFields.photoURL === 'string' ? profileFields.photoURL.length : -1,
+    incomingTrialStartZero: incomingTrialStart === 0,
+    incomingTrialMatchesExisting,
+    personalProfileKeys: personalProfileKeys.length,
+    hasInvalidPersonalProfile,
+  };
+}

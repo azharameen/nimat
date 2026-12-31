@@ -496,10 +496,14 @@ export async function resolveServerPlusStatus(
 
       if (prefs) {
         if (catalogPolicy.trialEnabled && catalogPolicy.trialDays > 0) {
-          const startedAt = Number(prefs.membershipTrialStartedAt) || 0;
-          const endsAt = Number(prefs.membershipTrialEndsAt) || 0;
-          const maxWindowMs = catalogPolicy.trialDays * 86_400_000 + 120_000;
-          if (startedAt > 0 && endsAt > now && endsAt - startedAt <= maxWindowMs) {
+          if (
+            isTrialWindowActiveServer(
+              prefs.membershipTrialStartedAt,
+              prefs.membershipTrialEndsAt,
+              catalogPolicy.trialDays,
+              now,
+            )
+          ) {
             return {
               isPlus: true,
               isSuperAdminBypass: false,
@@ -536,8 +540,67 @@ export async function resolveServerPlusStatus(
 
 
 
+const TRIAL_CLOCK_SKEW_MS = 300_000; // 5-minute clock-skew allowance
+
+export function isTrialWindowActiveServer(
+  rawStartedAt: unknown,
+  rawEndsAt: unknown,
+  trialDays: number,
+  nowMs: number = Date.now(),
+): boolean {
+  const startedAt = Number(rawStartedAt);
+  const endsAt = Number(rawEndsAt);
+  if (!Number.isFinite(startedAt) || !Number.isFinite(endsAt)) return false;
+  if (!Number.isFinite(trialDays) || trialDays <= 0) return false;
+  if (startedAt <= 0 || startedAt > nowMs + TRIAL_CLOCK_SKEW_MS) return false;
+  if (endsAt <= nowMs || endsAt <= startedAt) return false;
+  const maxWindowMs = trialDays * 86_400_000 + 120_000;
+  return endsAt - startedAt <= maxWindowMs;
+}
+
 // In-memory floor protects against rapid concurrent bursts and transient Firestore hiccups
 const usageFloorCache = new Map<string, ServerDailyUsage>();
+const inFlightReservations = new Map<
+  string,
+  { recitation: number; voice: number; scholar: number }
+>();
+
+export function reserveInFlightUsage(
+  uid: string,
+  dateKey: string,
+  delta: { recitation?: number; voice?: number; scholar?: number },
+): () => void {
+  const key = `${uid}:${dateKey}`;
+  const rec = Math.max(0, Math.round(delta.recitation ?? 0));
+  const voice = Math.max(0, Math.round(delta.voice ?? 0));
+  const scholar = Math.max(0, Math.round(delta.scholar ?? 0));
+  const current = inFlightReservations.get(key) ?? { recitation: 0, voice: 0, scholar: 0 };
+  inFlightReservations.set(key, {
+    recitation: current.recitation + rec,
+    voice: current.voice + voice,
+    scholar: current.scholar + scholar,
+  });
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const active = inFlightReservations.get(key);
+    if (!active) return;
+    const nextRec = Math.max(0, active.recitation - rec);
+    const nextVoice = Math.max(0, active.voice - voice);
+    const nextScholar = Math.max(0, active.scholar - scholar);
+    if (nextRec === 0 && nextVoice === 0 && nextScholar === 0) {
+      inFlightReservations.delete(key);
+    } else {
+      inFlightReservations.set(key, {
+        recitation: nextRec,
+        voice: nextVoice,
+        scholar: nextScholar,
+      });
+    }
+  };
+}
 
 function pruneUsageFloorCache(todayKey: string): void {
   if (usageFloorCache.size <= 500) return;
@@ -554,6 +617,7 @@ export async function getAuthoritativeDailyUsage(
 ): Promise<ServerDailyUsage> {
   const cacheKey = `${user.uid}:${dateKey}`;
   const floor = usageFloorCache.get(cacheKey);
+  const pending = inFlightReservations.get(cacheKey);
   let recitationCount = floor?.recitationCount ?? 0;
   let voiceCount = floor?.voiceCount ?? 0;
   let scholarCount = floor?.scholarCount ?? 0;
@@ -572,10 +636,19 @@ export async function getAuthoritativeDailyUsage(
     console.warn('[Server Usage Read Warning]:', err instanceof Error ? err.message : err);
   }
 
-  const merged: ServerDailyUsage = { dateKey, recitationCount, voiceCount, scholarCount };
-  usageFloorCache.set(cacheKey, merged);
+  const persisted: ServerDailyUsage = { dateKey, recitationCount, voiceCount, scholarCount };
+  usageFloorCache.set(cacheKey, persisted);
   pruneUsageFloorCache(dateKey);
-  return merged;
+
+  if (!pending) {
+    return persisted;
+  }
+  return {
+    dateKey,
+    recitationCount: recitationCount + pending.recitation,
+    voiceCount: voiceCount + pending.voice,
+    scholarCount: scholarCount + pending.scholar,
+  };
 }
 
 

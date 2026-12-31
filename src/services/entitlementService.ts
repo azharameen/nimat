@@ -6,7 +6,6 @@ import {
   getDoc,
   getDocs,
   limit,
-  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -22,6 +21,7 @@ import {
   handleFirestoreError,
   isFirestoreDegraded,
   isInternalAssertionFirestoreError,
+  isOfflineOrUnavailableFirestoreError,
   markFirestoreDegraded,
   OperationType,
 } from './firebase';
@@ -40,6 +40,14 @@ import type {
 
 const ADMIN_PREVIEW_FREE_STORAGE_KEY = 'noor_al_huda_admin_preview_free_v1';
 const VALID_ADDON_SET: ReadonlySet<string> = new Set<string>(VALID_ADDON_IDS);
+export const VALID_UID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export function markAddonsRevoked(rawAddons: unknown): UserAddonGrant[] {
+  return normalizeUserAddons(rawAddons).map((grant) => ({
+    ...grant,
+    status: 'revoked',
+  }));
+}
 
 function normalizeUserAddons(rawAddons: unknown): UserAddonGrant[] {
   if (!Array.isArray(rawAddons)) return [];
@@ -181,84 +189,89 @@ function normalizeEntitlementDoc(
   };
 }
 
+export async function fetchUserEntitlement(
+  uid: string,
+): Promise<UserEntitlementRecord | null> {
+  if (!uid || !VALID_UID_RE.test(uid) || isFirestoreDegraded()) {
+    return null;
+  }
+  const docPath = `user_entitlements/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'user_entitlements', uid));
+    if (snap.exists()) {
+      return normalizeEntitlementDoc(snap.id, snap.data() as Record<string, unknown>);
+    }
+    return null;
+  } catch (err) {
+    if (isInternalAssertionFirestoreError(err)) {
+      markFirestoreDegraded();
+    } else if (!isOfflineOrUnavailableFirestoreError(err)) {
+      console.warn(`Entitlement fetch warning (${docPath}):`, err);
+    }
+    return null;
+  }
+}
+
+export async function fetchTodayAiUsage(
+  uid: string,
+): Promise<AiDailyUsageRecord> {
+  const dateKey = getUtcDateKey();
+  const emptyRecord: AiDailyUsageRecord = {
+    dateKey,
+    recitationCount: 0,
+    voiceCount: 0,
+    scholarCount: 0,
+  };
+  if (!uid || !VALID_UID_RE.test(uid) || isFirestoreDegraded()) {
+    return emptyRecord;
+  }
+  const docPath = `users/${uid}/aiUsage/${dateKey}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'aiUsage', dateKey));
+    if (snap.exists()) {
+      const data = snap.data() as Record<string, unknown>;
+      return {
+        dateKey,
+        recitationCount: Math.max(0, Math.round(Number(data.recitationCount) || 0)),
+        voiceCount: Math.max(0, Math.round(Number(data.voiceCount) || 0)),
+        scholarCount: Math.max(0, Math.round(Number(data.scholarCount) || 0)),
+      };
+    }
+    return emptyRecord;
+  } catch (err) {
+    if (isInternalAssertionFirestoreError(err)) {
+      markFirestoreDegraded();
+    } else if (!isOfflineOrUnavailableFirestoreError(err)) {
+      console.warn(`AI usage fetch warning (${docPath}):`, err);
+    }
+    return emptyRecord;
+  }
+}
+
 export function subscribeUserEntitlement(
   uid: string,
   onUpdate: (entitlement: UserEntitlementRecord | null) => void,
 ): () => void {
-  if (isFirestoreDegraded()) {
-    onUpdate(null);
-    return () => {};
-  }
-  const docPath = `user_entitlements/${uid}`;
-  try {
-    const ref = doc(db, 'user_entitlements', uid);
-    return onSnapshot(
-      ref,
-      (snap) => {
-        if (snap.exists()) {
-          onUpdate(normalizeEntitlementDoc(snap.id, snap.data() as Record<string, unknown>));
-        } else {
-          onUpdate(null);
-        }
-      },
-      (err) => {
-        if (isInternalAssertionFirestoreError(err)) {
-          markFirestoreDegraded();
-        }
-        console.warn(`Entitlement subscription warning (${docPath}):`, err);
-        onUpdate(null);
-      },
-    );
-  } catch (err) {
-    if (isInternalAssertionFirestoreError(err)) {
-      markFirestoreDegraded();
-    }
-    console.warn('Failed to subscribe to user entitlement:', err);
-    return () => {};
-  }
+  let active = true;
+  void fetchUserEntitlement(uid).then((record) => {
+    if (active) onUpdate(record);
+  });
+  return () => {
+    active = false;
+  };
 }
 
 export function subscribeTodayAiUsage(
   uid: string,
   onUpdate: (usage: AiDailyUsageRecord) => void,
 ): () => void {
-  const dateKey = getUtcDateKey();
-  if (isFirestoreDegraded()) {
-    onUpdate({ dateKey, recitationCount: 0, voiceCount: 0, scholarCount: 0 });
-    return () => {};
-  }
-  const docPath = `users/${uid}/aiUsage/${dateKey}`;
-  try {
-    const ref = doc(db, 'users', uid, 'aiUsage', dateKey);
-    return onSnapshot(
-      ref,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as Record<string, unknown>;
-          onUpdate({
-            dateKey,
-            recitationCount: Math.max(0, Math.round(Number(data.recitationCount) || 0)),
-            voiceCount: Math.max(0, Math.round(Number(data.voiceCount) || 0)),
-            scholarCount: Math.max(0, Math.round(Number(data.scholarCount) || 0)),
-          });
-        } else {
-          onUpdate({ dateKey, recitationCount: 0, voiceCount: 0, scholarCount: 0 });
-        }
-      },
-      (err) => {
-        if (isInternalAssertionFirestoreError(err)) {
-          markFirestoreDegraded();
-        }
-        console.warn(`AI usage subscription warning (${docPath}):`, err);
-      },
-    );
-  } catch (err) {
-    if (isInternalAssertionFirestoreError(err)) {
-      markFirestoreDegraded();
-    }
-    console.warn('Failed to subscribe to AI daily usage:', err);
-    return () => {};
-  }
+  let active = true;
+  void fetchTodayAiUsage(uid).then((usage) => {
+    if (active) onUpdate(usage);
+  });
+  return () => {
+    active = false;
+  };
 }
 
 export interface UserEntitlementsPage {
@@ -322,8 +335,8 @@ export async function upsertUserEntitlement(
   input: UpsertUserEntitlementInput,
 ): Promise<UserEntitlementRecord> {
   const cleanUid = input.uid.trim();
-  if (!cleanUid || cleanUid.length > 128 || /\//.test(cleanUid)) {
-    throw new Error('Enter a valid Firebase User UID (no slashes, max 128 characters).');
+  if (!VALID_UID_RE.test(cleanUid)) {
+    throw new Error('Enter a valid Firebase User UID (letters, numbers, hyphens, underscores; max 128 characters).');
   }
 
   const ref = doc(db, 'user_entitlements', cleanUid);
@@ -382,6 +395,9 @@ export async function upsertUserEntitlement(
       delete updatePayload.uid;
       try {
         await updateDoc(ref, updatePayload);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('noor:entitlements-updated'));
+        }
         return normalizeEntitlementDoc(cleanUid, payload);
       } catch (err) {
         const isNotFound =
@@ -404,6 +420,9 @@ export async function upsertUserEntitlement(
         createdAt: serverTimestamp(),
       });
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('noor:entitlements-updated'));
+    }
     return normalizeEntitlementDoc(cleanUid, payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
@@ -412,16 +431,26 @@ export async function upsertUserEntitlement(
 
 export async function revokeUserEntitlement(uid: string): Promise<void> {
   const cleanUid = uid.trim();
-  if (!cleanUid) return;
+  if (!VALID_UID_RE.test(cleanUid)) {
+    throw new Error('Invalid Firebase User UID.');
+  }
   const ref = doc(db, 'user_entitlements', cleanUid);
   const path = `user_entitlements/${cleanUid}`;
   try {
+    const existing = await getDoc(ref);
+    const revokedAddons = existing.exists()
+      ? markAddonsRevoked((existing.data() as Record<string, unknown>).addons)
+      : [];
     await updateDoc(ref, {
       status: 'revoked',
       tier: 'free',
+      addons: revokedAddons,
       grantedBy: auth.currentUser?.email || SUPER_ADMIN_EMAIL,
       updatedAt: serverTimestamp(),
     });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('noor:entitlements-updated'));
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -429,11 +458,16 @@ export async function revokeUserEntitlement(uid: string): Promise<void> {
 
 export async function deleteUserEntitlement(uid: string): Promise<void> {
   const cleanUid = uid.trim();
-  if (!cleanUid) return;
+  if (!VALID_UID_RE.test(cleanUid)) {
+    throw new Error('Invalid Firebase User UID.');
+  }
   const ref = doc(db, 'user_entitlements', cleanUid);
   const path = `user_entitlements/${cleanUid}`;
   try {
     await deleteDoc(ref);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('noor:entitlements-updated'));
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }

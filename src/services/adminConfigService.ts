@@ -70,20 +70,77 @@ export async function fetchSystemConfig(): Promise<SystemConfiguration> {
   }
 }
 
+const SAFE_GEMINI_MODEL_RE = /^gemini-[a-z0-9.-]+$/i;
+const DEPRECATED_GEMINI_MODEL_RE = /^gemini-(1\.5|2\.0|pro\b)/i;
+const ALLOWED_THINKING_LEVELS: ReadonlySet<string> = new Set<ScholarThinkingLevel>([
+  'MINIMAL',
+  'LOW',
+  'MEDIUM',
+  'HIGH',
+]);
+
+function assertSafeGeminiModel(raw: string, label: string): ScholarModelId {
+  const trimmed = raw.trim().slice(0, 80);
+  if (!SAFE_GEMINI_MODEL_RE.test(trimmed) || DEPRECATED_GEMINI_MODEL_RE.test(trimmed)) {
+    throw new Error(`Invalid or deprecated Gemini model selected for ${label}.`);
+  }
+  return trimmed as ScholarModelId;
+}
+
+export async function fetchSystemConfigStrict(): Promise<SystemConfiguration> {
+  if (isFirestoreDegraded()) {
+    throw new Error('Firestore is temporarily unavailable. Reload before modifying system settings.');
+  }
+  try {
+    const snap = await getDoc(CONFIG_DOC_REF);
+    if (snap.exists()) {
+      const resolved = { ...DEFAULT_SYSTEM_CONFIG, ...(snap.data() as Partial<SystemConfiguration>) };
+      cachedSystemConfig = resolved;
+      return resolved;
+    }
+    cachedSystemConfig = DEFAULT_SYSTEM_CONFIG;
+    return DEFAULT_SYSTEM_CONFIG;
+  } catch (err) {
+    if (isInternalAssertionFirestoreError(err)) {
+      markFirestoreDegraded();
+    }
+    throw err;
+  }
+}
+
 export async function saveSystemConfig(patch: Partial<SystemConfiguration>): Promise<void> {
-  const current = cachedSystemConfig ?? (await fetchSystemConfig());
+  const current = cachedSystemConfig ?? (await fetchSystemConfigStrict());
   const safeQuota = Number.isFinite(Number(patch.aiRecitationFreeDailyQuota ?? current.aiRecitationFreeDailyQuota))
     ? Math.max(0, Math.min(999, Math.round(Number(patch.aiRecitationFreeDailyQuota ?? current.aiRecitationFreeDailyQuota))))
     : DEFAULT_SYSTEM_CONFIG.aiRecitationFreeDailyQuota;
+
+  const primaryModel = assertSafeGeminiModel(
+    String(patch.aiScholarPrimaryModel ?? current.aiScholarPrimaryModel),
+    'AI Scholar Primary Model',
+  );
+  const fallbackModel = assertSafeGeminiModel(
+    String(patch.aiScholarFallbackModel ?? current.aiScholarFallbackModel),
+    'AI Scholar Fallback Model',
+  );
+  const recitationModel = assertSafeGeminiModel(
+    String(patch.aiRecitationModel ?? current.aiRecitationModel),
+    'AI Recitation Model',
+  );
+  const rawThinking = String(patch.aiScholarThinkingLevel ?? current.aiScholarThinkingLevel)
+    .trim()
+    .toUpperCase();
+  const thinkingLevel: ScholarThinkingLevel = ALLOWED_THINKING_LEVELS.has(rawThinking)
+    ? (rawThinking as ScholarThinkingLevel)
+    : DEFAULT_SYSTEM_CONFIG.aiScholarThinkingLevel;
 
   const nextConcrete: SystemConfiguration = {
     maintenanceMode: Boolean(patch.maintenanceMode ?? current.maintenanceMode),
     maintenanceMessage: String(patch.maintenanceMessage ?? current.maintenanceMessage).trim().slice(0, 400),
     aiScholarEnabled: Boolean(patch.aiScholarEnabled ?? current.aiScholarEnabled),
-    aiScholarPrimaryModel: (String(patch.aiScholarPrimaryModel ?? current.aiScholarPrimaryModel).trim().slice(0, 80)) as ScholarModelId,
-    aiScholarFallbackModel: (String(patch.aiScholarFallbackModel ?? current.aiScholarFallbackModel).trim().slice(0, 80)) as ScholarModelId,
-    aiScholarThinkingLevel: (String(patch.aiScholarThinkingLevel ?? current.aiScholarThinkingLevel).trim().slice(0, 20)) as ScholarThinkingLevel,
-    aiRecitationModel: (String(patch.aiRecitationModel ?? current.aiRecitationModel).trim().slice(0, 80)) as ScholarModelId,
+    aiScholarPrimaryModel: primaryModel,
+    aiScholarFallbackModel: fallbackModel,
+    aiScholarThinkingLevel: thinkingLevel,
+    aiRecitationModel: recitationModel,
     announcementBannerJson: String(patch.announcementBannerJson ?? current.announcementBannerJson).trim().slice(0, 800),
     wordAudioEnabled: Boolean(patch.wordAudioEnabled ?? current.wordAudioEnabled),
     featureFlagWordByWord: Boolean(patch.featureFlagWordByWord ?? current.featureFlagWordByWord),

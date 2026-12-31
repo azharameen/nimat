@@ -231,6 +231,11 @@ export function sanitizeSubscriptionCatalog(
     return sanitizeAddonPack(incoming, def);
   }).sort((a, b) => a.sortOrder - b.sortOrder);
 
+  const trialEnabled =
+    raw?.trialEnabled !== undefined
+      ? Boolean(raw.trialEnabled)
+      : DEFAULT_SUBSCRIPTION_CATALOG.trialEnabled;
+
   return {
     premiumMembershipEnabled:
       raw?.premiumMembershipEnabled !== undefined
@@ -240,11 +245,14 @@ export function sanitizeSubscriptionCatalog(
       raw?.interactivePreviewEnabled !== undefined
         ? Boolean(raw.interactivePreviewEnabled)
         : DEFAULT_SUBSCRIPTION_CATALOG.interactivePreviewEnabled,
-    trialEnabled:
-      raw?.trialEnabled !== undefined
-        ? Boolean(raw.trialEnabled)
-        : DEFAULT_SUBSCRIPTION_CATALOG.trialEnabled,
-    trialDays: clampNumber(raw?.trialDays, 0, 90, DEFAULT_SUBSCRIPTION_CATALOG.trialDays, 0),
+    trialEnabled,
+    trialDays: clampNumber(
+      raw?.trialDays,
+      trialEnabled ? 1 : 0,
+      90,
+      DEFAULT_SUBSCRIPTION_CATALOG.trialDays,
+      0,
+    ),
     currencyCode:
       clampStr(raw?.currencyCode, 6, DEFAULT_SUBSCRIPTION_CATALOG.currencyCode).toUpperCase() ||
       'INR',
@@ -284,6 +292,24 @@ export async function fetchSubscriptionCatalog(): Promise<SubscriptionCatalog> {
     }
     console.warn('Failed to fetch subscription catalog, falling back to defaults:', err);
     return DEFAULT_SUBSCRIPTION_CATALOG;
+  }
+}
+
+export async function fetchSubscriptionCatalogStrict(): Promise<SubscriptionCatalog> {
+  if (isFirestoreDegraded()) {
+    throw new Error('Firestore is temporarily unavailable. Reload before editing or publishing the catalog.');
+  }
+  try {
+    const snap = await getDoc(SUBSCRIPTIONS_DOC_REF);
+    if (snap.exists()) {
+      return sanitizeSubscriptionCatalog(snap.data() as Partial<SubscriptionCatalog>);
+    }
+    return DEFAULT_SUBSCRIPTION_CATALOG;
+  } catch (err) {
+    if (isInternalAssertionFirestoreError(err)) {
+      markFirestoreDegraded();
+    }
+    throw err;
   }
 }
 
@@ -533,7 +559,9 @@ export function resolveEffectiveMembership(
 } {
   const nowMs = options.nowMs ?? Date.now();
   const isSuperAdmin =
-    options.userEmail === SUPER_ADMIN_EMAIL && options.emailVerified === true;
+    typeof options.userEmail === 'string' &&
+    options.userEmail.trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() &&
+    options.emailVerified === true;
   const isAdminPreviewingFree = isSuperAdmin && Boolean(options.adminPreviewAsFree);
 
   const ent = options.userEntitlement ?? null;
@@ -553,7 +581,10 @@ export function resolveEffectiveMembership(
   const trialEnds = Number(preferences.membershipTrialEndsAt) || 0;
   const trialUsed = trialStarted > 0;
   const isTrialActive =
-    catalog.trialEnabled && trialEnds > nowMs && trialStarted > 0;
+    catalog.trialEnabled &&
+    trialStarted > 0 &&
+    trialStarted <= nowMs + 300_000 &&
+    trialEnds > nowMs;
   const trialDaysRemaining = isTrialActive
     ? Math.max(1, Math.ceil((trialEnds - nowMs) / (1000 * 60 * 60 * 24)))
     : 0;

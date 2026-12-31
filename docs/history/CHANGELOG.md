@@ -2,6 +2,32 @@
 
 All meaningful product, architecture, security, and documentation changes for **Nimat - Live with Islam** are recorded here in reverse chronological order.
 
+## 2026-12-31 — Security, Payments/Entitlements & Admin Console Hardening
+- **Firestore Rules (`firestore.rules`)**: Hardened `isSuperAdmin()` (`token.email is string`, lowercase match, `email_verified == true`), guarded `isValidUserTrialWindow()` against `NaN` and future-dated starts (`+300_000ms`), and required `email_verified == true` on `shared_schedules` `get` lookups (linted and deployed).
+- **Server Auth, Quotas & TV Pairing (`server/routes/healthAndAdmin.ts`, `server/entitlementGuard.ts`, `server/routes/aiScholar.ts`, `server/routes/aiRecitation.ts`, `server/tvPairing.ts`)**:
+  - Enforced explicit `401`/`403` on `/api/admin/refresh-policy`.
+  - Added `isTrialWindowActiveServer()` and `reserveInFlightUsage()` to block forged trial windows and concurrent quota bursts; committed Scholar usage on first generated chunk; validated base64/MIME inputs (`400`) and added `sanitizeRecitationFeedback()`.
+  - Added `resolveSafePairingOrigin()`, switched client IP derivation to `req.ip`, enforced `429` claim rate limits, validated path segments (`400`), and aligned paired TV device writes with `firestore.rules`.
+- **Payments, Entitlements & Admin Console (`subscriptionCatalogService.ts`, `SubscriptionPlansView.tsx`, `MembershipPlanSheet.tsx`, `entitlementService.ts`, `adminConfigService.ts`, `SubscriptionCatalogConsole.tsx`, `UserGrantsConsole.tsx`, `SuperAdminView.tsx`)**:
+  - Removed trial/preview unlocks from `hasVoiceUnlocked` (parity with strict `voice_coach` Add-On policy) and updated trial toast copy.
+  - Added `markAddonsRevoked()` + `VALID_UID_RE` so revoking a subscriber revokes all active Add-Ons; added strict loaders (`fetchSubscriptionCatalogStrict`, `fetchSystemConfigStrict`) and Gemini model validation so transient read errors never overwrite live config.
+  - Hardened grant expiry handling (blocking blank custom dates, zeroing stale add-on expiry on `never`, routing expired restores to Edit with `30d` preset), added `ConfirmSheet` for Revoke/Delete, validated quota ordering/trial days/active announcements, and clarified paginated KPI scope.
+- **Tests (`tests/securityAuditFixes.test.ts`)**: Added 7 unit and static invariant tests covering all fixes (149/149 passing).
+
+## 2026-12-30 — `/users/{uid}` Permission-Denied Recovery, Token Refresh & Non-PII Diagnostics
+- **ID Token Refresh & Server Self-Heal Retry (`src/services/syncRepository.ts`, `src/utils/syncStateSanitizers.ts`)**:
+  - Added pure helpers `evaluateTokenEmailClaimMatch()` and privacy-safe `buildUserProfileWriteDiagnostics()` (zero raw PII; only booleans, counts, lengths, and rule-shape flags) with regression tests in `tests/syncStateSanitizers.test.ts`.
+  - Updated `syncProfileToCloud` and `loadAndMergeCloudState` to force-refresh Firebase ID token claims (`getIdTokenResult(true)`) once on `permission-denied`, align `email` writes with the verified JWT claim, re-read the authoritative server doc, and retry with `preserveExistingTrialWindow` + `buildUserSelfHealUpdatePayload`.
+- **Optional Error Diagnostics & `NaN` Trial-Window Rule Guard (`src/services/firebase.ts`, `firestore.rules`)**:
+  - Extended `handleFirestoreError()` with an optional non-PII `diagnostics` payload and guarded `isTrialWindowImmutable()` in `firestore.rules` against legacy `NaN` numeric timestamps before re-linting and redeploying rules.
+
+## 2026-12-30 — Firestore Watch Stream (`ca9`/`b815`) Elimination & `/users/{uid}` Sync Recovery
+- **Persistent Listener Removal (`src/services/entitlementService.ts`, `src/context/AppContext.tsx`)**:
+  - Replaced persistent `onSnapshot` subscriptions for `user_entitlements/{uid}` and `users/{uid}/aiUsage/{dateKey}` with one-time `getDoc` fetches (`fetchUserEntitlement`, `fetchTodayAiUsage`) triggered on `[authReady, activeUserUid]`, window `focus`/`online`, tab `visibilitychange`, and `'noor:remote-config-updated'` / `'noor:entitlements-updated'` events (dispatched on Super Admin entitlement mutations).
+- **Degraded-Mode Telemetry, Trial Timestamp Precision & Server Self-Heal (`src/services/firebase.ts`, `src/services/firebaseTelemetry.ts`, `src/services/localStateStorage.ts`, `src/services/syncRepository.ts`, `firestore.rules`)**:
+  - Enhanced `isInternalAssertionFirestoreError()` for plain error payloads and invoked `markFirestoreDegraded()` at the entry of `installGlobalErrorListeners()` and `reportWebError()` before opt-out/rate-limit checks.
+  - Switched `membershipTrialStartedAt` / `membershipTrialEndsAt` in `localStateStorage.ts` to `sanitizeExactPositiveNumber()`, added `getDocFromServerWithOfflineFallback()` for `users/{uid}` initial merge and `permission-denied` self-heal recovery in `syncRepository.ts`, re-linted and redeployed `firestore.rules`, and added regression tests in `tests/core.test.ts` and `tests/syncStateSanitizers.test.ts`.
+
 ## 2026-12-30 — Design System Audit, Contrast & Primitive Consistency
 - **WCAG AA Danger Ink & BrandMark Tokenization (`src/index.css`, `src/components/ui/BrandMark.tsx`, `src/components/HifzStudio.tsx`, `tests/themeContrast.test.ts`)**:
   - Added `--ds-danger-ink` / `--color-danger-ink` across all 8 themes (resolving low contrast on `#F87171` dark/OLED danger surfaces) and enforced `danger-ink on danger >= 4.5:1` in `tests/themeContrast.test.ts`.

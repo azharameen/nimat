@@ -433,11 +433,58 @@ async function iamDeleteDoc(docPath: string): Promise<void> {
 }
 
 function getClientIp(req: Request): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0].trim();
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+const DEFAULT_PAIRING_ORIGIN = 'https://nimat-ai.web.app';
+const DEFAULT_TRUSTED_PAIRING_HOSTS = new Set<string>([
+  'nimat-ai.web.app',
+  'nimat-ai.firebaseapp.com',
+  'localhost',
+  'localhost:3000',
+  '127.0.0.1',
+  '127.0.0.1:3000',
+]);
+
+export function resolveSafePairingOrigin(
+  reqHost: string | undefined,
+  reqProtocol: string | undefined,
+  appUrlEnv?: string,
+  allowedOriginsEnv?: string,
+): string {
+  if (appUrlEnv && appUrlEnv.trim()) {
+    try {
+      const parsed = new URL(appUrlEnv.trim());
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall through to allowlist check
+    }
   }
-  return req.ip || 'unknown';
+
+  const allowedHosts = new Set(DEFAULT_TRUSTED_PAIRING_HOSTS);
+  if (allowedOriginsEnv) {
+    for (const raw of allowedOriginsEnv.split(',')) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      try {
+        allowedHosts.add(new URL(trimmed).host.toLowerCase());
+      } catch {
+        // Skip invalid origin entry
+      }
+    }
+  }
+
+  const candidateHost = (reqHost || '').trim().toLowerCase();
+  if (candidateHost && allowedHosts.has(candidateHost)) {
+    const proto = reqProtocol === 'http' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(candidateHost)
+      ? 'http'
+      : 'https';
+    return `${proto}://${candidateHost}`;
+  }
+
+  return DEFAULT_PAIRING_ORIGIN;
 }
 
 // ===============================================================
@@ -505,7 +552,12 @@ export function registerTvPairingRoutes(app: Express): void {
         iamSetDoc(`tv_pairing_codes/${code}`, codeIndexDoc as unknown as Record<string, unknown>),
       ]);
 
-      const origin = `${req.protocol}://${req.get('host') || 'nimat-ai.web.app'}`;
+      const origin = resolveSafePairingOrigin(
+        req.get('host'),
+        req.protocol,
+        process.env.APP_URL,
+        process.env.ALLOWED_ORIGINS,
+      );
       const qrUri = `${origin}/?tab=hub&section=devices&pairCode=${encodeURIComponent(
         code,
       )}&sessionId=${encodeURIComponent(sessionId)}&env=${encodeURIComponent(env)}`;
@@ -560,14 +612,21 @@ export function registerTvPairingRoutes(app: Express): void {
       res.status(400).json({ error: 'Enter a valid 6-character pairing code.' });
       return;
     }
+    if (suppliedSessionId && !SAFE_PATH_SEGMENT_RE.test(suppliedSessionId)) {
+      res.status(400).json({ error: 'Invalid pairing sessionId.' });
+      return;
+    }
 
     try {
       const codeIndex = await iamGetDoc<TvPairingCodeIndex>(`tv_pairing_codes/${code}`);
       const targetSessionId = codeIndex?.sessionId || suppliedSessionId;
 
       if (!codeIndex || !targetSessionId) {
-        pairClaimUidFailLimiter.check(verified.uid);
-        if (suppliedSessionId) {
+        if (!pairClaimUidFailLimiter.check(verified.uid)) {
+          res.status(429).json({ error: 'Too many failed pairing attempts. Try again later.' });
+          return;
+        }
+        if (suppliedSessionId && SAFE_PATH_SEGMENT_RE.test(suppliedSessionId)) {
           const existingSession = await iamGetDoc<TvPairingSession>(
             `tv_pairings/${suppliedSessionId}`,
           );
@@ -585,8 +644,9 @@ export function registerTvPairingRoutes(app: Express): void {
         return;
       }
 
-      if (!pairClaimUidFailLimiter.check(`${verified.uid}:probe_guard`)) {
-        // Keep failed-claim budget strict
+      if (!SAFE_PATH_SEGMENT_RE.test(targetSessionId)) {
+        res.status(400).json({ error: 'Invalid pairing session reference.' });
+        return;
       }
 
       const session = await iamGetDoc<TvPairingSession>(`tv_pairings/${targetSessionId}`);
@@ -622,9 +682,12 @@ export function registerTvPairingRoutes(app: Express): void {
         return;
       }
 
-      const scheduleId =
-        sanitizePlainText(body.scheduleId, 64) ||
-        `sched_${crypto.randomBytes(8).toString('hex')}`;
+      const rawScheduleId = sanitizePlainText(body.scheduleId, 64);
+      if (rawScheduleId && !SAFE_PATH_SEGMENT_RE.test(rawScheduleId)) {
+        res.status(400).json({ error: 'Invalid scheduleId format.' });
+        return;
+      }
+      const scheduleId = rawScheduleId || `sched_${crypto.randomBytes(8).toString('hex')}`;
       const existingSchedule = await iamGetDoc<SharedDisplaySchedule>(
         `shared_schedules/${scheduleId}`,
       );
@@ -684,8 +747,13 @@ export function registerTvPairingRoutes(app: Express): void {
     const ackChannelId = sanitizePlainText(body.ackChannelId, 64);
     const ip = getClientIp(req);
 
-    if (!sessionId || !pollSecret) {
-      res.status(400).json({ error: 'Missing sessionId or pollSecret' });
+    if (
+      !sessionId ||
+      !SAFE_PATH_SEGMENT_RE.test(sessionId) ||
+      !pollSecret ||
+      (ackChannelId && !SAFE_PATH_SEGMENT_RE.test(ackChannelId))
+    ) {
+      res.status(400).json({ error: 'Missing or invalid sessionId, pollSecret, or ackChannelId' });
       return;
     }
 
@@ -784,9 +852,9 @@ export function registerTvPairingRoutes(app: Express): void {
           deviceName: schedule.displayTitle.slice(0, 60),
           platformTier: session.tvPlatform,
           appVersion: '1.0.0',
-          syncTransport: 'tv_channel',
-          pairingMode: 'qr_code',
-          connectionState: 'synced',
+          syncTransport: 'tv_paired_channel',
+          pairingMode: schedule.displayMode === 'masjid' ? 'masjid_tv' : 'household_tv',
+          connectionState: 'synced_cached',
           capabilities: ['masjid_board', 'prayer_times', 'hijri_calendar', 'auto_night_mode'],
           syncCategories: {
             prayerSettings: true,
@@ -880,8 +948,12 @@ export function registerTvPairingRoutes(app: Express): void {
     const channelId = sanitizePlainText(body.channelId, 80);
     const tvDeviceId = sanitizePlainText(body.tvDeviceId, 64);
 
-    if (!channelId) {
-      res.status(400).json({ error: 'channelId is required' });
+    if (
+      !channelId ||
+      !SAFE_PATH_SEGMENT_RE.test(channelId) ||
+      (tvDeviceId && !SAFE_PATH_SEGMENT_RE.test(tvDeviceId))
+    ) {
+      res.status(400).json({ error: 'Valid channelId is required' });
       return;
     }
 

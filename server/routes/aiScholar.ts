@@ -10,7 +10,7 @@ import {
   type ScholarAttemptPlan,
 } from '../ai/geminiHelpers.ts';
 import { authorizeAiRoute, getGeminiClient, mapGeminiError } from '../ai/clientsAndAuth.ts';
-import { recordAuthoritativeDailyUsage } from '../entitlementGuard.ts';
+import { recordAuthoritativeDailyUsage, reserveInFlightUsage } from '../entitlementGuard.ts';
 import { scholarRateLimiter } from '../middleware/security.ts';
 import { serverLogger } from '../logger.ts';
 
@@ -86,13 +86,14 @@ function parseAndBuildMultimodalParts(
       if (
         /^image\/(jpeg|jpg|png|webp|gif)$/i.test(mimeType) &&
         base64Data.length > 0 &&
-        base64Data.length < 8_000_000
+        base64Data.length < 8_000_000 &&
+        /^[A-Za-z0-9+/=\r\n]+$/.test(base64Data)
       ) {
         parts.push({
           inlineData: {
             mimeType:
               mimeType.toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeType.toLowerCase(),
-            data: base64Data,
+            data: base64Data.replace(/[\r\n]+/g, ''),
           },
         });
         imageCount++;
@@ -259,6 +260,7 @@ export function registerAiScholarRoutes(app: Express): void {
     const wantsStream = Boolean(req.headers.accept?.includes('text/event-stream'));
     let sseStarted = false;
 
+    let releaseScholarReservation: (() => void) | null = null;
     try {
       const authCtx = await authorizeAiRoute(
         req,
@@ -268,6 +270,9 @@ export function registerAiScholarRoutes(app: Express): void {
       );
       if (!authCtx) return;
       const { verifiedUser, catalogPolicy, globalConfig, currentUsage, plusStatus } = authCtx;
+      releaseScholarReservation = reserveInFlightUsage(verifiedUser.uid, currentUsage.dateKey, {
+        scholar: 1,
+      });
 
       const body = req.body as {
         message?: unknown;
@@ -360,6 +365,11 @@ export function registerAiScholarRoutes(app: Express): void {
         attemptPlan,
       );
 
+      // Record usage once the first real text chunk is generated so mid-stream aborts cannot bypass quotas.
+      const updatedUsagePromise = recordAuthoritativeDailyUsage(verifiedUser, currentUsage, {
+        scholar: 1,
+      });
+
       const onAbortMidStream = () => opened.attemptController.abort();
       clientAbortController.signal.addEventListener('abort', onAbortMidStream, { once: true });
 
@@ -386,9 +396,7 @@ export function registerAiScholarRoutes(app: Express): void {
             }
           }
 
-          const updatedUsage = await recordAuthoritativeDailyUsage(verifiedUser, currentUsage, {
-            scholar: 1,
-          });
+          const updatedUsage = await updatedUsagePromise;
 
           if (!res.writableEnded) {
             res.write(
@@ -410,6 +418,7 @@ export function registerAiScholarRoutes(app: Express): void {
           if (delta.length > 0) fullText += delta;
         }
 
+        const updatedUsage = await updatedUsagePromise;
         const answer = fullText.trim();
         if (!answer) {
           res.status(502).json({
@@ -417,10 +426,6 @@ export function registerAiScholarRoutes(app: Express): void {
           });
           return;
         }
-
-        const updatedUsage = await recordAuthoritativeDailyUsage(verifiedUser, currentUsage, {
-          scholar: 1,
-        });
 
         res.json({
           answer,
@@ -460,6 +465,7 @@ export function registerAiScholarRoutes(app: Express): void {
 
       res.status(statusCode).json({ error: userMessage });
     } finally {
+      releaseScholarReservation?.();
       res.off('close', handleClientClose);
     }
   });

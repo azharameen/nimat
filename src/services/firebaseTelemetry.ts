@@ -402,6 +402,10 @@ export async function reportWebError(input: {
   activeTab?: AppTab;
   componentStack?: string;
 }): Promise<void> {
+  if (isInternalAssertionFirestoreError(input.error)) {
+    markFirestoreDegraded();
+    return;
+  }
   if (getTelemetryOptOut()) return;
   if (sessionErrorReportCount >= MAX_ERROR_REPORTS_PER_SESSION) return;
 
@@ -508,17 +512,25 @@ export function installGlobalErrorListeners(getActiveTab: () => AppTab): () => v
   listenersInstalled = true;
 
   const onError = (event: ErrorEvent) => {
+    const rawError = event.error ?? event.message ?? 'Uncaught window error';
+    if (isInternalAssertionFirestoreError(rawError)) {
+      markFirestoreDegraded();
+    }
     void reportWebError({
       source: 'window_error',
-      error: event.error ?? event.message ?? 'Uncaught window error',
+      error: rawError,
       activeTab: getActiveTab(),
     });
   };
 
   const onRejection = (event: PromiseRejectionEvent) => {
+    const rawReason = event.reason ?? 'Unhandled promise rejection';
+    if (isInternalAssertionFirestoreError(rawReason)) {
+      markFirestoreDegraded();
+    }
     void reportWebError({
       source: 'unhandled_rejection',
-      error: event.reason ?? 'Unhandled promise rejection',
+      error: rawReason,
       activeTab: getActiveTab(),
     });
   };

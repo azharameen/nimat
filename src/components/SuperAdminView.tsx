@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import {
   DEFAULT_SYSTEM_CONFIG,
-  fetchSystemConfig,
+  fetchSystemConfigStrict,
   saveSystemConfig,
   type SystemConfiguration,
 } from '../services/adminConfigService';
@@ -117,6 +117,7 @@ export const SuperAdminView: React.FC = () => {
   const [config, setConfig] = useState<SystemConfiguration>(DEFAULT_SYSTEM_CONFIG);
   const [announcement, setAnnouncement] = useState<AnnouncementDraft>(EMPTY_ANNOUNCEMENT);
   const [adminTab, setAdminTab] = useState<'plans' | 'grants' | 'system'>('plans');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,12 +125,20 @@ export const SuperAdminView: React.FC = () => {
 
   useEffect(() => {
     if (!isSuperAdmin) return;
-    fetchSystemConfig()
+    setLoadFailed(false);
+    fetchSystemConfigStrict()
       .then((data) => {
         setConfig(data);
         setAnnouncement(parseAnnouncementDraft(data.announcementBannerJson || ''));
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load config'));
+      .catch((err) => {
+        setLoadFailed(true);
+        setError(
+          err instanceof Error
+            ? `${err.message} Saving is disabled until the live configuration loads cleanly.`
+            : 'Failed to load live system configuration. Saving is disabled to protect active settings.',
+        );
+      });
   }, [isSuperAdmin]);
 
   // Hard access guard — never render admin controls for non-admins
@@ -157,6 +166,20 @@ export const SuperAdminView: React.FC = () => {
   }
 
   const handleSaveSystem = async () => {
+    if (loadFailed) {
+      setError('Live configuration failed to load. Reload this page before saving changes.');
+      return;
+    }
+    if (announcement.active) {
+      if (!announcement.title.trim() || !announcement.body.trim()) {
+        setError('Enter both a Banner Title and Banner Message before enabling the Home Announcement Banner.');
+        return;
+      }
+      if (announcement.ctaTab && !announcement.ctaLabel.trim()) {
+        setError('Enter a Button Label for the selected Action Destination, or choose "No button (info only)".');
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
     try {
@@ -553,7 +576,7 @@ export const SuperAdminView: React.FC = () => {
                 Changes sync immediately to connected browsers and backend routes
               </span>
             )}
-            <Button variant="primary" onClick={() => void handleSaveSystem()} disabled={saving}>
+            <Button variant="primary" onClick={() => void handleSaveSystem()} disabled={saving || loadFailed}>
               {saving ? 'Deploying…' : 'Save & Deploy Configuration'}
             </Button>
           </div>

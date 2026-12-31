@@ -7,7 +7,7 @@
 - **Provider**: Google Sign-In via `signInWithPopup` (never switch to `signInWithRedirect` unless explicitly requested and configured with redirect URLs).
 - **Verified Email Gate**: All Firestore writes and server AI calls require `email_verified === true`.
 - **Super Admin Verification**: Normalized case-insensitive comparison (`email.trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()`) plus `emailVerified === true` on **both** client (`src/services/entitlementService.ts`) and server (`server/entitlementGuard.ts`).
-  - Note: `SUPER_ADMIN_EMAIL` is intentionally defined in `src/services/subscriptionCatalogService.ts`, `server/entitlementGuard.ts`, and `firestore.rules` — keep all three synchronized if ever changed.
+  - Note: `SUPER_ADMIN_EMAIL` is defined once in `src/shared/entitlementPolicy.ts` (imported by both client and server) and mirrored in `firestore.rules` (enforced with `token.email is string`, lowercase match, and `email_verified == true`).
 
 ## 2. Server-Side JWT & Firestore REST Verification
 
@@ -25,11 +25,12 @@
 - **Monotonic Daily AI Usage Ledger**: `/users/{uid}/aiUsage/{YYYY-MM-DD}` (UTC date key).
   - Server increments atomically via Firestore REST `:commit`.
   - Create fallback runs **only** when update returns `404`, `NOT_FOUND`, or `FAILED_PRECONDITION` (never on `401`/`403`/`5xx`).
-  - An in-memory `usageFloorCache` (pruned past 500 entries) guards against rapid concurrent bursts.
+  - An in-memory `usageFloorCache` (pruned past 500 entries) plus `reserveInFlightUsage()` in-flight reservations guard against rapid concurrent bursts, and AI Scholar commits usage as soon as the first generated chunk arrives.
   - Even Super Admins cannot read another user's `aiUsage` documents.
 - **Strict Voice Coach Add-On Parity**:
-  - `ai_recitation_voice` and `ai_recitation_personas` **strictly require an active `voice_coach` Add-On** on both client (`src/services/subscriptionCatalogService.ts`) and server (`server/entitlementGuard.ts`) — **including during trials and interactive previews** — to prevent un-paid TTS quota abuse and keep UI state truthful.
-- **Trial Window Integrity**: `firestore.rules` enforces `isValidUserTrialWindow` and `isTrialWindowImmutable` so users cannot extend or reset their own trial window once started.
+  - `ai_recitation_voice` and `ai_recitation_personas` **strictly require an active `voice_coach` Add-On** on both client (`src/services/subscriptionCatalogService.ts`, `SubscriptionPlansView.tsx`) and server (`server/entitlementGuard.ts`) — **including during trials and interactive previews** — to prevent un-paid TTS quota abuse and keep UI state truthful.
+- **Trial Window Integrity**: `firestore.rules` (`isValidUserTrialWindow`, `isTrialWindowImmutable`), `server/entitlementGuard.ts` (`isTrialWindowActiveServer`), and `src/services/subscriptionCatalogService.ts` reject `NaN`, future-dated starts (`> now + 300s`), inverted, expired, or overlong trial windows.
+- **Complete Revocation & Safe Admin Saves**: `revokeUserEntitlement()` marks all child Add-Ons as `revoked` via `markAddonsRevoked()`. Admin consoles use strict loaders (`fetchSystemConfigStrict`, `fetchSubscriptionCatalogStrict`) and disable publishing if live config fails to load.
 
 ## 4. Web & API Hardening
 
@@ -60,5 +61,5 @@ Key list bounds enforced in `firestore.rules`:
 
 ## Multi-Device & TV Pairing Security Boundaries (Phases 1–3)
 - **Server-Only TV Collections**: `/tv_pairings/{sessionId}`, `/tv_pairing_codes/{code}`, and `/tv_channels/{channelId}` have `allow read, write: if false;` in `firestore.rules` and are accessed exclusively by Express `/api/tv/*` (`server/tvPairing.ts`) using IAM OAuth2 service credentials (Cloud Run Metadata ADC in prod or `GOOGLE_APPLICATION_CREDENTIALS` locally).
-- **Scoped Shared Schedules (`/shared_schedules/{scheduleId}`)**: `allow list: if false;` prevents enumeration; TVs read `PublicSharedDisplaySchedule` (`ownerUid` stripped) via `GET /api/tv/schedule` using `<channelId>.<secret>` bearer tokens (`tokenHash` SHA-256 verified with `crypto.timingSafeEqual`).
-- **Rate Limits & TTL**: 6-char pairing codes expire in 300s (`expireAt` Firestore TTL), lock after 5 failed attempts, and enforce per-IP (`init`/`claim`) and per-`(sessionId + ip)` (`poll`) sliding-window limits.
+- **Scoped Shared Schedules (`/shared_schedules/{scheduleId}`)**: `allow list: if false;` prevents enumeration; `allow get` requires `email_verified == true`; TVs read `PublicSharedDisplaySchedule` (`ownerUid` stripped) via `GET /api/tv/schedule` using `<channelId>.<secret>` bearer tokens (`tokenHash` SHA-256 verified with `crypto.timingSafeEqual`).
+- **Rate Limits, Safe Origin & TTL**: 6-char pairing codes expire in 300s (`expireAt` Firestore TTL), lock after 5 failed attempts, enforce per-`req.ip` (`init`/`claim`) and per-`(sessionId + ip)` (`poll`) sliding-window limits, validate path IDs (`400`), and build QR pairing URLs exclusively via `resolveSafePairingOrigin()`.

@@ -27,7 +27,9 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isAuthenticated()
-        && request.auth.token.email == 'azharameen52@gmail.com'
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'azharameen52@gmail.com'
         && request.auth.token.email_verified == true;
     }
 
@@ -972,9 +974,12 @@ service cloud.firestore {
         || prefs.membershipTrialStartedAt == 0
         || (
           prefs.membershipTrialStartedAt is number
+          && prefs.membershipTrialStartedAt == prefs.membershipTrialStartedAt
           && prefs.membershipTrialStartedAt > 0
+          && prefs.membershipTrialStartedAt <= (request.time.toMillis() + 300000)
           && 'membershipTrialEndsAt' in prefs
           && prefs.membershipTrialEndsAt is number
+          && prefs.membershipTrialEndsAt == prefs.membershipTrialEndsAt
           && prefs.membershipTrialEndsAt >= prefs.membershipTrialStartedAt
           && (prefs.membershipTrialEndsAt - prefs.membershipTrialStartedAt) <= 7862400000
         );
@@ -984,12 +989,14 @@ service cloud.firestore {
       return !(existingPrefs is map)
         || !('membershipTrialStartedAt' in existingPrefs)
         || !(existingPrefs.membershipTrialStartedAt is number)
+        || !(existingPrefs.membershipTrialStartedAt == existingPrefs.membershipTrialStartedAt)
         || existingPrefs.membershipTrialStartedAt <= 0
         || (
           incomingPrefs.get('membershipTrialStartedAt', 0) == existingPrefs.membershipTrialStartedAt
           && (
             !('membershipTrialEndsAt' in existingPrefs)
             || !(existingPrefs.membershipTrialEndsAt is number)
+            || !(existingPrefs.membershipTrialEndsAt == existingPrefs.membershipTrialEndsAt)
             || existingPrefs.membershipTrialEndsAt < existingPrefs.membershipTrialStartedAt
             || (existingPrefs.membershipTrialEndsAt - existingPrefs.membershipTrialStartedAt) > 7862400000
             || incomingPrefs.get('membershipTrialEndsAt', 0) == existingPrefs.membershipTrialEndsAt
@@ -1520,6 +1527,7 @@ service cloud.firestore {
     match /shared_schedules/{scheduleId} {
       allow list: if false;
       allow get: if isAuthenticated()
+        && request.auth.token.email_verified == true
         && isValidId(scheduleId)
         && (resource == null || isVerifiedOwner(existing().ownerUid));
 
